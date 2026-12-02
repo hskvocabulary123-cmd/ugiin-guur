@@ -365,10 +365,10 @@ function home(){
     h("div",{class:"sec-h"}, h("h2",{text:"Хэрхэн захиалах вэ"})),
     h("div",{class:"steps"},
       h("div",{class:"step"},h("h3",{text:"Номоо сагсална"}),h("p",{text:"Хэрэгтэй ботио сонгоод «Сагсанд нэмэх» товч дарна."})),
-      h("div",{class:"step"},h("h3",{text:"Хаягаа бичнэ"}),h("p",{text:"Нэр, утас, хүргүүлэх хаягаа бичээд захиалгаа илгээнэ."})),
-      h("div",{class:"step"},h("h3",{text:"Төлбөрөө төлнө"}),h("p",{text:"QPay, QR эсвэл дансаар төлнө. Төлбөр орсны дараа бид утсаар холбогдож хүргэнэ."}))),
+      h("div",{class:"step"},h("h3",{text:"Хаягаа бичнэ"}),h("p",{text:"Нэр, утас, хүргүүлэх хаягаа бичнэ."})),
+      h("div",{class:"step"},h("h3",{text:"Төлбөрөө төлнө"}),h("p",{text:"QR эсвэл дансаар төлөөд «Төлбөрөө төлсөн» товч дарахад захиалга тань бидэнд очно."}))),
     h("div",{class:"info",id:"info"},
-      h("div",null,h("h3",{text:"Хүргэлт · "+fmt(S.delivery)}),h("p",{text:"Улаанбаатар хотод гэрт тань хүргэнэ. Орон нутагт аймгийн төв рүү унаагаар илгээж, утсаар мэдэгдэнэ."})),
+      h("div",null,h("h3",{text:"Хүргэлт · "+fmt(S.delivery)}),h("p",{text:"Төлбөр баталгаажсаны дараа 24–48 цагийн дотор хүргэлтийн ажилтан хүргэнэ. Орон нутагт аймгийн төв рүү унаагаар илгээнэ."})),
       h("div",null,h("h3",{text:"Төлбөр"}),h("p",{text:"QPay болон банкны апп-аар QR уншуулж, эсвэл "+S.bank.name+"ны данс руу шилжүүлж төлнө."}))))));
   main.append(h("footer",null,h("div",{class:"wrap"},
     h("div",null,h("b",{text:"«Үгийн гүүр»"})," · Зохиогч, хэвлэн нийтлэгч: Гантөгс Намхай · Редактор: Бямбаа Дагуула"),
@@ -440,7 +440,7 @@ function checkout(){
   const city = h("select",{id:"city"}, CITIES.map(c=>h("option",{value:c,text:c}))); city.value=form.city;
   const addr = h("textarea",{id:"address"}); addr.value=form.address;
   const opt = h("span",{class:"opt"}), hint = h("p",{class:"hint"});
-  const sync = () => { const ub=city.value==="Улаанбаатар"; opt.textContent=ub?"":"(заавал биш)"; addr.placeholder= ub?"Дүүрэг, хороо, байр, орц, давхар, тоот. Жишээ: СБД, 8-р хороо, 15-р байр, 2 орц, 34 тоот":"Хүсвэл нэмэлт мэдээлэл бичнэ үү"; hint.textContent= ub?"Улаанбаатар хотод гэрт тань хүргэнэ.":"Аймгийн төв рүү унаагаар илгээж, утсаар тань мэдэгдэнэ."; };
+  const sync = () => { const ub=city.value==="Улаанбаатар"; opt.textContent=ub?"":"(заавал биш)"; addr.placeholder= ub?"Дүүрэг, хороо, байр, орц, давхар, тоот. Жишээ: СБД, 8-р хороо, 15-р байр, 2 орц, 34 тоот":"Хүсвэл нэмэлт мэдээлэл бичнэ үү"; hint.textContent= ub?"Төлбөр баталгаажсаны дараа 24–48 цагийн дотор хүргэлтийн ажилтан гэрт тань хүргэнэ.":"Төлбөр баталгаажсаны дараа 24–48 цагийн дотор аймгийн төв рүү унаагаар илгээнэ."; };
   city.addEventListener("change",()=>{form.city=city.value;keep();sync();}); addr.addEventListener("input",()=>{form.address=addr.value;keep();}); sync();
   const pay = v => { const r=h("input",{type:"radio",name:"pay",value:v}); r.checked=form.pay===v; r.addEventListener("change",()=>{form.pay=v;keep();}); return r; };
   const err = h("div",{class:"err",role:"alert"});
@@ -459,8 +459,8 @@ function checkout(){
         h("label",null,pay("bank"),h("span",null,h("b",{text:"Дансаар шилжүүлэх"}),h("small",{text:S.bank.name+" · "+S.bank.account})))),
       err),
     h("div",{class:"panel sticky"}, h("h3",{text:"Захиалгын дүн"}), sumBox,
-      h("button",{class:"btn pri block",type:"submit"},"Захиалга баталгаажуулах"),
-      h("p",{class:"hint",text:"Дараагийн алхамд төлбөрийн мэдээлэл гарч ирнэ."})));
+      h("button",{class:"btn pri block",type:"submit"},"Төлбөр төлөх рүү"),
+      h("p",{class:"hint",text:"Дараагийн алхамд төлбөрөө төлөөд захиалгаа илгээнэ."})));
   f.addEventListener("submit",e=>{
     e.preventDefault();
     const errs=[];
@@ -468,8 +468,7 @@ function checkout(){
     if(!/^\+?[0-9 ]{8,15}$/.test(form.phone.trim())) errs.push("утасны дугаараа зөв бичнэ үү");
     if(form.city==="Улаанбаатар" && form.address.trim().length<8) errs.push("дэлгэрэнгүй хаягаа бичнэ үү");
     if(errs.length){ err.textContent = errs.join(", ")+"."; err.scrollIntoView({block:"center"}); return; }
-    const sb=f.querySelector('button[type=submit]'); sb.disabled=true; sb.textContent="Илгээж байна…";
-    placeOrder().finally(()=>{ sb.disabled=false; sb.textContent="Захиалга баталгаажуулах"; });
+    startOrder();
   });
   return h("main",{class:"wrap co"}, h("button",{class:"back",type:"button",onclick:()=>go("home","books")},"← Дэлгүүр рүү буцах"), h("h1",{text:"Захиалга өгөх"}), f);
 }
@@ -484,14 +483,20 @@ async function sendOrder(text){
   try{ await Promise.race([fetch(fa.url,{method:"POST",mode:"no-cors",body}), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),12000))]); return true; }
   catch(_){ return false; }
 }
-async function placeOrder(){
+function startOrder(){
   const t = totals(), id = orderId();
   const text = ["ЗАХИАЛГА "+id,"",...t.items.map(({b,n})=>"• "+(b.vol?b.vol+" ":"")+b.title+" × "+n+" = "+fmt(b.price*n)),
     t.disc? "Иж бүрийн хөнгөлөлт: −"+fmt(t.disc):null, "Хүргэлт: "+fmt(t.del), "НИЙТ: "+fmt(t.total), "",
     "Нэр: "+form.name.trim(), "Утас: "+form.phone.trim(), "Сошиал: "+(form.social.trim()||"—"),
-    "Хаяг: "+form.city+(form.address.trim()?", "+form.address.trim():""), "Төлбөр: "+(form.pay==="qpay"?"QPay / QR":"Дансаар")].filter(x=>x!=null).join("\n");
-  const sent = await sendOrder(text);
-  order = {id, text, total:t.total, pay:form.pay, phone:form.phone.trim(), sent};
+    "Хаяг: "+form.city+(form.address.trim()?", "+form.address.trim():""), "Төлбөр: "+(form.pay==="qpay"?"QR":"Дансаар")].filter(x=>x!=null).join("\n");
+  order = {id, text, total:t.total, pay:form.pay, phone:form.phone.trim(), stage:"pay", payer:form.name.trim()};
+  go("done");
+}
+async function confirmPaid(payer){
+  order.payer = payer;
+  order.text += "\n\nТӨЛБӨР: төлсөн гэж мэдэгдсэн\nТөлөгчийн нэр: "+payer+"\nГүйлгээний утга: "+order.id;
+  order.sent = await sendOrder(order.text);
+  order.stage = "sent";
   cart = {}; saveCart(); refreshCart();
   go("done");
 }
@@ -499,27 +504,46 @@ function copy(text){ const ok=()=>toast("Хуулагдлаа"); try{ navigator.
 function kv(rows){ const d=h("dl",{class:"kv"}); rows.forEach(([k,v,c])=>d.append(h("dt",{text:k}),h("dd",{class:"num",text:v}), c? h("button",{class:"cp",type:"button",onclick:()=>copy(v)},"Хуулах"):h("span"))); return d; }
 function done(){
   if(!order) return home();
-  const ref = order.id+" "+order.phone;
+  const ref = order.id;
+  const head = (title,sub) => [h("div",null,h("div",{class:"vol",text:"Захиалгын дугаар"}),h("div",{class:"oid num",text:order.id})), h("p",{style:"color:var(--muted)",text:sub})];
+  const back = h("button",{class:"btn sec",type:"button",onclick:()=>{order=null;go("home");}},"Дэлгүүр рүү буцах");
+  if(order.stage==="sent"){
+    const ok = order.sent;
+    return h("main",{class:"wrap"}, h("div",{class:"done"},
+      h("div",{class:"okmark"},svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')),
+      ...head("", ok? "Баярлалаа! Таны захиалга бидэнд ирлээ." : "Захиалга илгээгдсэнгүй. Доорх товчоор дахин илгээнэ үү."),
+      h("div",{class:"dsteps"},
+        ok ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"✓"}),"Дараа нь юу болох вэ"),
+              h("p",{text:"Бид таны төлбөрийг шалгаж баталгаажуулна. Төлбөр баталгаажсаны дараа 24–48 цагийн дотор хүргэлтийн ажилтан захиалгыг тань хүргэнэ."}),
+              h("pre",{class:"ot",text:order.text}))
+           : h("div",{class:"dstep"}, h("h3",null,h("i",{text:"!"}),"Захиалгаа илгээх"),
+              S.form? h("a",{class:"btn pri block",href:S.form+encodeURIComponent(order.text),target:"_blank",rel:"noopener"},"Захиалгаа илгээх"):null,
+              h("p",{class:"hint",text:"Болохгүй бол доорх текстийг хуулаад Facebook дээрх "+S.facebook+" руу Messenger-ээр явуулна уу."}),
+              h("pre",{class:"ot",text:order.text}),
+              h("button",{class:"btn sec sm",type:"button",onclick:()=>copy(order.text)},"Захиалгын текстийг хуулах"))),
+      back));
+  }
   const payBox = order.pay==="qpay"
-    ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"2"}),"QR кодоор төлөх"), h("p",{text:"Банкны апп-аа нээж QR уншуулаад доорх дүнг төлнө үү. Гүйлгээний утга дээр захиалгын дугаараа бичнэ."}),
+    ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"1"}),"QR кодоор төлөх"), h("p",{text:"Банкны апп-аа нээж QR уншуулаад доорх дүнг төлнө үү. Гүйлгээний утга дээр захиалгын дугаараа бичнэ."}),
         S.qr? h("img",{class:"qrimg",src:S.qr,alt:"Төлбөрийн QR код"}):null, kv([["Дүн",fmt(order.total),true],["Гүйлгээний утга",ref,true]]))
-    : h("div",{class:"dstep"}, h("h3",null,h("i",{text:"2"}),"Дансаар шилжүүлэх"), h("p",{text:"Доорх данс руу шилжүүлж, гүйлгээний утга дээр захиалгын дугаар, утсаа бичнэ үү."}),
+    : h("div",{class:"dstep"}, h("h3",null,h("i",{text:"1"}),"Дансаар шилжүүлэх"), h("p",{text:"Доорх данс руу шилжүүлж, гүйлгээний утга дээр захиалгын дугаараа бичнэ үү."}),
         kv([["Банк",S.bank.name],["Данс",S.bank.account,true],["IBAN",S.bank.iban,true],["Хүлээн авагч",S.bank.holder],["Дүн",fmt(order.total),true],["Гүйлгээний утга",ref,true]]));
+  const payer = h("input",{id:"payer",autocomplete:"name",placeholder:"Гүйлгээ хийсэн дансны эзний нэр"}); payer.value = order.payer||"";
+  const err = h("div",{class:"err",role:"alert"});
+  const btn = h("button",{class:"btn pri block",type:"submit"},"Төлбөрөө төлсөн, захиалга илгээх");
+  const fm = h("form",{novalidate:true,style:"display:grid;gap:12px"},
+    h("label",{class:"f",for:"payer"},"Төлбөр төлсөн хүний нэр",payer), err, btn);
+  fm.addEventListener("submit",e=>{ e.preventDefault();
+    const v=payer.value.trim(); if(v.length<2){ err.textContent="Төлбөр төлсөн хүний нэрийг бичнэ үү."; payer.focus(); return; }
+    btn.disabled=true; btn.textContent="Илгээж байна…";
+    confirmPaid(v).finally(()=>{ btn.disabled=false; btn.textContent="Төлбөрөө төлсөн, захиалга илгээх"; });
+  });
   return h("main",{class:"wrap"}, h("div",{class:"done"},
-    h("div",{class:"okmark"},svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')),
-    h("div",null,h("div",{class:"vol",text:"Захиалгын дугаар"}),h("div",{class:"oid num",text:order.id})),
-    h("p",{style:"color:var(--muted)",text: order.sent? "Таны захиалгыг хүлээн авлаа. Одоо төлбөрөө төлнө үү." : "Захиалгаа баталгаажуулахын тулд доорх алхмуудыг хийнэ үү."}),
-    h("div",{class:"dsteps"},
-      order.sent ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"1"}),"Захиалга илгээгдлээ"), h("p",{text:"Таны захиалга бидэнд ирсэн. Захиалгын дугаараа тэмдэглэж аваарай."}), h("pre",{class:"ot",text:order.text})) :
-      h("div",{class:"dstep"}, h("h3",null,h("i",{text:"1"}),"Захиалгаа илгээх"),
-        h("p",{text:"Товч дарахад захиалга тань бөглөгдсөн маягт нээгдэнэ. Тэнд зөвхөн Submit (Илгээх) дарна уу."}),
-        S.form? h("a",{class:"btn pri block",href:S.form+encodeURIComponent(order.text),target:"_blank",rel:"noopener"},"Захиалгаа илгээх"):null,
-        h("p",{class:"hint",text:"Маягт нээгдэхгүй бол доорх текстийг хуулаад Facebook дээрх "+S.facebook+" руу Messenger-ээр явуулна уу."}),
-        h("pre",{class:"ot",text:order.text}),
-        h("button",{class:"btn sec sm",type:"button",onclick:()=>copy(order.text)},"Захиалгын текстийг хуулах")),
-      payBox,
-      h("div",{class:"dstep"}, h("h3",null,h("i",{text:"3"}),"Бид холбогдоно"), h("p",{text:"Төлбөр орсныг шалгаад таны утсаар холбогдож хүргэлтийн цагийг тохирно."}))),
-    h("button",{class:"btn sec",type:"button",onclick:()=>{order=null;go("home");}},"Дэлгүүр рүү буцах")));
+    ...head("","Захиалга дуусгахын тулд эхлээд төлбөрөө төлнө үү."),
+    h("div",{class:"dsteps"}, payBox,
+      h("div",{class:"dstep"}, h("h3",null,h("i",{text:"2"}),"Төлсөн бол мэдэгдэх"),
+        h("p",{text:"Төлбөрөө шилжүүлсний дараа доорх товчийг дарна уу. Захиалга тань зөвхөн энэ товч дарсны дараа бидэнд очно."}), fm)),
+    h("button",{class:"btn sec",type:"button",onclick:()=>{order=null;go("checkout");}},"← Захиалгын мэдээлэл засах")));
 }
 
 /* ---------- router ---------- */
