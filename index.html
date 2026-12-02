@@ -368,7 +368,7 @@ function home(){
       h("div",{class:"step"},h("h3",{text:"Хаягаа бичнэ"}),h("p",{text:"Нэр, утас, хүргүүлэх хаягаа бичнэ."})),
       h("div",{class:"step"},h("h3",{text:"Төлбөрөө төлнө"}),h("p",{text:"QR эсвэл дансаар төлөөд «Төлбөрөө төлсөн» товч дарахад захиалга тань бидэнд очно."}))),
     h("div",{class:"info",id:"info"},
-      h("div",null,h("h3",{text:"Хүргэлт · "+fmt(S.delivery)}),h("p",{text:"Төлбөр баталгаажсаны дараа 24–48 цагийн дотор хүргэлтийн ажилтан хүргэнэ. Орон нутагт аймгийн төв рүү унаагаар илгээнэ."})),
+      h("div",null,h("h3",{text:"Хүргэлт · "+fmt(S.delivery)}),h("p",{text:"Төлбөр баталгаажсаны дараа 1–3 хоногийн дотор манай хүргэлтийн ажилтан номыг тань гэрт хүргэж өгнө. Орон нутагт аймгийн төв рүү унаагаар илгээнэ."})),
       h("div",null,h("h3",{text:"Төлбөр"}),h("p",{text:"QPay болон банкны апп-аар QR уншуулж, эсвэл "+S.bank.name+"ны данс руу шилжүүлж төлнө."}))))));
   main.append(h("footer",null,h("div",{class:"wrap"},
     h("div",null,h("b",{text:"«Үгийн гүүр»"})," · Зохиогч, хэвлэн нийтлэгч: Гантөгс Намхай · Редактор: Бямбаа Дагуула"),
@@ -440,7 +440,7 @@ function checkout(){
   const city = h("select",{id:"city"}, CITIES.map(c=>h("option",{value:c,text:c}))); city.value=form.city;
   const addr = h("textarea",{id:"address"}); addr.value=form.address;
   const opt = h("span",{class:"opt"}), hint = h("p",{class:"hint"});
-  const sync = () => { const ub=city.value==="Улаанбаатар"; opt.textContent=ub?"":"(заавал биш)"; addr.placeholder= ub?"Дүүрэг, хороо, байр, орц, давхар, тоот. Жишээ: СБД, 8-р хороо, 15-р байр, 2 орц, 34 тоот":"Хүсвэл нэмэлт мэдээлэл бичнэ үү"; hint.textContent= ub?"Төлбөр баталгаажсаны дараа 24–48 цагийн дотор хүргэлтийн ажилтан гэрт тань хүргэнэ.":"Төлбөр баталгаажсаны дараа 24–48 цагийн дотор аймгийн төв рүү унаагаар илгээнэ."; };
+  const sync = () => { const ub=city.value==="Улаанбаатар"; opt.textContent=ub?"":"(заавал биш)"; addr.placeholder= ub?"Дүүрэг, хороо, байр, орц, давхар, тоот. Жишээ: СБД, 8-р хороо, 15-р байр, 2 орц, 34 тоот":"Хүсвэл нэмэлт мэдээлэл бичнэ үү"; hint.textContent= ub?"Төлбөр баталгаажсаны дараа 1–3 хоногийн дотор хүргэлтийн ажилтан гэрт тань хүргэж өгнө.":"Төлбөр баталгаажсаны дараа 1–3 хоногийн дотор аймгийн төв рүү унаагаар илгээнэ."; };
   city.addEventListener("change",()=>{form.city=city.value;keep();sync();}); addr.addEventListener("input",()=>{form.address=addr.value;keep();}); sync();
   const pay = v => { const r=h("input",{type:"radio",name:"pay",value:v}); r.checked=form.pay===v; r.addEventListener("change",()=>{form.pay=v;keep();}); return r; };
   const err = h("div",{class:"err",role:"alert"});
@@ -477,11 +477,23 @@ function checkout(){
 let order = null;
 function orderId(){ const d=new Date(),p=n=>String(n).padStart(2,"0"); return "UG-"+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+"-"+Math.floor(1000+Math.random()*9000); }
 function formAction(){ const m=(S.form||"").match(/^(https:\/\/docs\.google\.com\/forms\/d\/e\/[^/]+)\/viewform.*?[?&](entry\.\d+)=/); return m? {url:m[1]+"/formResponse", field:m[2]} : null; }
-async function sendOrder(text){
-  const fa = formAction(); if(!fa) return false;
-  const body = new URLSearchParams(); body.set(fa.field, text);
-  try{ await Promise.race([fetch(fa.url,{method:"POST",mode:"no-cors",body}), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),12000))]); return true; }
-  catch(_){ return false; }
+function sendOrder(text){
+  const fa = formAction(); let top=false; try{ top = window.top===window; }catch(_){}
+  if(!fa || !top) return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const name = "ugsend"+Date.now();
+    const ifr = h("iframe",{name, title:"send", style:"position:absolute;width:1px;height:1px;border:0;left:-9999px;top:0"});
+    const fm = h("form",{method:"POST", action:fa.url, target:name, "accept-charset":"UTF-8", style:"display:none"},
+      h("input",{type:"hidden", name:fa.field, value:text}),
+      h("input",{type:"hidden", name:"fvv", value:"1"}),
+      h("input",{type:"hidden", name:"submit", value:"Submit"}));
+    let doneFlag=false, first=true;
+    const finish = ok => { if(doneFlag) return; doneFlag=true; resolve(ok); setTimeout(()=>{ ifr.remove(); fm.remove(); }, 4000); };
+    ifr.addEventListener("load",()=>{ if(first && !fm.dataset.sent){ first=false; return; } finish(true); });
+    document.body.append(ifr, fm);
+    setTimeout(()=>{ fm.dataset.sent="1"; first=false; try{ HTMLFormElement.prototype.submit.call(fm); }catch(_){ finish(false); } }, 50);
+    setTimeout(()=>finish(false), 15000);
+  });
 }
 function startOrder(){
   const t = totals(), id = orderId();
@@ -514,7 +526,7 @@ function done(){
       ...head("", ok? "Баярлалаа! Таны захиалга бидэнд ирлээ." : "Захиалга илгээгдсэнгүй. Доорх товчоор дахин илгээнэ үү."),
       h("div",{class:"dsteps"},
         ok ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"✓"}),"Дараа нь юу болох вэ"),
-              h("p",{text:"Бид таны төлбөрийг шалгаж баталгаажуулна. Төлбөр баталгаажсаны дараа 24–48 цагийн дотор хүргэлтийн ажилтан захиалгыг тань хүргэнэ."}),
+              h("p",{text:"Бид таны төлбөрийг шалгаж баталгаажуулна. Санаа зоволтгүй, 1–3 хоногийн дотор манай хүргэлтийн ажилтан номыг тань хаягаар чинь хүргэж өгнө."}),
               h("pre",{class:"ot",text:order.text}))
            : h("div",{class:"dstep"}, h("h3",null,h("i",{text:"!"}),"Захиалгаа илгээх"),
               S.form? h("a",{class:"btn pri block",href:S.form+encodeURIComponent(order.text),target:"_blank",rel:"noopener"},"Захиалгаа илгээх"):null,
