@@ -477,8 +477,15 @@ function checkout(){
 let order = null;
 function orderId(){ const d=new Date(),p=n=>String(n).padStart(2,"0"); return "UG-"+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+"-"+Math.floor(1000+Math.random()*9000); }
 function formAction(){ const m=(S.form||"").match(/^(https:\/\/docs\.google\.com\/forms\/d\/e\/[^/]+)\/viewform.*?[?&](entry\.\d+)=/); return m? {url:m[1]+"/formResponse", field:m[2]} : null; }
-async function sendOrder(text){
+async function sendOrder(text, fields){
   let top=false; try{ top = window.top===window; }catch(_){}
+  if(top && S.sheet && /^https:\/\/script\.google\.com\//.test(S.sheet)){
+    try{
+      const ctl = new AbortController(); const tm=setTimeout(()=>ctl.abort(),20000);
+      const r = await fetch(S.sheet,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(fields||{text}),signal:ctl.signal,redirect:"follow"});
+      clearTimeout(tm); const j = await r.json().catch(()=>({})); if(j.ok) return true;
+    }catch(_){}
+  }
   if(top && S.web3key){
     try{
       const ctl = new AbortController(); const tm=setTimeout(()=>ctl.abort(),15000);
@@ -513,13 +520,15 @@ function startOrder(){
     t.disc? "Иж бүрийн хөнгөлөлт: −"+fmt(t.disc):null, "Хүргэлт: "+fmt(t.del), "НИЙТ: "+fmt(t.total), "",
     "Нэр: "+form.name.trim(), "Утас: "+form.phone.trim(), "Сошиал: "+(form.social.trim()||"—"),
     "Хаяг: "+form.city+(form.address.trim()?", "+form.address.trim():""), "Төлбөр: "+(form.pay==="qpay"?"QR":"Дансаар")].filter(x=>x!=null).join("\n");
-  order = {id, text, total:t.total, pay:form.pay, phone:form.phone.trim(), stage:"pay", payer:form.name.trim()};
+  order = {id, text, total:t.total, pay:form.pay, phone:form.phone.trim(), stage:"pay", payer:form.name.trim(),
+    f:{id, name:form.name.trim(), phone:form.phone.trim(), social:form.social.trim(), city:form.city, address:form.address.trim(),
+      items:t.items.map(({b,n})=>(b.vol?b.vol+" ":"")+b.title+" × "+n).join("; "), total:t.total, pay:(form.pay==="qpay"?"QR":"Дансаар")}};
   go("done");
 }
 async function confirmPaid(payer){
   order.payer = payer;
   order.text += "\n\nТӨЛБӨР: төлсөн гэж мэдэгдсэн\nТөлөгчийн нэр: "+payer+"\nГүйлгээний утга: "+order.id;
-  order.sent = await sendOrder(order.text);
+  order.sent = await sendOrder(order.text, Object.assign({}, order.f, {payer, text:order.text}));
   order.stage = "sent";
   cart = {}; saveCart(); refreshCart();
   go("done");
