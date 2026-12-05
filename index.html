@@ -266,6 +266,12 @@ dialog.admin:not([open]){display:none}
 .bqr{display:grid;gap:6px;justify-items:start}
 .pre{font-size:12px;font-weight:600;color:var(--accent)}
 .prenote{font-size:14px;color:var(--ink);background:var(--brand-soft);border-radius:10px;padding:10px 12px}
+.btn.done{background:var(--ok)!important;color:#fff!important}
+@keyframes bump{0%{transform:scale(1)}30%{transform:scale(1.18)}60%{transform:scale(.95)}100%{transform:scale(1)}}
+.cartbtn.bump{animation:bump .5s ease}
+.cartbtn.bump .cnt{background:#fff;color:var(--ok)}
+.toast.added{width:max-content;white-space:nowrap;display:flex;align-items:center;gap:14px;background:var(--ok);color:#fff;border-radius:14px;padding:12px 14px 12px 18px;max-width:calc(100vw - 32px)}
+.toast .tview{background:#fff;color:var(--ok);border:0;border-radius:999px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -302,6 +308,16 @@ function h(tag, props, ...kids){
 }
 function svg(path){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 24 24"); s.setAttribute("fill","none"); s.setAttribute("stroke","currentColor"); s.setAttribute("stroke-width","2"); s.setAttribute("stroke-linecap","round"); s.setAttribute("stroke-linejoin","round"); s.innerHTML=path; return s; }
 const ICON_CART = '<path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/>';
+function added(b, btn){
+  const label = btn? btn.textContent : "";
+  if(btn){ btn.classList.add("done"); btn.textContent = "✓ Сагсанд орлоо"; clearTimeout(btn._t); btn._t=setTimeout(()=>{ btn.classList.remove("done"); btn.textContent=label; },1600); }
+  const cb = document.querySelector(".cartbtn"); if(cb){ cb.classList.remove("bump"); void cb.offsetWidth; cb.classList.add("bump"); }
+  if(navigator.vibrate) try{ navigator.vibrate(30); }catch(_){}
+  const t=h("div",{class:"toast added",role:"status"},
+    h("span",{text:"✓ "+(b.title)+" сагсанд орлоо"}),
+    h("button",{type:"button",class:"tview",onclick:()=>{ t.remove(); openCart(); }},"Сагс харах"));
+  document.querySelectorAll(".toast").forEach(x=>x.remove()); document.body.append(t); setTimeout(()=>t.remove(),3200);
+}
 function toast(msg){ const t=h("div",{class:"toast",role:"status",text:msg}); document.body.append(t); setTimeout(()=>t.remove(),2200); }
 
 /* ---------- cart ---------- */
@@ -361,7 +377,7 @@ function productCard(b){
       h("div",{class:"csub",text:b.sub||""}),
       h("div",{class:"price num",text:fmt(b.price)}),
       b.preorder? h("div",{class:"pre",text:"Бэлэн биш · зөвхөн захиалгаар"}):null,
-      h("button",{class:"btn pri sm block",type:"button",onclick:()=>{ setQty(b.id,(cart[b.id]||0)+1); toast(b.preorder?"Захиалгад нэмэгдлээ":"Сагсанд нэмэгдлээ"); }}, b.preorder?"Захиалах":"Сагсанд нэмэх")));
+      h("button",{class:"btn pri sm block",type:"button",onclick:e=>{ setQty(b.id,(cart[b.id]||0)+1); added(b, e.currentTarget); }}, b.preorder?"Захиалах":"Сагсанд нэмэх")));
 }
 function home(){
   const bs = visible(), bb = bundleBooks();
@@ -431,7 +447,7 @@ function openProduct(id){
         b.preorder? h("p",{class:"prenote",text:PRE_NOTE}):null,
         h("div",{class:"qtyrow"},
           h("div",{class:"qty"}, h("button",{type:"button","aria-label":"Хасах",onclick:()=>{q=Math.max(1,q-1);qs.textContent=q;}},"−"), qs, h("button",{type:"button","aria-label":"Нэмэх",onclick:()=>{q=Math.min(99,q+1);qs.textContent=q;}},"+")),
-          h("button",{class:"btn pri",type:"button",style:"flex:1",onclick:()=>{ setQty(b.id,(cart[b.id]||0)+q); prodDlg.close(); toast(b.preorder?"Захиалгад нэмэгдлээ":"Сагсанд нэмэгдлээ"); }},b.preorder?"Захиалах":"Сагсанд нэмэх")))));
+          h("button",{class:"btn pri",type:"button",style:"flex:1",onclick:()=>{ setQty(b.id,(cart[b.id]||0)+q); prodDlg.close(); added(b); }},b.preorder?"Захиалах":"Сагсанд нэмэх")))));
   prodDlg.onkeydown = e => { if(e.key==="ArrowLeft") show(pos-1); if(e.key==="ArrowRight") show(pos+1); };
   show(0); prodDlg.showModal();
 }
