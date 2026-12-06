@@ -283,6 +283,14 @@ dialog.admin:not([open]){display:none}
 .free .fbtns .btn{text-decoration:none}
 .free .fbtns .btn:not(.pri){border-color:var(--line);color:var(--ink);background:var(--tile)}
 @media(max-width:720px){.free{grid-template-columns:1fr;padding:16px;gap:16px}}
+
+.dstep.qp{border:2px solid var(--brand)}
+.qpqr{display:block;width:min(260px,80%);margin:10px auto;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line)}
+.qpbanks{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:8px 0}
+.qpb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);font-size:12px;text-align:center;background:var(--surface)}
+.qpb img{width:40px;height:40px;border-radius:10px;object-fit:cover}
+.qpwait{color:var(--muted);font-size:14px;text-align:center;animation:qpw 1.6s ease-in-out infinite}
+@keyframes qpw{50%{opacity:.45}}
 </style>
 </head>
 <body>
@@ -585,10 +593,43 @@ function startOrder(){
     t.disc? "Хамт авсны хөнгөлөлт: −"+fmt(t.disc):null, "Хүргэлт: "+fmt(t.del), "НИЙТ: "+fmt(t.total), t.items.some(({b})=>b.preorder)? "Захиалгаар хэвлэх ном орсон: "+t.items.filter(({b})=>b.preorder).map(({b})=>b.vol||b.title).join(", "):null, "",
     "Нэр: "+form.name.trim(), "Утас: "+form.phone.trim(), "Сошиал: "+(form.social.trim()||"—"),
     "Хаяг: "+form.city+(form.address.trim()?", "+form.address.trim():""), "Төлбөр: Дансаар"].filter(x=>x!=null).join("\n");
-  order = {id, text, total:t.total, pay:form.pay, phone:form.phone.trim(), stage:"pay", payer:form.name.trim(),
+  order = {id, text, total:t.total, cart:Object.assign({},cart), pay:form.pay, phone:form.phone.trim(), stage:"pay", payer:form.name.trim(),
     f:{id, name:form.name.trim(), phone:form.phone.trim(), social:form.social.trim(), city:form.city, address:form.address.trim(),
       items:t.items.map(({b,n})=>(b.vol?b.vol+" ":"")+b.title+" × "+n).join("; "), total:t.total, pay:"Дансаар"}};
   go("done");
+}
+function qpayOn(){ let top=false; try{ top=window.top===window; }catch(_){} return !!(S.qpay && top && S.sheet && /^https:\/\/script\.google\.com\//.test(S.sheet)); }
+async function qpost(body, ms){
+  const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(),ms||25000);
+  try{ const r=await fetch(S.sheet,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ctl.signal,redirect:"follow"}); return await r.json(); }
+  catch(_){ return {ok:false}; } finally{ clearTimeout(tm); }
+}
+let qpTimer=null;
+function qpayPaid(){
+  clearTimeout(qpTimer); qpTimer=null;
+  order.sent=true; order.stage="sent"; order.payer="QPay";
+  order.text=order.text.replace("Төлбөр: Дансаар","Төлбөр: QPay")+"\n\nТӨЛБӨР: QPay-ээр төлөгдсөн ✓";
+  cart={}; saveCart(); refreshCart(); go("done");
+}
+async function qpayCheck(manual){
+  if(!order || order.stage==="sent") return;
+  const j = await qpost({action:manual?"qpay_check":"qpay_status", id:order.id}, 25000);
+  if(j.ok && j.paid) return qpayPaid();
+  if(manual) toast("Төлбөр хараахан орж ирээгүй байна. Хэдэн секунд хүлээгээд дахин шалгана уу.");
+}
+function qpayPoll(){
+  clearTimeout(qpTimer);
+  const started=Date.now();
+  const tick=async()=>{ if(!order||order.stage==="sent"||!order.qp||view!=="done") return; await qpayCheck(false);
+    if(order && order.stage!=="sent" && Date.now()-started<20*60000) qpTimer=setTimeout(tick, 4000); };
+  qpTimer=setTimeout(tick, 5000);
+}
+async function qpayStart(btn, msg){
+  btn.disabled=true; btn.textContent="QPay нэхэмжлэх үүсгэж байна…"; msg.textContent="";
+  const j = await qpost({action:"qpay_create", id:order.id, cart:order.cart, f:Object.assign({},order.f,{text:order.text})});
+  if(j.ok && j.qr){ order.qp={qr:j.qr, urls:j.urls||[], total:j.total}; if(j.total) order.total=j.total; go("done"); qpayPoll(); return; }
+  btn.disabled=false; btn.textContent="QPay-ээр төлөх";
+  msg.textContent="QPay одоогоор холбогдсонгүй. Дахин оролдох эсвэл доорх данс руу шилжүүлж болно.";
 }
 async function confirmPaid(payer){
   order.payer = payer;
@@ -626,7 +667,26 @@ function done(){
   const bankCard = b => h("div",{class:"bankcard"}, h("b",{text:b.name}),
     kv([["Данс",b.account,true]].concat(b.iban?[["IBAN",b.iban,true]]:[]).concat([["Хүлээн авагч",b.holder]])),
     (b.qrLabel && S.qr)? h("div",{class:"bqr"}, h("img",{class:"qrimg",src:S.qr,alt:b.qrLabel}), h("p",{class:"hint"}, h("b",{text:b.qrLabel+": "}), "SocialPay эсвэл банкны апп-аараа QR уншуулж "+b.name+"ны данс руу шилжүүлж болно.")) : null);
-  const payBox = h("div",{class:"dstep"}, h("h3",null,h("i",{text:"1"}),"Дансаар шилжүүлэх"),
+  let qpBox=null;
+  if(qpayOn()){
+    const msg=h("p",{class:"err",role:"alert"});
+    if(!order.qp){
+      const b=h("button",{class:"btn pri block qpbtn",type:"button"},"QPay-ээр төлөх");
+      b.addEventListener("click",()=>qpayStart(b,msg));
+      qpBox=h("div",{class:"dstep qp"}, h("h3",null,h("i",{text:"★"}),"QPay-ээр төлөх (хамгийн хялбар)"),
+        h("p",{text:"Аль ч банкны аппаар QR уншуулж эсвэл банкаа сонгоод төлнө. Төлбөр ормогц захиалга тань автоматаар бидэнд очно, өөр юу ч дарах шаардлагагүй."}), b, msg);
+    } else {
+      qpBox=h("div",{class:"dstep qp"}, h("h3",null,h("i",{text:"★"}),"QPay-ээр төлөх"),
+        kv([["Дүн",fmt(order.total)]]),
+        h("img",{class:"qpqr",src:"data:image/png;base64,"+order.qp.qr,alt:"QPay QR"}),
+        h("p",{class:"hint",text:"Утсаараа орсон бол доороос банкаа сонгоход апп нь шууд нээгдэнэ."}),
+        h("div",{class:"qpbanks"}, order.qp.urls.map(u=>h("a",{href:u.link,class:"qpb",rel:"noopener"}, u.logo? h("img",{src:u.logo,alt:"",loading:"lazy"}):null, h("span",{text:u.name})))),
+        h("p",{class:"qpwait",text:"Төлбөр орохыг хүлээж байна… Төлсний дараа энэ хуудас өөрөө шинэчлэгдэнэ."}),
+        h("button",{class:"btn sec block",type:"button",onclick:()=>qpayCheck(true)},"Төлсөн, шалгах"));
+      if(!qpTimer) qpayPoll();
+    }
+  }
+  const payBox = h("div",{class:"dstep"}, h("h3",null,h("i",{text:qpBox?"2":"1"}),qpBox?"Эсвэл дансаар шилжүүлэх":"Дансаар шилжүүлэх"),
     h("p",{text:"Доорх данснуудын аль нэг рүү нь шилжүүлнэ үү. Гүйлгээний утга дээр зөвхөн утасны дугаараа бичнэ."}),
     kv([["Дүн",fmt(order.total),true],["Гүйлгээний утга",ref,true]]),
     ...BANKS().map(bankCard));
@@ -644,8 +704,8 @@ function done(){
   });
   return h("main",{class:"wrap"}, h("div",{class:"done"},
     ...head("","Захиалга дуусгахын тулд эхлээд төлбөрөө төлнө үү."),
-    h("div",{class:"dsteps"}, payBox,
-      h("div",{class:"dstep"}, h("h3",null,h("i",{text:"2"}),"Төлсөн бол мэдэгдэх"),
+    h("div",{class:"dsteps"}, qpBox, payBox,
+      h("div",{class:"dstep"}, h("h3",null,h("i",{text:qpBox?"3":"2"}),qpBox?"Дансаар төлсөн бол мэдэгдэх":"Төлсөн бол мэдэгдэх"),
         h("p",{text:"Төлбөрөө шилжүүлсний дараа доорх товчийг дарна уу. Захиалга тань зөвхөн энэ товч дарсны дараа бидэнд очно."}), fm)),
     h("button",{class:"btn sec",type:"button",onclick:()=>{order=null;go("checkout");}},"← Захиалгын мэдээлэл засах")));
 }
