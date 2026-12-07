@@ -1,0 +1,29 @@
+# «Үгийн гүүр» AI Worker — Wrangler тохиргоо (CLI-ээр deploy хийх үед)
+name = "ugiin-guur-ai"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Model-ийг кодоо өөрчлөхгүйгээр солих бол энд (эсвэл Dashboard → Variables) бичнэ.
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+# Google-д billing асааж төлбөртэй түвшинд шилжвэл "true" болгоно (зөвхөн зардлын тооцоонд).
+PAID_TIER = "false"
+# Туршилтад нэмэлт домэйн зөвшөөрөх бол таслалаар (жишээ: "http://localhost:8000")
+EXTRA_ORIGINS = ""
+
+# Worker-ийг Gemini API дэмждэг бүсэд (АНУ) ажиллуулна. Ингэснээр хэрэглэгч аль ч
+# Cloudflare цэгээр орсон «User location is not supported» алдаа гарахгүй.
+[placement]
+region = "gcp:us-central1"
+
+# Нэг IP-аас минутад 10 хүсэлт (Cloudflare Rate Limiting binding, Wrangler 4.36+).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[observability]
+enabled = true
+
+# GEMINI_API_KEY-г ЭНД БИЧИХГҮЙ. Secret болгож нэмнэ:
+#   npx wrangler secret put GEMINI_API_KEY
