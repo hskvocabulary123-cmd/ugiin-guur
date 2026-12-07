@@ -5,7 +5,9 @@ compatibility_date = "2026-12-01"
 
 [vars]
 # Model-ийг кодоо өөрчлөхгүйгээр солих бол энд (эсвэл Dashboard → Variables) бичнэ.
-GEMINI_MODEL = "gemini-3.1-flash-lite"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+# Үндсэн model ачаалалтай үед ашиглах нөөц model (хоосон бол ашиглахгүй)
+GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite"
 # Google-д billing асааж төлбөртэй түвшинд шилжвэл "true" болгоно (зөвхөн зардлын тооцоонд).
 PAID_TIER = "false"
 # Туршилтад нэмэлт домэйн зөвшөөрөх бол таслалаар (жишээ: "http://localhost:8000")

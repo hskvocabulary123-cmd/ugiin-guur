@@ -14,7 +14,8 @@
  * Google-ийн албан ёсны документаар шалгасан (2026-12-07):
  *   - POST https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent
  *     header: x-goog-api-key
- *   - model "gemini-3.1-flash-lite" — Stable, үнэгүй түвшинд (Free Tier) ашиглах боломжтой
+ *   - model "gemini-3.5-flash-lite" (Stable) үндсэн, "gemini-3.1-flash-lite" (Stable, Free Tier) нөөц.
+ *     Хоёулаа энэ key-ийн үнэгүй түвшинд бодитоор хариулсан (2026-12-07 шалгасан).
  *   - body: systemInstruction, contents[{role:"user"|"model", parts:[{text}]}], generationConfig.maxOutputTokens
  *   - хариу: candidates[].content.parts[].text, candidates[].finishReason, promptFeedback.blockReason,
  *     usageMetadata.promptTokenCount / candidatesTokenCount / thoughtsTokenCount
@@ -25,11 +26,15 @@
 // ───────────────────────── 1. ТОХИРГОО (бүгд нэг дор) ─────────────────────────
 // Model-ийг солих бол зөвхөн энд, эсвэл Cloudflare-ийн хувьсагч GEMINI_MODEL-оор солино.
 const CONFIG = {
-  MODEL: "gemini-3.1-flash-lite",
+  MODEL: "gemini-3.5-flash-lite",
+  // Үндсэн model ачаалалтай (503), минутын/өдрийн хязгаарт хүрсэн үед сүүлийн оролдлогыг
+  // энэ model-оор хийнэ (model бүр тусдаа үнэгүй хязгаартай). Хоосон бол ашиглахгүй.
+  FALLBACK_MODEL: "gemini-3.1-flash-lite",
   // Төлбөртэй түвшинд шилжвэл зардлыг тооцоход (USD / 1 сая token). Үнэгүй түвшинд 0 гэж бодно.
   // https://ai.google.dev/gemini-api/docs/pricing
   PRICE_PER_1M: {
     "gemini-3.1-flash-lite": { input: 0.25, output: 1.5 },
+    // gemini-3.5-flash-lite-ийн төлбөртэй үнийг шилжихээс өмнө pricing хуудаснаас нэмнэ.
   },
   THINKING_LEVEL: "",            // хоосон = model-ийн анхдагч. Шаардлагатай бол "low" гэх мэт (model-ийн хуудсаас шалга)
   MAX_OUTPUT_TOKENS: 1024,       // нэг хариултын дээд token (thinking token-ийг оруулаад)
@@ -258,10 +263,14 @@ function quotaInfo(data) {
   return { perDay, retryMs };
 }
 
-async function callGemini(env, model, body) {
-  const url = CONFIG.API_BASE + encodeURIComponent(model) + ":generateContent";
+async function callGemini(env, model, fallback, body) {
   let lastErr = { kind: "unavailable", status: 0, code: "" };
+  let useFallback = false;
   for (let attempt = 0; attempt <= CONFIG.MAX_RETRIES; attempt++) {
+    // Сүүлийн оролдлого (эсвэл үндсэн model-ийн өдрийн хязгаар дууссан бол) нөөц model-оор.
+    if (fallback && attempt === CONFIG.MAX_RETRIES) useFallback = true;
+    const m = useFallback && fallback ? fallback : model;
+    const url = CONFIG.API_BASE + encodeURIComponent(m) + ":generateContent";
     if (attempt > 0) {
       const wait = lastErr.retryAfterMs ||
         CONFIG.BACKOFF_BASE_MS * 2 ** (attempt - 1) + Math.floor(Math.random() * 300);
@@ -291,7 +300,7 @@ async function callGemini(env, model, body) {
     let data = null;
     try { data = await res.json(); } catch (_) { data = null; }
 
-    if (res.ok && data) return { ok: true, data, attempts: attempt + 1 };
+    if (res.ok && data) return { ok: true, data, attempts: attempt + 1, model: m };
 
     const status = res.status;
     const gstatus = String((data && data.error && data.error.status) || "").slice(0, 40);
@@ -300,8 +309,13 @@ async function callGemini(env, model, body) {
 
     if (status === 429) {
       const q = quotaInfo(data);
-      if (q.perDay) return { ok: false, err: { kind: "daily", status, code: "PER_DAY_QUOTA" }, attempts: attempt + 1 };
+      const canSwitch = fallback && !useFallback;
+      if (q.perDay) {
+        if (canSwitch) { useFallback = true; lastErr = { kind: "daily", status, code: "PER_DAY_QUOTA" }; continue; }
+        return { ok: false, err: { kind: "daily", status, code: "PER_DAY_QUOTA" }, attempts: attempt + 1 };
+      }
       if (q.retryMs > CONFIG.MAX_RETRY_WAIT_MS) {
+        if (canSwitch) { useFallback = true; lastErr = { kind: "busy", status, code: "RATE_LIMIT_LONG_WAIT" }; continue; }
         return { ok: false, err: { kind: "busy", status, code: "RATE_LIMIT_LONG_WAIT" }, attempts: attempt + 1 };
       }
       lastErr = { kind: "busy", status, code: code || "RESOURCE_EXHAUSTED", retryAfterMs: q.retryMs };
@@ -314,8 +328,8 @@ async function callGemini(env, model, body) {
     // 400, 401, 403, 404 г.м.: дахин оролдохгүй.
     return { ok: false, err: { kind: "unavailable", status, code }, attempts: attempt + 1 };
   }
-  // Түр зуурын алдаа давтагдсаар байвал «ачаалалтай» гэж хэлнэ.
-  return { ok: false, err: { ...lastErr, kind: "busy" }, attempts: CONFIG.MAX_RETRIES + 1 };
+  // Түр зуурын алдаа давтагдсаар байвал «ачаалалтай» гэж хэлнэ (өдрийн хязгаар бол «daily»).
+  return { ok: false, err: { ...lastErr, kind: lastErr.kind === "daily" ? "daily" : "busy" }, attempts: CONFIG.MAX_RETRIES + 1 };
 }
 
 // ───────────────────────── 4. ҮНДСЭН HANDLER ─────────────────────────
@@ -325,12 +339,14 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const cors = corsHeaders(origin, env);
     const model = String(env.GEMINI_MODEL || CONFIG.MODEL).trim();
+    const fallbackRaw = env.GEMINI_FALLBACK_MODEL !== undefined ? env.GEMINI_FALLBACK_MODEL : CONFIG.FALLBACK_MODEL;
+    const fallback = String(fallbackRaw || "").trim() && String(fallbackRaw).trim() !== model ? String(fallbackRaw).trim() : "";
     const paidTier = String(env.PAID_TIER || "").toLowerCase() === "true";
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      return json({ ok: true, service: "ugiin-guur-ai", provider: "gemini", model, hasKey: Boolean(env.GEMINI_API_KEY) }, 200, cors);
+      return json({ ok: true, service: "ugiin-guur-ai", provider: "gemini", model, fallback, hasKey: Boolean(env.GEMINI_API_KEY) }, 200, cors);
     }
 
     if (url.pathname !== "/chat" || request.method !== "POST") {
@@ -381,7 +397,7 @@ export default {
       generationConfig,
     };
 
-    const result = await callGemini(env, model, body);
+    const result = await callGemini(env, model, fallback, body);
 
     if (!result.ok) {
       // Лог: зөвхөн статус, код. Key, мессежийн агуулга бичигдэхгүй.
@@ -409,14 +425,14 @@ export default {
 
     const u = data.usageMetadata || {};
     const usage = {
-      model,
+      model: result.model,
       tier: paidTier ? "paid" : "free",
       input_tokens: u.promptTokenCount || 0,
       cached_tokens: u.cachedContentTokenCount || 0,
       output_tokens: u.candidatesTokenCount || 0,
       thinking_tokens: u.thoughtsTokenCount || 0,
     };
-    usage.cost_usd = costUsd(model, usage, paidTier);
+    usage.cost_usd = costUsd(result.model, usage, paidTier);
 
     // Cloudflare Logs-д хэрэглээний мөр (агуулгагүй).
     console.log(JSON.stringify({ evt: "chat_ok", ...usage, finish, attempts: result.attempts, history: cleaned.messages.length, ms: Date.now() - t0 }));
