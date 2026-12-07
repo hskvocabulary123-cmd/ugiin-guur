@@ -413,7 +413,8 @@ export default {
     const data = result.data;
     const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
     const finish = (cand && cand.finishReason) || "";
-    let reply = extractText(data);
+    // Model заримдаа «https://hhttps://…» гэж холбоосыг эвддэг тул засна.
+    let reply = extractText(data).replace(/https?:\/\/+[a-z]{1,8}:\/\/+/gi, "https://");
 
     if (!reply) {
       const blocked = (data.promptFeedback && data.promptFeedback.blockReason) || finish;
