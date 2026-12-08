@@ -140,6 +140,19 @@ export default {
         return b ? new Response(b, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=86400', vary: 'cookie' } }) : err('no_data', 503);
       }
 
+      // Дуудлагын аудио: /audio/<id>.bin (public/audio-д байршина). Үзүүлэн (1–50) нээлттэй, бусад нь эрх шаардана.
+      const am = path.match(/^\/audio\/(\d+)\.bin$/);
+      if (am && m === 'GET') {
+        const id = +am[1];
+        if (id < 1 || id > 11000) return err('not_found', 404);
+        if (id > 50 && !isAdmin(request, env)) {
+          if (!user) return err('unauthorized', 401);
+          if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+        }
+        const r = await env.ASSETS.fetch(new Request(new URL(`/audio/${id}.bin`, url).toString()));
+        if (r.status !== 200) return err('no_audio', 404);
+        return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': id > 50 ? 'private, max-age=2592000' : 'public, max-age=2592000' } });
+      }
       if (!user) return path.startsWith('/api/') ? err('unauthorized', 401) : (env.ASSETS ? env.ASSETS.fetch(request) : err('not_found', 404));
       if (m === 'GET' && path === '/api/me') return me(env, user);
       if (m === 'POST' && path === '/api/learners') return addLearner(env, user, body);

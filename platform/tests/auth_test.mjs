@@ -83,6 +83,7 @@ check('карт: хариу хадгалах', s === 200 && r.today.new_words ==
 [s, r] = await u2.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 2 }] }); check('карт: давтлага шинэ үгэнд тооцогдохгүй', r.today.new_words === 3 && r.today.reviews === 4, r);
 [s] = await u2.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 5 }] }); check('карт: буруу үнэлгээ → 400', s === 400);
 [s] = await u1.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 2 }] }); check('карт: бусдын профайл → хаалттай', s !== 200);
+{ const a = await fetch(BASE + '/audio/60.bin'); check('аудио: нэвтрээгүй → 401', a.status === 401); }
 { const js = await fetch(BASE + '/cards.js'); check('cards.js байна', js.status === 200); }
 for (const u of [uid, uid2]) await new C().req(`/api/admin/users/${u}/update`, { disabled: true }, A);
 console.log('FAILS', fails); process.exit(fails ? 1 : 0);

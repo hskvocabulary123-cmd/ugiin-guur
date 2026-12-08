@@ -128,6 +128,39 @@ function say(text) {
   speechSynthesis.speak(u);
 }
 
+// ---------- Жинхэнэ аудио: /audio/<id>.bin = [u16 n][(u16 утга, u32 урт)×n][MP3×n] ----------
+const AUD = new Map();
+function audioPack(id) {
+  if (!AUD.has(id)) AUD.set(id, fetch('/audio/' + id + '.bin?v=1', { credentials: 'same-origin' })
+    .then((r) => { if (!r.ok) throw new Error('no_audio'); return r.arrayBuffer(); })
+    .then((buf) => {
+      const dv = new DataView(buf), n = dv.getUint16(0, true), m = new Map();
+      let off = 2 + 6 * n;
+      for (let i = 0; i < n; i++) { const o = dv.getUint16(2 + 6 * i, true), len = dv.getUint32(4 + 6 * i, true); m.set(o, URL.createObjectURL(new Blob([buf.slice(off, off + len)], { type: 'audio/mpeg' }))); off += len; }
+      return m;
+    })
+    .catch((e) => { AUD.delete(id); throw e; }));
+  if (AUD.size > 300) { const k = AUD.keys().next().value; AUD.get(k).then((m) => m.forEach((u) => URL.revokeObjectURL(u))).catch(() => {}); AUD.delete(k); }
+  return AUD.get(id);
+}
+const player = new Audio();
+let unlocked = false;
+// iPhone: эхний хүрэлтээр тоглуулагчийг «нээнэ», дараа нь автоматаар тоглуулж болно
+document.addEventListener('pointerdown', () => {
+  if (unlocked) return; unlocked = true;
+  player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; player.play().catch(() => {});
+}, { capture: true });
+async function play(id, o, text) {
+  try {
+    const m = await audioPack(id);
+    const u = m.get(o); if (!u) throw new Error('no_clip');
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    player.pause(); player.src = u; player.currentTime = 0;
+    await player.play();
+  } catch (e) { if (text) say(text); }
+}
+const prefetchAudio = (id) => audioPack(id).catch(() => {});
+
 async function toggleFav(id) {
   if (!S.learner) return toast('Эхлээд нэвтэрнэ үү.');
   const on = !S.favs.has(id);
@@ -185,7 +218,7 @@ function wordRow(w, q, extraLv) {
   return `<div class="word"><a class="h zh" href="#/word/${w.id}" style="text-decoration:none;color:inherit">${esc(w.h)}</a>
     <a class="m" href="#/word/${w.id}" style="text-decoration:none;color:inherit"><div><span class="p">${esc(w.p)}</span><span class="badge b${lvCls(w.lv)}">${lvName(w.lv)}</span>${extraLv ? `<span class="lvtag">+ ${lvName(extraLv)} утга</span>` : ''}</div>
     <div class="t">${esc(mn || s0.mn)}</div></a>
-    <button class="ibtn" data-say="${esc(w.h)}" aria-label="Сонсох">🔊</button>
+    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
     ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${w.id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div>`;
 }
 
@@ -249,18 +282,19 @@ async function viewWord(id) {
   const w = S.words.get(id);
   if (!w) { app().innerHTML = `${lockBanner()}<div class="empty">Энэ үг нээгдээгүй байна.</div>`; return; }
   const fav = S.favs.has(id);
+  prefetchAudio(id);
   app().innerHTML = `<a class="back" href="javascript:history.back()">← Буцах</a>
   <div class="card hero"><div class="h zh">${esc(w.h)}</div><div class="p">${esc(w.p)}</div>
     <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">№${w.id}</span></div>
-    <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" aria-label="Сонсох">🔊</button>
+    <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
     ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div></div>
   <div class="card">${w.s.map((s) => `<div class="sense">
       <span class="pos"><span class="zh">${esc(s.pos)}</span> · ${esc(POS[s.pos] || '')}</span>${s.sl !== w.lv ? ` <span class="badge b${lvCls(s.sl)}">${lvName(s.sl)}</span>` : ''}
       <div class="mn">${esc(s.mn)}</div>${s.e ? `<div>${esc(s.e)}</div>` : ''}
       ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div><div class="z zh">${esc(s.z)}</div><div class="zp">${esc(s.zp)}</div></div>
-        <button class="ibtn" style="flex:none" data-say="${esc(s.z)}" aria-label="Жишээ сонсох">🔊</button></div><div class="zm">${esc(s.zm)}</div></div>` : ''}
+        <button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}" aria-label="Жишээ сонсох">🔊</button></div><div class="zm">${esc(s.zm)}</div></div>` : ''}
       ${s.n ? `<div class="note">ℹ️ ${esc(s.n)}</div>` : ''}</div>`).join('')}</div>
-  <p class="small">🔊 Одоогоор таны төхөөрөмжийн дуу хоолойгоор уншина. Жинхэнэ дуудлагын аудио дараагийн шатанд нэмэгдэнэ.</p>`;
+  `;
 }
 
 function viewSoon() {
@@ -376,7 +410,7 @@ async function render() {
 }
 
 document.addEventListener('click', (e) => {
-  const s = e.target.closest('[data-say]'); if (s) { e.preventDefault(); return say(s.dataset.say); }
+  const s = e.target.closest('[data-say]'); if (s) { e.preventDefault(); return s.dataset.aid ? play(+s.dataset.aid, +s.dataset.ao || 0, s.dataset.say) : say(s.dataset.say); }
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); return toggleFav(+f.dataset.fav); }
   const c = e.target.closest('[data-lv]'); if (c) { W.lv = c.dataset.lv; W.shown = 50; document.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === c)); fillWords(); }
 });

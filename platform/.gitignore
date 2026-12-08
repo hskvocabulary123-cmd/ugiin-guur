@@ -5,3 +5,6 @@ out/
 .hook_secret
 node_modules/
 *.json.gz
+worker/public/audio/
+tools/audio/node_modules/
+tools/audio/work/

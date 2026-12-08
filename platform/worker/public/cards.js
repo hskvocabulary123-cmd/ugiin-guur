@@ -131,16 +131,18 @@ function showCard() {
   FC.card = { it, w }; FC.flipped = false; FC.picked = null;
   const tag = `<span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span>${it.isNew ? ' <span class="pill on">Шинэ</span>' : ''}`;
   let front = '', opts = null;
-  if (it.type === 'A') front = `<div class="fh zh">${esc(w.h)}</div><button class="ibtn" data-say="${esc(w.h)}">🔊</button>`;
+  if (it.type === 'A') front = `<div class="fh zh">${esc(w.h)}</div><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button>`;
   else if (it.type === 'B') front = `<div class="fm">${esc(meanings(w))}</div><div class="small">${esc(w.s.map((s) => POS[s.pos] || s.pos).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</div>`;
   else if (it.type === 'C') { front = `<div class="fp">${esc(w.p)}</div><div class="small">Аль ханз вэ?</div>`; opts = shuffle([w, ...distractors(w)]); }
-  else if (it.type === 'D') { front = `<button class="ibtn big" data-say="${esc(w.h)}">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`; opts = shuffle([w, ...distractors(w)]); }
+  else if (it.type === 'D') { front = `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`; opts = shuffle([w, ...distractors(w)]); }
   else if (it.type === 'E') { const s = exampleWith(w); front = `<div class="fs zh">${esc(s.z).replace(esc(w.h), '<u>　？　</u>')}</div><div class="small">${esc(s.zm)}</div>`; opts = shuffle([w, ...distractors(w)]); }
   FC.opts = opts;
   app().innerHTML = `${progressBar()}<div class="card fc">${tag}<div class="front">${front}</div>
     ${opts ? `<div class="opts">${opts.map((o, k) => `<button class="opt zh" data-opt="${k}">${esc(o.h)}</button>`).join('')}</div>` : ''}
     <div id="back"></div></div><div id="acts">${opts ? '' : '<button class="btn" id="flip">Хариултыг харах</button>'}</div>`;
-  if (it.type === 'D') setTimeout(() => say(w.h), 250);
+  prefetchAudio(w.id);
+  if (FC.q[FC.i + 1]) prefetchAudio(FC.q[FC.i + 1].id);
+  if (it.type === 'D') setTimeout(() => play(w.id, 0, w.h), 250);
   const f = $('#flip'); if (f) f.onclick = flip;
   document.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => pick(+b.dataset.opt)));
 }
@@ -148,15 +150,15 @@ function showCard() {
 function backHtml(w) {
   const s = w.s[0] || {};
   return `<div class="backside"><div class="bh"><span class="zh">${esc(w.h)}</span> <span class="p">${esc(w.p)}</span>
-    <button class="ibtn" data-say="${esc(w.h)}">🔊</button></div>
+    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button></div>
     ${w.s.slice(0, 3).map((x) => `<div><span class="pos"><span class="zh">${esc(x.pos)}</span> ${esc(POS[x.pos] || '')}</span> <b>${esc(x.mn)}</b></div>`).join('')}
-    ${s.z ? `<div class="ex"><div class="z zh">${esc(s.z)}</div><div class="zp">${esc(s.zp)}</div><div class="zm">${esc(s.zm)}</div></div>` : ''}</div>`;
+    ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div class="z zh">${esc(s.z)}</div><button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}">🔊</button></div><div class="zp">${esc(s.zp)}</div><div class="zm">${esc(s.zm)}</div></div>` : ''}</div>`;
 }
 function flip() {
   if (FC.flipped) return;
   FC.flipped = true;
   $('#back').innerHTML = backHtml(FC.card.w);
-  if (FC.card.it.type === 'B') say(FC.card.w.h);
+  if (FC.card.it.type === 'B') play(FC.card.w.id, 0, FC.card.w.h);
   $('#acts').innerHTML = `<div class="grades"><button class="g0" data-g="0">😕<br>Мэдэхгүй</button><button class="g1" data-g="1">🤔<br>Дахин давтах</button><button class="g2" data-g="2">😀<br>Мэднэ</button></div>`;
   document.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => grade(+b.dataset.g)));
 }
@@ -167,7 +169,7 @@ function pick(k) {
   document.querySelectorAll('[data-opt]').forEach((b) => { const o = FC.opts[+b.dataset.opt]; if (o.id === FC.card.w.id) b.classList.add('ok'); else if (+b.dataset.opt === k) b.classList.add('bad'); b.disabled = true; });
   FC.flipped = true;
   $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Буруу'}</div>` + backHtml(FC.card.w);
-  if (FC.card.it.type !== 'D') say(FC.card.w.h);
+  if (FC.card.it.type !== 'D') play(FC.card.w.id, 0, FC.card.w.h);
   $('#acts').innerHTML = `<button class="btn" id="nx">Дараах →</button>`;
   $('#nx').onclick = () => grade(ok ? 2 : 0);
 }

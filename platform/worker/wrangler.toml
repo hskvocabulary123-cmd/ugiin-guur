@@ -14,5 +14,7 @@ database_id = "4d6a3216-8da6-4c25-886e-f69c303abce2"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+# /audio/* файлыг Worker эрх шалгасны дараа л өгнө
+run_worker_first = ["/audio/*"]
 
 # Нууц: HOOK_SECRET (Apps Script-тэй ижил, 32+ тэмдэгт). Тохируулаагүй бол hook хаалттай.
