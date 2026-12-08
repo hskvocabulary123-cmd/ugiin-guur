@@ -61,5 +61,17 @@ await new C().req(`/api/admin/entitlements/${eid}/revoke`, {}, A);
 [s] = await d3.req('/api/auth/logout', {}); [s] = await d3.req('/api/me'); check('гарсны дараа → 401', s === 401);
 const x = new C(); for (let i = 0; i < 8; i++) await x.req('/api/auth/login', { phone: ph(3), password: 'wrongpass1', device_id: dev(7) });
 [s] = await x.req('/api/auth/login', { phone: ph(3), password: 'wrongpass1', device_id: dev(7) }); check('олон буруу оролдлого → 429', s === 429);
+// 2-р үе шат: дуртай үг, профайл засах, хуудас/скрипт
+[s, r] = await u2.req('/api/me'); const l2 = r.learners[0].id;
+[s, r] = await u2.req('/api/favorites', { learner_id: l2, vocab_id: 7, on: true }); check('дуртай үг нэмэх', s === 200);
+[s, r] = await u2.req('/api/favorites?learner_id=' + l2); check('дуртай үг жагсаалт = [7]', s === 200 && r.ids.length === 1 && r.ids[0] === 7, r);
+[s] = await u1.req('/api/favorites?learner_id=' + l2); check('бусдын профайлын дуртай үг → 404/401', s === 404 || s === 401);
+[s] = await u2.req('/api/favorites', { learner_id: l2, vocab_id: 99999, on: true }); check('буруу vocab_id → 400', s === 400);
+await u2.req('/api/favorites', { learner_id: l2, vocab_id: 7, on: false }); [s, r] = await u2.req('/api/favorites?learner_id=' + l2); check('дуртай үг хасах', r.ids.length === 0);
+[s] = await u2.req('/api/learners/' + l2, { nickname: 'Шинэ нэр', daily_goal: 20, avatar: '🦊' }); [s, r] = await u2.req('/api/me');
+check('профайл засах', r.learners[0].nickname === 'Шинэ нэр' && r.learners[0].daily_goal === 20 && r.learners[0].avatar === '🦊', r.learners);
+check('me: data_version', typeof r.data_version === 'string' && r.data_version.length > 1);
+{ const h = await fetch(BASE + '/'); const t = await h.text(); check('апп хуудас (app.js холбосон)', h.status === 200 && t.includes('/app.js'));
+  const js = await fetch(BASE + '/app.js'); check('app.js байна', js.status === 200); }
 for (const u of [uid, uid2]) await new C().req(`/api/admin/users/${u}/update`, { disabled: true }, A);
 console.log('FAILS', fails); process.exit(fails ? 1 : 0);

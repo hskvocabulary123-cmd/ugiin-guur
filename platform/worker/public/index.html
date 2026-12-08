@@ -1,80 +1,17 @@
-<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="mn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Үгийн гүүр — Сурах апп</title><meta name="robots" content="noindex">
-<style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f3f7f5;color:#1d2b26}
-main{max-width:460px;margin:0 auto;padding:24px 16px}h1{font-size:24px;margin:8px 0 4px}p.sub{color:#5b6b65;margin:0 0 20px}
-.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:16px}
-.tabs{display:flex;gap:8px;margin-bottom:16px}.tabs button{flex:1;padding:10px;border:0;border-radius:10px;background:#e4ece8;font-weight:600;cursor:pointer}
-.tabs button.on{background:#2f7d5b;color:#fff}label{display:block;font-size:14px;color:#5b6b65;margin:10px 0 4px}
-input{width:100%;padding:12px;border:1px solid #cfdad5;border-radius:10px;font-size:16px}
-.btn{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;background:#2f7d5b;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
-.btn.ghost{background:#e4ece8;color:#1d2b26}.msg{margin-top:12px;font-size:14px}.msg.e{color:#b42318}.msg.ok{color:#2f7d5b}
-.pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13px;margin:2px;background:#e4ece8}.pill.on{background:#d3f0e1;color:#1f6b49}
-.hide{display:none}ul{padding-left:18px;margin:6px 0}small{color:#5b6b65}
-</style></head><body><main>
-<h1>Үгийн гүүр</h1><p class="sub">HSK 1–9 сурах апп · туршилтын хувилбар</p>
-
-<section id="guest" class="card hide">
-  <div class="tabs"><button id="tLogin" class="on">Нэвтрэх</button><button id="tReg">Бүртгүүлэх</button></div>
-  <form id="fAuth">
-    <div id="nameRow" class="hide"><label>Нэр</label><input id="name" autocomplete="name" maxlength="40"></div>
-    <label>Утасны дугаар</label><input id="phone" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12">
-    <label>Нууц үг <small>(8+ тэмдэгт)</small></label><input id="pw" type="password" autocomplete="current-password" minlength="8">
-    <button class="btn" id="bAuth">Нэвтрэх</button><div id="mAuth" class="msg"></div>
-  </form>
-</section>
-
-<section id="member" class="hide">
-  <div class="card"><b id="hello"></b><div id="status" style="margin-top:8px"></div></div>
-  <div class="card"><b>Номын код оруулах</b><p style="margin:4px 0 0"><small>Ном худалдаж авсны дараа ирсэн UG-XXXX-XXXX код</small></p>
-    <form id="fCode"><input id="code" placeholder="UG-XXXX-XXXX" autocapitalize="characters" maxlength="14" style="margin-top:10px">
-    <button class="btn">Идэвхжүүлэх</button><div id="mCode" class="msg"></div></form></div>
-  <div class="card"><b>Хүүхдийн профайл</b> <small>(3 хүртэл)</small><ul id="learners"></ul>
-    <form id="fLearner"><input id="nick" placeholder="Хүүхдийн нэр" maxlength="30"><button class="btn ghost">Нэмэх</button><div id="mLearner" class="msg"></div></form></div>
-  <div class="card"><b>Төхөөрөмж</b> <small id="devLimit"></small><ul id="devices"></ul></div>
-  <button class="btn ghost" id="bOut">Гарах</button>
-</section>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const dev = localStorage.ug_dev || (localStorage.ug_dev = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
-const T = { credentials: 'Утас эсвэл нууц үг буруу байна.', phone: 'Утасны дугаараа зөв оруулна уу (8 орон).', name: 'Нэрээ оруулна уу.', password: 'Нууц үг 8-аас дээш тэмдэгт байна.',
-  phone_taken: 'Энэ дугаараар бүртгэл аль хэдийн байна. Нэвтэрнэ үү.', rate_limited: 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.',
-  code_invalid: 'Код олдсонгүй. Дахин шалгана уу.', code_used: 'Энэ кодыг өөр хүн ашигласан байна.', code_already_yours: 'Энэ код таны аккаунтад аль хэдийн идэвхжсэн.',
-  learner_limit: '3-аас олон профайл нэмэх боломжгүй.', nickname: 'Нэр оруулна уу.', server: 'Алдаа гарлаа. Дахин оролдоно уу.' };
-const NAMES = { b1: 'HSK 1–4', b2: 'HSK 5–6', b3: 'HSK 7–9 I', b4: 'HSK 7–9 II', biz: 'Бизнесийн орчуулга', mine: 'Уул уурхайн толь', build: 'Барилгын толь' };
-async function api(path, body) {
-  const r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'server'); return j;
-}
-const msg = (el, t, ok) => { el.textContent = t; el.className = 'msg ' + (ok ? 'ok' : 'e'); };
-let mode = 'login';
-function setMode(m) { mode = m; $('tLogin').className = m === 'login' ? 'on' : ''; $('tReg').className = m === 'reg' ? 'on' : '';
-  $('nameRow').className = m === 'reg' ? '' : 'hide'; $('bAuth').textContent = m === 'reg' ? 'Бүртгүүлэх' : 'Нэвтрэх'; $('mAuth').textContent = ''; }
-$('tLogin').onclick = () => setMode('login'); $('tReg').onclick = () => setMode('reg');
-$('fAuth').onsubmit = async (e) => { e.preventDefault();
-  try { const b = { phone: $('phone').value, password: $('pw').value, device_id: dev };
-    if (mode === 'reg') b.name = $('name').value;
-    const r = await api(mode === 'reg' ? '/api/auth/register' : '/api/auth/login', b);
-    if (r.devices_signed_out) alert('Төхөөрөмжийн хязгаараас болж хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
-    load(); } catch (x) { msg($('mAuth'), T[x.message] || T.server); } };
-$('fCode').onsubmit = async (e) => { e.preventDefault();
-  try { const r = await api('/api/activate', { code: $('code').value }); msg($('mCode'), 'Амжилттай! Нээгдсэн: ' + r.products.map(p => NAMES[p] || p).join(', '), true); $('code').value = ''; load(true); }
-  catch (x) { msg($('mCode'), T[x.message] || T.server); } };
-$('fLearner').onsubmit = async (e) => { e.preventDefault();
-  try { await api('/api/learners', { nickname: $('nick').value }); $('nick').value = ''; load(); } catch (x) { msg($('mLearner'), T[x.message] || T.server); } };
-$('bOut').onclick = async () => { await api('/api/auth/logout', {}); load(); };
-async function load(keep) {
-  let d; try { d = await api('/api/me'); } catch { $('guest').className = 'card'; $('member').className = 'hide'; return; }
-  $('guest').className = 'card hide'; $('member').className = '';
-  $('hello').textContent = 'Сайн байна уу, ' + d.user.name + '!';
-  const a = d.access;
-  $('status').innerHTML = (a.app ? '<span class="pill on">✓ Апп бүрэн нээлттэй (HSK 1–9)</span>' : '<span class="pill">Апп хаалттай — номын кодоо оруулна уу</span>') +
-    '<div style="margin-top:6px">' + (a.books.length ? a.books.map(b => '<span class="pill on">' + (NAMES[b] || b) + '</span>').join('') : '<small>Идэвхтэй ном алга</small>') + '</div>';
-  $('learners').innerHTML = d.learners.map(l => '<li>' + l.nickname.replace(/</g, '&lt;') + '</li>').join('');
-  $('devLimit').textContent = '(' + d.devices.length + '/' + d.user.device_limit + ')';
-  $('devices').innerHTML = d.devices.map(x => '<li>' + (x.current ? '<b>Энэ төхөөрөмж</b>' : 'Өөр төхөөрөмж') + ' <small>' + x.last_seen + '</small></li>').join('');
-  if (!keep) $('mCode').textContent = '';
-}
-load();
-</script></body></html>
+<meta name="theme-color" content="#2f7d5b">
+<link rel="stylesheet" href="/app.css?v=2">
+</head><body>
+<main id="app"><div class="boot">Ачаалж байна…</div></main>
+<nav class="nav hide" id="nav">
+  <a href="#/" data-r="home"><span>🏠</span>Нүүр</a>
+  <a href="#/words" data-r="words"><span>📖</span>Үгс</a>
+  <a href="#/cards" data-r="cards"><span>🃏</span>Карт</a>
+  <a href="#/library" data-r="library"><span>📚</span>Номын сан</a>
+  <a href="#/me" data-r="me"><span>🙂</span>Би</a>
+</nav>
+<div id="toast" class="toast hide"></div>
+<script src="/app.js?v=2"></script>
+</body></html>

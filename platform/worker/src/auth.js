@@ -110,7 +110,9 @@ export async function me(env, user) {
   const learners = await env.DB.prepare('SELECT id, nickname, avatar, daily_goal FROM learners WHERE user_id = ?1 ORDER BY id').bind(user.id).all();
   const devices = await env.DB.prepare('SELECT device_id, label, last_seen FROM devices WHERE user_id = ?1 ORDER BY last_seen DESC').bind(user.id).all();
   const a = await accessOf(env, user.id);
+  const dv = await env.DB.prepare("SELECT v FROM meta WHERE k='data_version'").first();
   return json({
+    data_version: dv ? dv.v : '0',
     user: { id: user.id, phone: user.phone, name: user.name, role: user.role, device_limit: user.device_limit },
     learners: learners.results,
     devices: devices.results.map((d) => ({ ...d, current: d.device_id === user.device_id })),
@@ -146,4 +148,39 @@ export async function activate(request, env, user, body) {
     env.DB.prepare("INSERT INTO user_entitlements(user_id, product_id, source, ref) VALUES(?1,?2,'code',?3)").bind(user.id, p, code)));
   await logAccess(env, { user_id: user.id, device_id: user.device_id, action: 'activate', detail: code, ip });
   return json({ ok: true, products, access: await accessOf(env, user.id) });
+}
+
+// Хүүхэд энэ хэрэглэгчийнх эсэх
+async function ownLearner(env, user, id) {
+  return env.DB.prepare('SELECT id FROM learners WHERE id = ?1 AND user_id = ?2').bind(+id || 0, user.id).first();
+}
+
+// Дуртай үгс: GET ?learner_id=  →  {ids:[...]}
+export async function favoritesGet(request, env, user) {
+  const lid = new URL(request.url).searchParams.get('learner_id');
+  if (!(await ownLearner(env, user, lid))) return err('learner', 404);
+  const r = await env.DB.prepare('SELECT vocab_id FROM favorites WHERE learner_id = ?1 ORDER BY at DESC').bind(+lid).all();
+  return json({ ids: r.results.map((x) => x.vocab_id) });
+}
+// POST {learner_id, vocab_id, on}
+export async function favoritesSet(env, user, body) {
+  if (!(await ownLearner(env, user, body.learner_id))) return err('learner', 404);
+  const vid = +body.vocab_id || 0;
+  if (vid < 1 || vid > 11000) return err('vocab_id');
+  if (body.on) {
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM favorites WHERE learner_id = ?1').bind(+body.learner_id).first();
+    if (n.n >= 2000) return err('favorites_limit', 409);
+    await env.DB.prepare('INSERT OR IGNORE INTO favorites(learner_id, vocab_id) VALUES(?1,?2)').bind(+body.learner_id, vid).run();
+  } else await env.DB.prepare('DELETE FROM favorites WHERE learner_id = ?1 AND vocab_id = ?2').bind(+body.learner_id, vid).run();
+  return json({ ok: true });
+}
+// POST /api/learners/<id> {nickname?, daily_goal?, avatar?}
+export async function updateLearner(env, user, id, body) {
+  if (!(await ownLearner(env, user, id))) return err('learner', 404);
+  const nick = body.nickname === undefined ? null : String(body.nickname).trim().slice(0, 30) || null;
+  const goal = body.daily_goal === undefined ? null : Math.max(5, Math.min(100, +body.daily_goal || 10));
+  const av = body.avatar === undefined ? null : String(body.avatar).slice(0, 16);
+  await env.DB.prepare('UPDATE learners SET nickname = COALESCE(?1, nickname), daily_goal = COALESCE(?2, daily_goal), avatar = COALESCE(?3, avatar) WHERE id = ?4')
+    .bind(nick, goal, av, +id).run();
+  return json({ ok: true });
 }

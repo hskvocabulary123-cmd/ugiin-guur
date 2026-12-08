@@ -6,7 +6,7 @@
 import { SCHEMA } from './schema.js';
 import { SETUP_HTML } from './setup.js';
 import { json, err, timingSafeEqual, readJson } from './util.js';
-import { currentUser, accessOf, register, login, logout, me, addLearner, activate } from './auth.js';
+import { currentUser, accessOf, register, login, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner } from './auth.js';
 import { adminRoute } from './admin.js';
 import { orderPaid } from './hooks.js';
 
@@ -136,13 +136,17 @@ export default {
           if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
         }
         const b = await levelBody(env, ctx, request, lv);
-        return b ? raw(b) : err('no_data', 503);
+        return b ? new Response(b, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=86400', vary: 'cookie' } }) : err('no_data', 503);
       }
 
       if (!user) return path.startsWith('/api/') ? err('unauthorized', 401) : (env.ASSETS ? env.ASSETS.fetch(request) : err('not_found', 404));
       if (m === 'GET' && path === '/api/me') return me(env, user);
       if (m === 'POST' && path === '/api/learners') return addLearner(env, user, body);
       if (m === 'POST' && path === '/api/activate') return activate(request, env, user, body);
+      if (m === 'GET' && path === '/api/favorites') return favoritesGet(request, env, user);
+      if (m === 'POST' && path === '/api/favorites') return favoritesSet(env, user, body);
+      const lm = path.match(/^\/api\/learners\/(\d+)$/);
+      if (m === 'POST' && lm) return updateLearner(env, user, lm[1], body);
       if (path.startsWith('/api/')) return err('not_found', 404);
       return env.ASSETS ? env.ASSETS.fetch(request) : err('not_found', 404);
     } catch (e) {
