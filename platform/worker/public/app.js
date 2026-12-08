@@ -203,9 +203,9 @@ function viewHome() {
   <div class="feats">
     <a class="feat" href="#/words"><div class="ico">📖</div><b>Үгийн сан</b><small>Хайх, сонсох, хадгалах</small></a>
     <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Флэш карт</b><small>Өдөр бүр давтах</small></a>
-    <a class="feat" href="#/soon"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small><span class="soon">Удахгүй</span></a>
-    <a class="feat" href="#/soon"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small><span class="soon">Удахгүй</span></a>
-    <a class="feat" href="#/soon"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, амжилт</small><span class="soon">Удахгүй</span></a>
+    <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small></a>
+    <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small></a>
+    <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, шагнал</small></a>
     <a class="feat" href="#/library"><div class="ico">📚</div><b>Цахим ном</b><small>Худалдаж авсан ном</small><span class="soon">Удахгүй</span></a>
   </div>`;
 }
@@ -357,6 +357,10 @@ function viewMe() {
   <div class="card"><b>Төхөөрөмж</b> <small class="small">(${d.devices.length}/${d.user.device_limit})</small>
     <ul class="list">${d.devices.map((x) => `<li><div class="grow">${x.current ? '<b>Энэ төхөөрөмж</b>' : 'Өөр төхөөрөмж'}<div class="small">${esc(x.last_seen)} UTC</div></div></li>`).join('')}</ul>
     <p class="small">Нэг аккаунтаар ${d.user.device_limit} төхөөрөмж зэрэг ашиглана. Шинэ төхөөрөмжөөр нэвтрэхэд хамгийн удаан ашиглаагүйгээс нь гаргана.</p></div>
+  <div class="card"><b>Нууц үг солих</b>
+    <form id="fP"><label>Одоогийн нууц үг</label><input id="pOld" type="password" autocomplete="current-password">
+    <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
+    <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>
   <button class="btn ghost" id="bO">Гарах</button>`;
 }
 function bindMe() {
@@ -382,6 +386,11 @@ function bindMe() {
       try { await api('/api/learners/' + l.id, { nickname: $('#eN').value, daily_goal: +$('#eG').value, avatar: av }); await loadMe(); render(); toast('Хадгаллаа'); }
       catch (x) { toast(tmsg(x)); } };
   }));
+  $('#fP').onsubmit = async (e) => {
+    e.preventDefault(); const m = $('#mP');
+    try { await api('/api/auth/password', { old_password: $('#pOld').value, new_password: $('#pNew').value }); m.textContent = 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гаргалаа.'; m.className = 'msg ok'; $('#pOld').value = $('#pNew').value = ''; }
+    catch (x) { m.textContent = x.message === 'credentials' ? 'Одоогийн нууц үг буруу байна.' : tmsg(x); m.className = 'msg e'; }
+  };
   $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.words.clear(); location.hash = '#/'; render(); };
 }
 
@@ -390,7 +399,7 @@ async function render() {
   const { parts, qs } = route();
   const r = parts[0] || 'home';
   const nav = $('#nav');
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (r === 'word' ? 'words' : r)));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', play: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -402,6 +411,9 @@ async function render() {
   if (r === 'word') return viewWord(parts[1]);
   if (r === 'cards') return viewCards();
   if (r === 'soon') { app().innerHTML = viewSoon(); return; }
+  if (r === 'games') return viewGames();
+  if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc');
+  if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'me') { app().innerHTML = viewMe(); bindMe(); return; }
   app().innerHTML = viewHome();

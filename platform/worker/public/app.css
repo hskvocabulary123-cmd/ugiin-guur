@@ -102,3 +102,20 @@ mark{background:#fff1a8;border-radius:3px;padding:0 1px}
 .done h1{margin-top:6px}
 .stats{margin-bottom:14px}
 #acts{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:10;padding-top:6px}
+/* games */
+.opts.one{grid-template-columns:1fr}.opt.txt{font-size:17px;padding:14px 10px;text-align:left}
+.daily{background:linear-gradient(135deg,#fff7e0,#ffe9c7)}
+.lb{list-style:none;padding:0;margin:0}.lb li{display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line)}.lb li:first-child{border-top:0}
+.lb li b{flex:1}.lb .rk{width:28px;text-align:center;font-weight:800}.lb .pt{font-weight:800;color:var(--g)}.lb li.me{background:var(--g2);border-radius:10px}
+.timer{font-size:20px;text-align:center}
+.match{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:10px}.match>div{display:flex;flex-direction:column;gap:8px}
+.mt{padding:12px 8px;border:2px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;font-size:15px;color:var(--ink);min-height:56px}
+.mt.zh{font-size:26px}.mt.sel{border-color:var(--l5);background:#e8f4fb}.mt.ok{border-color:#2f9e5b;background:#e3f6ea;opacity:.6}.mt.bad{border-color:var(--red);background:#fde8e8}
+.built{min-height:64px;border:2px dashed var(--line);border-radius:14px;padding:10px;margin:12px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font-size:22px}
+.pieces{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pc{padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:22px;cursor:pointer;color:var(--ink)}
+.pieces .pc:disabled{opacity:.25}.built .pc{background:#e8f4fb;border-color:#b9dcef;cursor:default}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ach{background:#fff;border-radius:14px;padding:10px 6px;text-align:center;filter:grayscale(1);opacity:.45;box-shadow:0 1px 6px rgba(20,40,30,.05)}
+.ach span{font-size:30px;display:block}.ach small{font-size:12px}.ach.got{filter:none;opacity:1}
+.newach{margin:8px 0}

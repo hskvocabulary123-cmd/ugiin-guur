@@ -184,3 +184,22 @@ export async function updateLearner(env, user, id, body) {
     .bind(nick, goal, av, +id).run();
   return json({ ok: true });
 }
+
+// POST /api/auth/password {old_password, new_password} — бусад төхөөрөмжийн сессийг гаргана
+export async function changePassword(request, env, user, body) {
+  const oldPw = String(body.old_password || ''), newPw = String(body.new_password || '');
+  if (newPw.length < 8 || newPw.length > 128) return err('password');
+  const ip = clientIp(request);
+  if ((await recentCount(env, 'pw_fail', 'user', user.id, 15)) >= 5) return err('rate_limited', 429);
+  const u = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?1').bind(user.id).first();
+  if (!(await verifyPassword(oldPw, u.password_hash))) {
+    await logAccess(env, { user_id: user.id, device_id: user.device_id, action: 'pw_fail', ip });
+    return err('credentials', 401);
+  }
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET password_hash = ?1 WHERE id = ?2').bind(await hashPassword(newPw), user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1 AND id <> ?2').bind(user.id, user.session_id),
+  ]);
+  await logAccess(env, { user_id: user.id, device_id: user.device_id, action: 'pw_change', ip });
+  return json({ ok: true });
+}

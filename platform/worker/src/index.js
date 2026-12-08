@@ -6,10 +6,11 @@
 import { SCHEMA } from './schema.js';
 import { SETUP_HTML } from './setup.js';
 import { json, err, timingSafeEqual, readJson } from './util.js';
-import { currentUser, accessOf, register, login, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner } from './auth.js';
+import { currentUser, accessOf, register, login, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword } from './auth.js';
 import { adminRoute } from './admin.js';
 import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview } from './cards.js';
+import { quizResult, quizSummary, leaderboard } from './games.js';
 
 const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9'];
 
@@ -159,6 +160,13 @@ export default {
       if (m === 'POST' && path === '/api/activate') return activate(request, env, user, body);
       if (m === 'GET' && path === '/api/favorites') return favoritesGet(request, env, user);
       if (m === 'POST' && path === '/api/favorites') return favoritesSet(env, user, body);
+      if (m === 'POST' && path === '/api/auth/password') return changePassword(request, env, user, body);
+      if (path.startsWith('/api/quiz/') || path === '/api/leaderboard') {
+        if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+        if (m === 'POST' && path === '/api/quiz/result') return quizResult(env, user, body);
+        if (m === 'GET' && path === '/api/quiz/summary') return quizSummary(request, env, user);
+        if (m === 'GET' && path === '/api/leaderboard') return leaderboard(request, env, user);
+      }
       if (m === 'GET' || m === 'POST') {
         if (path === '/api/cards/state' || path === '/api/cards/review') {
           // Флэш карт зөвхөн апп нээгдсэн (эсвэл админ) хэрэглэгчид

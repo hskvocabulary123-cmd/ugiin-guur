@@ -85,5 +85,17 @@ check('карт: хариу хадгалах', s === 200 && r.today.new_words ==
 [s] = await u1.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 2 }] }); check('карт: бусдын профайл → хаалттай', s !== 200);
 { const a = await fetch(BASE + '/audio/60.bin'); check('аудио: нэвтрээгүй → 401', a.status === 401); }
 { const js = await fetch(BASE + '/cards.js'); check('cards.js байна', js.status === 200); }
+// 5-р үе шат: тоглоом, нууц үг солих
+[s, r] = await u2.req('/api/quiz/result', { learner_id: l2, quiz_type: 'mc', level: '1', score: 9, max_score: 10, duration_s: 50 }); check('тест: дүн хадгалах (3 од, 18 оноо)', s === 200 && r.stars === 3 && r.points === 18 && r.achievements.find((a) => a.id === 'first_quiz').got, r);
+[s] = await u2.req('/api/quiz/result', { learner_id: l2, quiz_type: 'mc', score: 11, max_score: 10 }); check('тест: score > max → 400', s === 400);
+[s] = await u2.req('/api/quiz/result', { learner_id: l2, quiz_type: 'hack', score: 1, max_score: 10 }); check('тест: буруу төрөл → 400', s === 400);
+[s, r] = await u2.req('/api/quiz/result', { learner_id: l2, quiz_type: 'daily', level: '1', score: 5, max_score: 10 }); check('өдрийн сорил: +20 урамшуулал', s === 200 && r.points === 30, r);
+[s] = await u2.req('/api/quiz/result', { learner_id: l2, quiz_type: 'daily', level: '1', score: 10, max_score: 10 }); check('өдрийн сорил 2 дахь → 409', s === 409);
+[s, r] = await u2.req('/api/quiz/summary?learner_id=' + l2); check('тест: хураангуй', s === 200 && r.by_type.mc.plays === 1 && r.daily_today && r.points_total >= 48 + 17, r);
+[s, r] = await u2.req('/api/leaderboard?learner_id=' + l2); check('тэргүүлэгчид: би жагсаалтад', s === 200 && r.top.some((x) => x.me), r);
+[s] = await u2.req('/api/auth/password', { old_password: 'wrongpass1', new_password: 'newpassword1' }); check('нууц үг: буруу хуучин → 401', s === 401);
+[s] = await u2.req('/api/auth/password', { old_password: 'password123', new_password: 'newpassword1' }); check('нууц үг солих', s === 200);
+[s] = await new C().req('/api/auth/login', { phone: ph(2), password: 'newpassword1', device_id: dev(9) }); check('шинэ нууц үгээр нэвтрэх', s === 200);
+{ const js = await fetch(BASE + '/games.js'); check('games.js байна', js.status === 200); }
 for (const u of [uid, uid2]) await new C().req(`/api/admin/users/${u}/update`, { disabled: true }, A);
 console.log('FAILS', fails); process.exit(fails ? 1 : 0);
