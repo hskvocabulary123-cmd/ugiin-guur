@@ -1,0 +1,11 @@
+name = "ugiin-guur-app-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ugiin-guur-app"
+database_id = "4d6a3216-8da6-4c25-886e-f69c303abce2"
+
+# Нууц: ADMIN_KEY (wrangler secret put ADMIN_KEY эсвэл dashboard). Кодонд бүү бич.
