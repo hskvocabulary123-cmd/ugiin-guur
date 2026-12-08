@@ -1,4 +1,4 @@
-// Хятад дуудлагын аудио үүсгэх (MeloTTS, sherpa-onnx, бүрэн офлайн, үнэгүй).
+// Хятад дуудлагын аудио үүсгэх (Kokoro v1.1-zh эсвэл MeloTTS, sherpa-onnx, бүрэн офлайн, үнэгүй).
 //   npm i sherpa-onnx-node @breezystack/lamejs
 //   node gen.mjs <planDir> <modelDir> <outDir> [shard=0] [shards=1] [limit]
 // Үг бүрд нэг файл: <outDir>/<id>.bin = [u16 n][(u16 ord, u32 урт) × n][MP3 × n]; ord 0 = үг өөрөө,
@@ -17,9 +17,21 @@ const shard = +shardS, shards = +shardsS, limit = limitS ? +limitS : Infinity;
 fs.mkdirSync(outDir, { recursive: true });
 const plan = JSON.parse(fs.readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
 const OUT_RATE = 22050, KBPS = 40;
-const WORD_SPEED = 0.85, SENT_SPEED = 0.95;
+const WORD_SPEED = 0.85;
 
+// Kokoro (voices.bin байвал) эсвэл MeloTTS. Kokoro-гийн хоолой: env VOICE_SID (3 = zf_001, 4 = zf_002, 58 = zm_009)
+const KOKORO = fs.existsSync(path.join(modelDir, 'voices.bin'));
+const SID = KOKORO ? +(process.env.VOICE_SID || 3) : 0;
 function makeTts(lexicon, fsts) {
+  if (KOKORO) return new sherpa.OfflineTts({
+    model: {
+      kokoro: { model: path.join(modelDir, 'model.onnx'), voices: path.join(modelDir, 'voices.bin'), tokens: path.join(modelDir, 'tokens.txt'),
+        lexicon: [path.join(modelDir, 'lexicon-us-en.txt'), lexicon].join(','), dictDir: path.join(planDir, 'dict') },
+      numThreads: +(process.env.THREADS || 2), provider: 'cpu', debug: false,
+    },
+    maxNumSentences: 1,
+    ruleFsts: fsts ? ['date-zh.fst', 'phone-zh.fst', 'number-zh.fst'].map((f) => path.join(modelDir, f)).filter((f) => fs.existsSync(f)).join(',') : '',
+  });
   return new sherpa.OfflineTts({
     model: {
       vits: { model: path.join(modelDir, 'model.onnx'), tokens: path.join(modelDir, 'tokens.txt'), lexicon, dictDir: path.join(planDir, 'dict') },
@@ -62,7 +74,7 @@ function toMp3(samples, rate) {
   return Buffer.concat(parts);
 }
 function speak(k, text, speed) {
-  const r = tts(k).generate({ text, sid: 0, speed });
+  const r = tts(k).generate({ text, sid: SID, speed });
   return toMp3(r.samples, r.sampleRate);
 }
 function pack(clips) { // clips: [{o, mp3}]
@@ -73,8 +85,8 @@ function pack(clips) { // clips: [{o, mp3}]
 }
 // Нэг ханзтай үг хэт богино гарахаас сэргийлж цэг нэмж, удаан уншуулна
 const wordText = (h) => h;
-const wordSpeed = () => WORD_SPEED;
-const clipsOf = (w) => [{ o: 0, mp3: speak(String(w.lex || 0), wordText(w.h), wordSpeed(w.h)) }, ...w.ex.map((e) => ({ o: e.o, mp3: speak('s', e.z, SENT_SPEED) }))];
+const wordSpeed = (h) => (KOKORO ? ([...h].length === 1 ? 0.8 : 0.9) : WORD_SPEED);
+const clipsOf = (w) => [{ o: 0, mp3: speak(String(w.lex || 0), wordText(w.h), wordSpeed(w.h)) }, ...w.ex.map((e) => ({ o: e.o, mp3: speak('s', e.z, KOKORO ? 0.9 : 0.95) }))];
 
 if (process.env.SAMPLE_IDS) {
   const ids = new Set(process.env.SAMPLE_IDS.split(',').map(Number));

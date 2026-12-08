@@ -1,24 +1,36 @@
-// Аудио үүсгэх төлөвлөгөө: node plan.mjs <ugiin-guur-data.json.gz> <vits-melo-tts-zh_en хавтас> <гаралтын хавтас>
+// Аудио үүсгэх төлөвлөгөө: node plan.mjs <ugiin-guur-data.json.gz> <загварын хавтас> <гаралтын хавтас> [melo|kokoro]
 // Гаралт: plan.json (үг бүрийн текст, жишээ өгүүлбэрүүд), lexicon-w0.txt / lexicon-w1.txt (үгийн дуудлагад:
 // манай баталгаажсан pinyin-аар засварласан), lexicon-s.txt (өгүүлбэрт: шинэ олон үетэй үгс нэмсэн), dict/ (jieba + шинэ үгс), report.json
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-const [bundleP, modelDir, outDir] = process.argv.slice(2);
-if (!outDir) { console.error('usage: node plan.mjs <bundle.json.gz> <modelDir> <outDir>'); process.exit(1); }
+const [bundleP, modelDir, outDir, ENGINE = 'melo'] = process.argv.slice(2);
+if (!outDir) { console.error('usage: node plan.mjs <bundle.json.gz> <modelDir> <outDir> [melo|kokoro]'); process.exit(1); }
+const KOKORO = ENGINE === 'kokoro';
 fs.mkdirSync(outDir, { recursive: true });
 const B = JSON.parse(zlib.gunzipSync(fs.readFileSync(bundleP)).toString('utf8'));
 const T = B.tables;
 
 // ---- lexicon уншина ----
-const lexLines = fs.readFileSync(path.join(modelDir, 'lexicon.txt'), 'utf8').split('\n').filter(Boolean);
-const LEX = new Map();
-for (const ln of lexLines) {
-  const p = ln.split(' ');
-  const w = p[0], rest = p.slice(1), n = rest.length / 2;
-  LEX.set(w, { ph: rest.slice(0, n), tn: rest.slice(n).map(Number) });
+// Дотоод хэлбэр: {sy: [{tk: [токенууд], t: ая}]} — үе бүрээр.
+//  melo:   «行 x ing 2 2» (фонемууд, дараа нь фонем бүрийн ая)
+//  kokoro: «银行 阴 2 ㄏ ㄤ 2» (үе бүрийн токенууд + ая), эр-хуа нь үеийн төгсгөлд R
+const LEXFILE = KOKORO ? 'lexicon-zh.txt' : 'lexicon.txt';
+const lexLines = fs.readFileSync(path.join(modelDir, LEXFILE), 'utf8').split('\n').filter(Boolean);
+function parseLex(rest) {
+  if (KOKORO) {
+    const sy = []; let cur = [];
+    for (const x of rest) { if (/^[1-5]$/.test(x)) { sy.push({ tk: cur, t: +x }); cur = []; } else cur.push(x); }
+    return cur.length ? null : { sy };
+  }
+  const n = rest.length / 2, ph = rest.slice(0, n), tn = rest.slice(n).map(Number);
+  if (n % 2) return null;
+  const sy = []; for (let i = 0; i < n; i += 2) sy.push({ tk: [ph[i], ph[i + 1]], t: tn[i] });
+  return { sy };
 }
+const LEX = new Map();
+for (const ln of lexLines) { const p = ln.split(' '); const e = parseLex(p.slice(1)); if (e) LEX.set(p[0], e); }
 const tokens = new Set(fs.readFileSync(path.join(modelDir, 'tokens.txt'), 'utf8').split('\n').map((l) => l.split(' ')[0]));
 
 // ---- pinyin задлах ----
@@ -95,27 +107,50 @@ function wordSyls(h, p) {
   }
   if (need !== 0) return null;
   // эр-хуа: ...r + 儿
-  return res.map((x, i) => (x.s === 'r' ? { s: 'er', t: 5 } : x));
+  return res.map((x) => (x.s === 'r' ? { s: 'er', t: 5, erh: true } : x));
 }
-function erhua(h, syls) {
-  // 'nar' гэх мэт: ханз 2 (那儿), үе 1 → 'na' + 'er'
-  return syls;
+// Хөдөлгүүрийн үе: kokoro-д эр-хуаг өмнөх үетэй нийлүүлнэ (那儿 = nar, нэг үе)
+function engSyls(syl) {
+  if (!KOKORO) return syl.map((x) => (x.erh ? { s: 'er', t: 5 } : x));
+  const out = [];
+  for (const x of syl) { if (x.erh && out.length) out[out.length - 1] = { ...out[out.length - 1], erh: true }; else out.push({ ...x }); }
+  return out;
 }
 const vocab = T.vocabulary;
 const sylsCache = new Map();
 for (const v of vocab) {
   let h = v.hanzi, p = v.pinyin.split('/')[0].replace(/[’']/g, ' ');
   let syl = wordSyls(h, p);
-  if (!syl && h.endsWith('儿') && /r$/.test(p.trim())) { syl = wordSyls(h.slice(0, -1), p.trim().slice(0, -1)); if (syl) syl = [...syl, { s: 'er', t: 5 }]; }
+  if (!syl && h.endsWith('儿') && /r$/.test(p.trim())) { syl = wordSyls(h.slice(0, -1), p.trim().slice(0, -1)); if (syl) syl = [...syl, { s: 'er', t: 5, erh: true }]; }
   sylsCache.set(v.id, syl);
   const lx = LEX.get(h);
-  if (syl && lx && lx.ph.length === syl.length * 2) syl.forEach((x, i) => addSyl(x.s, lx.ph[2 * i] + ' ' + lx.ph[2 * i + 1]));
+  const ks = syl && engSyls(syl);
+  if (ks && lx && lx.sy.length === ks.length) ks.forEach((x, i) => {
+    let tk = lx.sy[i].tk;
+    if (x.erh) { if (tk[tk.length - 1] !== 'R') return; tk = tk.slice(0, -1); }
+    addSyl(x.s, tk.join(' '));
+  });
 }
 const SMAP = new Map([...SYL].map(([s, m]) => [s, [...m].sort((a, b) => b[1] - a[1])[0][0].split(' ')]));
+// kokoro: гийгүүлэгч/эгшгийн токеныг сурсан үеүүдээс салгаж авна (сураагүй үеийг нөхөхөд)
+const INI = new Map(), FIN = new Map();
+for (const [sy, tk] of SMAP) {
+  const ini = INITIALS.find((x) => sy.startsWith(x) && x !== 'y' && x !== 'w');
+  if (!ini || tk.length < 2) continue;
+  if (!INI.has(ini)) INI.set(ini, tk[0]);
+  const fin = ('jqx'.includes(ini) && sy.slice(ini.length).startsWith('u') ? 'v' + sy.slice(ini.length + 1) : sy.slice(ini.length));
+  if (!FIN.has(fin) && ini !== 'zh' && ini !== 'ch' && ini !== 'sh' && ini !== 'r' && ini !== 'z' && ini !== 'c' && ini !== 's') FIN.set(fin, tk.slice(1));
+}
 // сураагүй үеийг lexicon-ий бусад нэг ханзаас нөхөх боломжгүй тул тайланд гаргана
 
 // сураагүй үеийг дүрмээр: гийгүүлэгч + эгшиг; гийгүүлэгчгүй бол AA/EE/OO + эгшиг
 function ruleSyl(sy) {
+  if (KOKORO) {
+    const ini = INITIALS.find((x) => sy.startsWith(x) && x !== 'y' && x !== 'w');
+    if (!ini) return null;
+    let fin = sy.slice(ini.length); if ('jqx'.includes(ini) && fin.startsWith('u')) fin = 'v' + fin.slice(1);
+    return INI.has(ini) && FIN.has(fin) ? [INI.get(ini), ...FIN.get(fin)] : null;
+  }
   let ini = INITIALS.find((x) => sy.startsWith(x) && x !== 'y' && x !== 'w') || '';
   let fin = sy.slice(ini.length);
   if (!ini) { const z = { a: 'AA', e: 'EE', o: 'OO' }[sy[0]]; return z && tokens.has(fin) ? [z, fin] : null; }
@@ -134,15 +169,17 @@ function sandhi(chars, syl) {
 function toLex(h, syl) {
   const chars = [...h];
   const t = sandhi(chars, syl);
-  const ph = [], tn = [];
-  for (let i = 0; i < syl.length; i++) {
-    const m = SMAP.get(syl[i].s) || ruleSyl(syl[i].s);
-    if (!m || !m.every((x) => tokens.has(x))) return null;
-    ph.push(...m); tn.push(t[i], t[i]);
+  const sy0 = syl.map((x, i) => ({ ...x, t: x.erh && KOKORO ? x.t : t[i] }));
+  const es = engSyls(sy0);
+  const sy = [];
+  for (const x of es) {
+    const m = SMAP.get(x.s) || ruleSyl(x.s);
+    if (!m || !m.every((y) => tokens.has(y))) return null;
+    sy.push({ tk: x.erh && KOKORO ? [...m, 'R'] : m, t: x.t });
   }
-  return { ph, tn };
+  return { sy };
 }
-const key = (e) => e.ph.join(' ') + '|' + e.tn.join(' ');
+const key = (e) => e.sy.map((x) => x.tk.join(' ') + x.t).join('|');
 
 // ---- үг бүрийн дуудлага ----
 const rep = { words: vocab.length, lex_same: 0, lex_override: 0, lex_new: 0, lex_kept_unparsed: 0, unparsed: [], no_lex_unparsed: [] };
@@ -175,7 +212,9 @@ for (const v of vocab) {
   const ss = (senses.get(v.id) || []).sort((a, b) => a.ord - b.ord);
   plan.push({ id: v.id, lv: v.level, h: v.hanzi, p: v.pinyin, lex: lexv, ex: ss.map((s) => ({ o: s.ord, e: exBySense.get(s.id) })).filter((x) => x.e && x.e.zh).map((x) => ({ o: x.o, z: x.e.zh })) });
 }
-const line = (w, e) => `${w} ${e.ph.join(' ')} ${e.tn.join(' ')}`;
+const line = (w, e) => KOKORO
+  ? `${w} ${e.sy.map((x) => x.tk.join(' ') + ' ' + x.t).join(' ')}`
+  : `${w} ${e.sy.map((x) => x.tk.join(' ')).join(' ')} ${e.sy.map((x) => x.tk.map(() => x.t).join(' ')).join(' ')}`;
 const base = lexLines.filter((l) => true);
 for (const g of [0, 1]) {
   const o = overrides[g];
