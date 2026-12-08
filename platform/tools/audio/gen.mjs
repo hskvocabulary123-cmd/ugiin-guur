@@ -40,7 +40,10 @@ function toMp3(samples, rate) {
   while (b > a && Math.abs(samples[b]) < th) b--;
   const pad = Math.round(rate * 0.12);
   a = Math.max(0, a - pad); b = Math.min(samples.length - 1, b + pad);
-  const s = samples.subarray(a, b + 1);
+  const s = samples.slice(a, b + 1);
+  // дууны түвшинг жигдлэх (оргил 0.9)
+  let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
+  if (peak > 0.001) { const g = Math.min(8, 0.9 / peak); for (let i = 0; i < s.length; i++) s[i] *= g; }
   const f = Math.max(1, Math.round(rate / OUT_RATE));
   const n = Math.floor(s.length / f);
   const pcm = new Int16Array(n);
@@ -50,7 +53,7 @@ function toMp3(samples, rate) {
     // зөөлөн эхлэл/төгсгөл (5 мс)
     const fade = Math.round((rate / f) * 0.005);
     if (i < fade) v *= i / fade; else if (n - i < fade) v *= (n - i) / fade;
-    pcm[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767 * 0.95)));
+    pcm[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
   }
   const enc = new Mp3Encoder(1, Math.round(rate / f), KBPS);
   const parts = [];
@@ -69,8 +72,8 @@ function pack(clips) { // clips: [{o, mp3}]
   return Buffer.concat([head, ...clips.map((c) => c.mp3)]);
 }
 // Нэг ханзтай үг хэт богино гарахаас сэргийлж цэг нэмж, удаан уншуулна
-const wordText = (h) => h + '。';
-const wordSpeed = (h) => ([...h].length === 1 ? 0.7 : WORD_SPEED);
+const wordText = (h) => h;
+const wordSpeed = () => WORD_SPEED;
 const clipsOf = (w) => [{ o: 0, mp3: speak(String(w.lex || 0), wordText(w.h), wordSpeed(w.h)) }, ...w.ex.map((e) => ({ o: e.o, mp3: speak('s', e.z, SENT_SPEED) }))];
 
 if (process.env.SAMPLE_IDS) {
