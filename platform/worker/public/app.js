@@ -158,21 +158,21 @@ function viewHome() {
   const g = (S.learner && S.learner.daily_goal) || 10;
   const open = hasApp();
   return `${header()}${lockBanner()}
-  <div class="stats">
+  ${open && S.learner ? homeToday() : `<div class="stats">
     <div class="stat"><b>${S.favs.size}</b><span>❤ Дуртай үг</span></div>
     <div class="stat"><b>${open ? '11,000' : '50'}</b><span>📖 Нээлттэй үг</span></div>
     <div class="stat"><b>${g}</b><span>🎯 Өдрийн зорилго</span></div>
-  </div>
+  </div>`}
   <h2>Түвшнээ сонго</h2>
   <div class="levels">${LEVELS.map((l) => `<a class="lv ${l.c} ${open || l.id === '1' ? '' : 'lock'}" href="#/words?lv=${l.id}">
       <b>${l.name}</b><span>${open || l.id === '1' ? l.n.toLocaleString('en') + ' үг' : '🔒 ' + l.n.toLocaleString('en') + ' үг'}</span></a>`).join('')}</div>
   <h2>Сурах</h2>
   <div class="feats">
     <a class="feat" href="#/words"><div class="ico">📖</div><b>Үгийн сан</b><small>Хайх, сонсох, хадгалах</small></a>
-    <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Флэш карт</b><small>Өдөр бүр давтах</small><span class="soon">Удахгүй</span></a>
-    <a class="feat" href="#/cards"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small><span class="soon">Удахгүй</span></a>
-    <a class="feat" href="#/cards"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small><span class="soon">Удахгүй</span></a>
-    <a class="feat" href="#/cards"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, амжилт</small><span class="soon">Удахгүй</span></a>
+    <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Флэш карт</b><small>Өдөр бүр давтах</small></a>
+    <a class="feat" href="#/soon"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small><span class="soon">Удахгүй</span></a>
+    <a class="feat" href="#/soon"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small><span class="soon">Удахгүй</span></a>
+    <a class="feat" href="#/soon"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, амжилт</small><span class="soon">Удахгүй</span></a>
     <a class="feat" href="#/library"><div class="ico">📚</div><b>Цахим ном</b><small>Худалдаж авсан ном</small><span class="soon">Удахгүй</span></a>
   </div>`;
 }
@@ -263,11 +263,10 @@ async function viewWord(id) {
   <p class="small">🔊 Одоогоор таны төхөөрөмжийн дуу хоолойгоор уншина. Жинхэнэ дуудлагын аудио дараагийн шатанд нэмэгдэнэ.</p>`;
 }
 
-function viewCards() {
-  return `<h1>Удахгүй 🚀</h1><p class="sub">Флэш карт, тест, тоглоом, сонсгол, ахицын хэсэг дараагийн шатуудад нэмэгдэнэ.</p>
-  <div class="card"><b>🃏 Флэш карт</b><p class="small">Ханз → утга, утга → ханз, pinyin → ханз, сонсоод таах, өгүүлбэр нөхөх. «Мэднэ / Дахин давтах / Мэдэхгүй» товч, өдөр бүрийн давталт.</p></div>
+function viewSoon() {
+  return `<h1>Удахгүй 🚀</h1><p class="sub">Тест, тоглоом, сонсгол, ахицын хэсэг дараагийн шатуудад нэмэгдэнэ.</p>
   <div class="card"><b>🎮 Тест, тоглоом</b><p class="small">Сонголттой тест, хослуулах, өгүүлбэр угсрах, цагтай тест, өдрийн сорил. Оноо, од, шагнал.</p></div>
-  <a class="btn" href="#/words" style="text-align:center;text-decoration:none">Одоо үгийн сангаар хичээллэх</a>`;
+  <a class="btn" href="#/cards" style="text-align:center;text-decoration:none">Одоо флэш картаар хичээллэх</a>`;
 }
 
 function viewLibrary() {
@@ -367,10 +366,12 @@ async function render() {
   nav.classList.remove('hide');
   if (r === 'words') return viewWords(qs);
   if (r === 'word') return viewWord(parts[1]);
-  if (r === 'cards') { app().innerHTML = viewCards(); return; }
+  if (r === 'cards') return viewCards();
+  if (r === 'soon') { app().innerHTML = viewSoon(); return; }
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'me') { app().innerHTML = viewMe(); bindMe(); return; }
   app().innerHTML = viewHome();
+  if (hasApp() && S.learner) refreshToday();
   const ls = $('#lsel'); if (ls) ls.onchange = () => setLearner(+ls.value);
 }
 

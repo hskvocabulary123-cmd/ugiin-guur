@@ -80,3 +80,25 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
 .list li .grow{flex:1;min-width:0}.small{font-size:13px;color:var(--mut)}
 .lvtag{font-size:12px;color:var(--mut);margin-left:4px}
 mark{background:#fff1a8;border-radius:3px;padding:0 1px}
+/* today + flashcards */
+.today .streak{flex:none;font-size:22px;font-weight:800;background:#fff1e0;color:#b4500a;border-radius:14px;padding:6px 12px}
+.bar{height:10px;background:#e6eeea;border-radius:99px;overflow:hidden;margin:12px 0 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#5cb85c,#2f7d5b);border-radius:99px;transition:width .3s}
+.fc{text-align:center;min-height:300px;padding:18px}
+.fc .front{padding:22px 0 8px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.fh{font-size:84px;line-height:1.1}.fm{font-size:24px;font-weight:700}.fp{font-size:40px;font-weight:700;color:var(--g)}.fs{font-size:26px;line-height:1.6}.fs u{text-decoration:none;background:#fff1a8;border-radius:8px;padding:0 4px}
+.ibtn.big{width:96px;height:96px;font-size:44px;background:var(--g2)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.opt{padding:16px 8px;font-size:30px;border:2px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;color:var(--ink)}
+.opt.ok{border-color:#2f9e5b;background:#e3f6ea}.opt.bad{border-color:var(--red);background:#fde8e8}
+.verdict{font-weight:800;font-size:20px;margin-top:14px}.verdict.ok{color:#2f9e5b}.verdict.bad{color:var(--red)}
+.backside{text-align:left;border-top:1px dashed var(--line);margin-top:16px;padding-top:14px;display:flex;flex-direction:column;gap:6px}
+.backside .bh{display:flex;align-items:center;gap:10px;font-size:28px}.backside .bh .p{color:var(--g);font-weight:700;font-size:20px;flex:1}
+.grades{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grades button{border:0;border-radius:16px;padding:12px 4px;font:700 15px system-ui,sans-serif;cursor:pointer;color:#fff;line-height:1.4}
+.grades .g0{background:#e5484d}.grades .g1{background:#f2a33a}.grades .g2{background:#2f9e5b}
+.week{display:flex;justify-content:space-between;align-items:flex-end;height:110px;margin-top:10px}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.week i{display:block;width:60%;max-width:28px;background:var(--l4);border-radius:6px 6px 2px 2px}.week span{font-size:12px;color:var(--mut)}.week small{font-size:11px;color:var(--mut);min-height:14px}
+.done h1{margin-top:6px}
+.stats{margin-bottom:14px}
+#acts{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:10;padding-top:6px}

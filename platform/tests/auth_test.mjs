@@ -73,5 +73,16 @@ check('профайл засах', r.learners[0].nickname === 'Шинэ нэр' 
 check('me: data_version', typeof r.data_version === 'string' && r.data_version.length > 1);
 { const h = await fetch(BASE + '/'); const t = await h.text(); check('апп хуудас (app.js холбосон)', h.status === 200 && t.includes('/app.js'));
   const js = await fetch(BASE + '/app.js'); check('app.js байна', js.status === 200); }
+// 3-р үе шат: флэш карт
+[s] = await u2.req('/api/cards/state?learner_id=' + l2); check('эрхгүй флэш карт → 403', s === 403);
+await new C().req('/api/admin/entitlements', { user_id: uid2, product_id: 'b1' }, A);
+[s, r] = await u2.req('/api/cards/state?learner_id=' + l2); check('карт: эхний төлөв', s === 200 && r.today.new_words === 0 && r.due_count === 0 && r.streak === 0, r);
+[s, r] = await u2.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 2 }, { vocab_id: 2, grade: 0 }, { vocab_id: 3, grade: 1 }] });
+check('карт: хариу хадгалах', s === 200 && r.today.new_words === 3 && r.today.reviews === 3 && r.today.points === 17 && r.streak === 1, r);
+[s, r] = await u2.req('/api/cards/state?learner_id=' + l2); check('карт: үзсэн 3, давтах 0 (10 мин хүлээх)', r.seen.length === 3 && r.due_count === 0 && r.points_total === 17, r);
+[s, r] = await u2.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 2 }] }); check('карт: давтлага шинэ үгэнд тооцогдохгүй', r.today.new_words === 3 && r.today.reviews === 4, r);
+[s] = await u2.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 5 }] }); check('карт: буруу үнэлгээ → 400', s === 400);
+[s] = await u1.req('/api/cards/review', { learner_id: l2, results: [{ vocab_id: 1, grade: 2 }] }); check('карт: бусдын профайл → хаалттай', s !== 200);
+{ const js = await fetch(BASE + '/cards.js'); check('cards.js байна', js.status === 200); }
 for (const u of [uid, uid2]) await new C().req(`/api/admin/users/${u}/update`, { disabled: true }, A);
 console.log('FAILS', fails); process.exit(fails ? 1 : 0);

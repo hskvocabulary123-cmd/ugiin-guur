@@ -9,6 +9,7 @@ import { json, err, timingSafeEqual, readJson } from './util.js';
 import { currentUser, accessOf, register, login, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner } from './auth.js';
 import { adminRoute } from './admin.js';
 import { orderPaid } from './hooks.js';
+import { cardsState, cardsReview } from './cards.js';
 
 const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9'];
 
@@ -145,6 +146,14 @@ export default {
       if (m === 'POST' && path === '/api/activate') return activate(request, env, user, body);
       if (m === 'GET' && path === '/api/favorites') return favoritesGet(request, env, user);
       if (m === 'POST' && path === '/api/favorites') return favoritesSet(env, user, body);
+      if (m === 'GET' || m === 'POST') {
+        if (path === '/api/cards/state' || path === '/api/cards/review') {
+          // Флэш карт зөвхөн апп нээгдсэн (эсвэл админ) хэрэглэгчид
+          if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+          if (m === 'GET' && path === '/api/cards/state') return cardsState(request, env, user);
+          if (m === 'POST' && path === '/api/cards/review') return cardsReview(env, user, body);
+        }
+      }
       const lm = path.match(/^\/api\/learners\/(\d+)$/);
       if (m === 'POST' && lm) return updateLearner(env, user, lm[1], body);
       if (path.startsWith('/api/')) return err('not_found', 404);
