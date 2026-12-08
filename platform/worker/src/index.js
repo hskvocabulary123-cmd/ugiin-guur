@@ -5,14 +5,12 @@
 
 import { SCHEMA } from './schema.js';
 import { SETUP_HTML } from './setup.js';
+import { json, err, timingSafeEqual, readJson } from './util.js';
+import { currentUser, accessOf, register, login, logout, me, addLearner, activate } from './auth.js';
+import { adminRoute } from './admin.js';
+import { orderPaid } from './hooks.js';
 
 const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9'];
-
-const json = (data, status = 200, extra = {}) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra },
-  });
 
 async function dataVersion(env) {
   const r = await env.DB.prepare("SELECT v FROM meta WHERE k='data_version'").first();
@@ -35,13 +33,6 @@ async function levelBody(env, ctx, request, lv) {
 }
 
 const raw = (body) => new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-
-function timingSafeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
 
 function isAdmin(request, env) {
   const k = request.headers.get('x-admin-key') || '';
@@ -82,45 +73,81 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
-    if (request.method === 'POST' && path === '/api/admin/migrate') {
-      if (!isAdmin(request, env)) return json({ error: 'unauthorized' }, 401);
-      await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
-      return json({ ok: true, statements: SCHEMA.length });
-    }
-    if (request.method === 'POST' && path === '/api/admin/import') {
-      if (!isAdmin(request, env)) return json({ error: 'unauthorized' }, 401);
-      return adminImport(request, env);
-    }
-    if (request.method !== 'GET') return json({ error: 'method' }, 405);
-    if (path === '/admin/setup')
-      return new Response(SETUP_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
-
+    const m = request.method;
     try {
-      if (path === '/api/health') {
+      // Сайтын бус газраас cookie-тэй POST хийхийг хаана (CSRF)
+      if (m === 'POST') {
+        const origin = request.headers.get('origin');
+        if (origin && origin !== url.origin && path !== '/api/hooks/order-paid') return err('origin', 403);
+      }
+      if (m === 'POST' && path === '/api/hooks/order-paid') return orderPaid(request, env);
+
+      // Админ түлхүүрээр (тохиргоо, скрипт) — өгөгдөл оруулах
+      if (m === 'POST' && path === '/api/admin/migrate') {
+        if (!isAdmin(request, env)) return err('unauthorized', 401);
+        await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
+        return json({ ok: true, statements: SCHEMA.length });
+      }
+      if (m === 'POST' && path === '/api/admin/import') {
+        if (!isAdmin(request, env)) return err('unauthorized', 401);
+        return adminImport(request, env);
+      }
+
+      if (path === '/admin/setup' && m === 'GET')
+        return new Response(SETUP_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
+
+      if (m === 'GET' && path === '/api/health') {
         const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM vocabulary').first();
         return json({ ok: true, words: n.n, data_version: await dataVersion(env) });
       }
-      if (path === '/api/levels') {
+      if (m === 'GET' && path === '/api/levels') {
         const r = await env.DB.prepare('SELECT id, name, word_count FROM hsk_levels ORDER BY ord').all();
         return json({ levels: r.results });
       }
-      if (path === '/api/demo') {
+      if (m === 'GET' && path === '/api/demo') {
         const b = await levelBody(env, ctx, request, 'demo');
-        return b ? raw(b) : json({ error: 'no_data' }, 503);
+        return b ? raw(b) : err('no_data', 503);
       }
-      const m = path.match(/^\/api\/vocab\/([0-9-]+)$/);
-      if (m) {
-        const lv = m[1];
-        if (!LEVELS.includes(lv)) return json({ error: 'level' }, 404);
-        // 1-р үе шатанд: нэвтэрсэн, эрхтэй хэрэглэгч. Одоогоор зөвхөн админ түлхүүр.
-        if (!isAdmin(request, env)) return json({ error: 'unauthorized' }, 401);
+
+      let body = {};
+      if (m === 'POST') {
+        if (!(request.headers.get('content-type') || '').includes('application/json')) return err('content_type', 415);
+        try { body = await readJson(request); } catch (e) { return err(e.message); }
+      }
+      if (m === 'POST' && path === '/api/auth/register') return register(request, env, body);
+      if (m === 'POST' && path === '/api/auth/login') return login(request, env, body);
+
+      const user = await currentUser(request, env);
+      if (m === 'POST' && path === '/api/auth/logout') return logout(request, env, user);
+
+      // Админ: нэвтэрсэн admin эрхтэй хэрэглэгч, эсвэл ADMIN_KEY
+      if (path.startsWith('/api/admin/')) {
+        const keyAdmin = isAdmin(request, env);
+        if (!keyAdmin && !(user && user.role === 'admin')) return err('unauthorized', 401);
+        return adminRoute(request, env, path, user || { id: null }, body);
+      }
+
+      const vm = path.match(/^\/api\/vocab\/([0-9-]+)$/);
+      if (m === 'GET' && vm) {
+        const lv = vm[1];
+        if (!LEVELS.includes(lv)) return err('level', 404);
+        if (!isAdmin(request, env)) {
+          if (!user) return err('unauthorized', 401);
+          if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+        }
         const b = await levelBody(env, ctx, request, lv);
-        return b ? raw(b) : json({ error: 'no_data' }, 503);
+        return b ? raw(b) : err('no_data', 503);
       }
-      return json({ error: 'not_found' }, 404);
+
+      if (!user) return path.startsWith('/api/') ? err('unauthorized', 401) : (env.ASSETS ? env.ASSETS.fetch(request) : err('not_found', 404));
+      if (m === 'GET' && path === '/api/me') return me(env, user);
+      if (m === 'POST' && path === '/api/learners') return addLearner(env, user, body);
+      if (m === 'POST' && path === '/api/activate') return activate(request, env, user, body);
+      if (path.startsWith('/api/')) return err('not_found', 404);
+      return env.ASSETS ? env.ASSETS.fetch(request) : err('not_found', 404);
     } catch (e) {
       console.error(e);
-      return json({ error: 'server' }, 500);
+      return err('server', 500);
     }
   },
 };
