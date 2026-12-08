@@ -35,10 +35,10 @@ const tts = (k) => (T[k] ||= k === 's' ? makeTts(path.join(planDir, 'lexicon-s.t
 // чимээгүйг тайрах (80 мс зай үлдээнэ), 22.05 кГц болгох, MP3
 function toMp3(samples, rate) {
   let a = 0, b = samples.length - 1;
-  const th = 0.01;
+  const th = 0.005;
   while (a < b && Math.abs(samples[a]) < th) a++;
   while (b > a && Math.abs(samples[b]) < th) b--;
-  const pad = Math.round(rate * 0.08);
+  const pad = Math.round(rate * 0.12);
   a = Math.max(0, a - pad); b = Math.min(samples.length - 1, b + pad);
   const s = samples.subarray(a, b + 1);
   const f = Math.max(1, Math.round(rate / OUT_RATE));
@@ -68,7 +68,10 @@ function pack(clips) { // clips: [{o, mp3}]
   clips.forEach((c, i) => { head.writeUInt16LE(c.o, 2 + 6 * i); head.writeUInt32LE(c.mp3.length, 4 + 6 * i); });
   return Buffer.concat([head, ...clips.map((c) => c.mp3)]);
 }
-const clipsOf = (w) => [{ o: 0, mp3: speak(String(w.lex || 0), w.h, WORD_SPEED) }, ...w.ex.map((e) => ({ o: e.o, mp3: speak('s', e.z, SENT_SPEED) }))];
+// Нэг ханзтай үг хэт богино гарахаас сэргийлж цэг нэмж, удаан уншуулна
+const wordText = (h) => h + '。';
+const wordSpeed = (h) => ([...h].length === 1 ? 0.7 : WORD_SPEED);
+const clipsOf = (w) => [{ o: 0, mp3: speak(String(w.lex || 0), wordText(w.h), wordSpeed(w.h)) }, ...w.ex.map((e) => ({ o: e.o, mp3: speak('s', e.z, SENT_SPEED) }))];
 
 if (process.env.SAMPLE_IDS) {
   const ids = new Set(process.env.SAMPLE_IDS.split(',').map(Number));
