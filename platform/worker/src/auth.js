@@ -3,7 +3,7 @@ import { json, err, normPhone, hashPassword, verifyPassword, randHex, getCookie,
 
 export const COOKIE = 'ug_sess';
 const SESSION_DAYS = 60;
-const MAX_LEARNERS = 3;
+const MAX_LEARNERS = 1; // нэг код = нэг хүн (хэрэглэгчийн шийдвэр 2026-12-09)
 
 const okDevice = (d) => typeof d === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(d);
 

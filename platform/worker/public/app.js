@@ -40,7 +40,7 @@ const T = { credentials: 'Утас эсвэл нууц үг буруу байн�
   rate_limited: 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.', code_invalid: 'Код олдсонгүй. Дахин шалгана уу.',
   code_used: 'Энэ кодыг өөр хүн ашигласан байна.', code_other_phone: 'Энэ код өөр утасны дугаарт бүртгэлтэй. Кодоо анх оруулсан дугаараа бичнэ үү.',
   phone_exists: 'Энэ дугаар өмнө нь бүртгэлтэй. Өмнөх кодоороо нэвтрээд «Би» хэсэгт шинэ кодоо нэмнэ үү.', code_already_yours: 'Энэ код таны аккаунтад аль хэдийн идэвхжсэн.',
-  learner_limit: '3-аас олон профайл нэмэх боломжгүй.', nickname: 'Нэр оруулна уу.', favorites_limit: 'Дуртай үг 2000-аас хэтэрч болохгүй.',
+  learner_limit: 'Нэг аккаунтад нэг профайл байна.', nickname: 'Нэр оруулна уу.', favorites_limit: 'Дуртай үг 2000-аас хэтэрч болохгүй.',
   unauthorized: 'Дахин нэвтэрнэ үү.', no_access: 'Энэ хэсэг нээгдээгүй байна.', offline: 'Интернэт холболтоо шалгана уу.', server: 'Алдаа гарлаа. Дахин оролдоно уу.' };
 
 // ---------- API ----------
@@ -420,13 +420,13 @@ function viewMe() {
     <div style="margin-top:6px">${a.books.length ? a.books.map((b) => `<span class="pill on">${esc((PRODUCTS.find((p) => p.id === b) || { name: b }).name)}</span>`).join('') : '<small class="small">Идэвхтэй ном алга</small>'}</div></div>
   <div class="card"><b>Номын код оруулах</b><p class="small" style="margin:4px 0 0">Ном худалдаж авсны дараа ирсэн UG-XXXX-XXXX код</p>
     <form id="fC"><input id="code" placeholder="UG-XXXX-XXXX" autocapitalize="characters" maxlength="14" style="margin-top:10px"><button class="btn">Идэвхжүүлэх</button><div id="mC" class="msg"></div></form></div>
-  <div class="card"><b>Хүүхдийн профайл</b> <small class="small">(3 хүртэл)</small>
+  <div class="card"><b>Миний профайл</b>
     <ul class="list">${d.learners.map((l) => `<li><span style="font-size:24px">${esc(l.avatar || '🐼')}</span><div class="grow"><b>${esc(l.nickname)}</b>
       <div class="small">Өдрийн зорилго: ${l.daily_goal} үг</div></div>
       ${S.learner && S.learner.id === l.id ? '<span class="pill on">Идэвхтэй</span>' : `<button class="btn sm ghost" data-use="${l.id}">Сонгох</button>`}
       <button class="btn sm ghost" data-edit="${l.id}">Засах</button></li>`).join('')}</ul>
     <div id="edit"></div>
-    ${d.learners.length < 3 ? `<form id="fL" class="row" style="margin-top:6px"><input id="nick" placeholder="Шинэ хүүхдийн нэр" maxlength="30"><button class="btn sm">Нэмэх</button></form><div id="mL" class="msg"></div>` : ''}</div>
+    </div>
   <div class="card"><b>Төхөөрөмж</b> <small class="small">(${d.devices.length}/${d.user.device_limit})</small>
     <ul class="list">${d.devices.map((x) => `<li><div class="grow">${x.current ? '<b>Энэ төхөөрөмж</b>' : 'Өөр төхөөрөмж'}<div class="small">${esc(x.last_seen)} UTC</div></div></li>`).join('')}</ul>
     <p class="small">Нэг аккаунтаар ${d.user.device_limit} төхөөрөмж зэрэг ашиглана. Шинэ төхөөрөмжөөр нэвтрэхэд хамгийн удаан ашиглаагүйгээс нь гаргана.</p></div>
