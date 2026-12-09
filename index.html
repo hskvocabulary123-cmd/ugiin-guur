@@ -648,8 +648,16 @@ async function qpost(body, ms){
   catch(_){ return {ok:false}; } finally{ clearTimeout(tm); }
 }
 let qpTimer=null;
-function qpayPaid(){
+const APP_URL="https://ugiin-guur-app-api.hskvocabulary123.workers.dev/";
+function codeLater(t0){
+  setTimeout(async()=>{ if(!order||order.appCode||Date.now()-t0>180000) return;
+    const j=await qpost({action:"qpay_status", id:order.id}, 25000);
+    if(j.ok && j.code){ order.appCode=j.code; if(view==="done") go("done"); } else codeLater(t0); }, 10000);
+}
+function qpayPaid(code){
   clearTimeout(qpTimer); qpTimer=null;
+  if(code) order.appCode=code;
+  else if(["b1","b2","b3","b4","biz"].some(k=>(order.cart||{})[k]>0)) codeLater(Date.now());
   order.sent=true; order.stage="sent"; order.payer="QPay";
   order.text=order.text.replace("Төлбөр: Дансаар","Төлбөр: QPay")+"\n\nТӨЛБӨР: QPay-ээр төлөгдсөн ✓";
   cart={}; saveCart(); refreshCart(); go("done");
@@ -657,7 +665,7 @@ function qpayPaid(){
 async function qpayCheck(manual){
   if(!order || order.stage==="sent") return;
   const j = await qpost({action:manual?"qpay_check":"qpay_status", id:order.id}, 25000);
-  if(j.ok && j.paid) return qpayPaid();
+  if(j.ok && j.paid) return qpayPaid(j.code);
   if(manual) toast("Төлбөр хараахан орж ирээгүй байна. Хэдэн секунд хүлээгээд дахин шалгана уу.");
 }
 function qpayPoll(){
@@ -695,6 +703,12 @@ function done(){
       h("div",{class:"okmark"},svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')),
       ...head("", ok? "Баярлалаа! Таны захиалга бидэнд ирлээ." : "Захиалга илгээгдсэнгүй. Доорх товчоор дахин илгээнэ үү."),
       h("div",{class:"dsteps"},
+        ok && order.appCode ? h("div",{class:"dstep appcode"}, h("h3",null,h("i",{text:"📱"}),"Сурах апп таны бэлэг"),
+              h("p",{text:"Номтой хамт «Үгийн гүүр» сурах апп үнэгүй нээгдлээ: 11,000 үг, флэш карт, тоглоом, дуудлага. Таны код:"}),
+              h("div",{class:"oid num",style:"user-select:all",text:order.appCode}),
+              h("a",{class:"btn pri block",href:APP_URL+"#/?code="+encodeURIComponent(order.appCode),target:"_blank",rel:"noopener"},"Апп нээж, кодоо идэвхжүүлэх"),
+              h("button",{class:"btn sec sm",type:"button",onclick:()=>copy(order.appCode)},"Кодыг хуулах"),
+              h("p",{class:"hint",text:"Утасны дугаараараа бүртгүүлэхэд код автоматаар идэвхжинэ. Кодоо хадгалаарай: нэг л удаа ашиглагдана."})) : null,
         ok ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"✓"}),"Дараа нь юу болох вэ"),
               h("p",{text:"Бид таны төлбөрийг шалгаж баталгаажуулна. Санаа зоволтгүй, 1–3 хоногийн дотор манай хүргэлтийн ажилтан номыг тань хаягаар чинь хүргэж өгнө."}),
               /Захиалгаар хэвлэх ном орсон/.test(order.text)? h("p",{class:"prenote",text:"Таны захиалгад зөвхөн захиалгаар хэвлэгдэх боть орсон. Тэр ботийг хэвлэгдмэгц бид тантай холбогдож хүргэнэ."}):null,
