@@ -363,7 +363,7 @@ function viewAuth() {
     <label>Нууц үг <small>(8+ тэмдэгт)</small></label><input id="pw" type="password" autocomplete="current-password" minlength="8">
     <button class="btn" id="bA">Нэвтрэх</button><div id="mA" class="msg"></div></form></div>
   <a class="btn ghost" href="#/words" style="text-align:center;text-decoration:none">👀 50 үгийн үзүүлэн үзэх</a>
-  <p class="small" style="margin-top:16px">Ном худалдаж авсан бол бүртгүүлээд, ирсэн кодоо оруулахад апп бүрэн нээгдэнэ. <a href="${SHOP}" target="_blank" rel="noopener">Дэлгүүр</a></p>`;
+  <p class="small" style="margin-top:16px">Бүртгүүлснээр <a href="/privacy.html">нууцлалын бодлого, нөхцөл</a>-ийг зөвшөөрнө. Ном худалдаж авсан бол бүртгүүлээд, ирсэн кодоо оруулахад апп бүрэн нээгдэнэ. <a href="${SHOP}" target="_blank" rel="noopener">Дэлгүүр</a></p>`;
 }
 function bindAuth() {
   let mode = 'login';
@@ -408,6 +408,7 @@ function viewMe() {
     <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
     <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>
   ${isAdm() ? '<a class="btn" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}
+  <p class="small">📲 Утасны нүүрэнд нэмэх: хөтчийн цэснээс «Add to Home screen / Нүүр дэлгэцэд нэмэх». · <a href="/privacy.html">Нууцлалын бодлого</a></p>
   <button class="btn ghost" id="bO">Гарах</button>`;
 }
 function bindMe() {
