@@ -55,6 +55,9 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.rem
 // ---------- State ----------
 const S = { edits: null, me: null, learner: null, favs: new Set(), favsFor: null, words: new Map(), byLevel: {}, loading: {}, demo: false };
 const isAdm = () => !!(S.me && S.me.user.role === 'admin');
+const lvOpen = (id) => isAdm() || !!(S.me && (S.me.access.levels || []).includes(id));
+const openLevels = () => LEVELS.filter((l) => lvOpen(l.id)).map((l) => l.id);
+const accKey = () => (isAdm() ? 'adm' : ((S.me && S.me.access.levels) || []).join('.') + '_' + ((S.me && S.me.access.r79) || []).map((r) => r.join('-')).join('.'));
 const hasApp = () => !!(S.me && (S.me.access.app || S.me.user.role === 'admin'));
 
 async function loadMe() {
@@ -97,12 +100,12 @@ async function loadEdits() {
 function loadLevel(lv) {
   if (S.byLevel[lv]) return Promise.resolve(S.byLevel[lv]);
   if (S.loading[lv]) return S.loading[lv];
-  const url = lv === 'demo' ? '/api/demo' : '/api/vocab/' + lv + '?v=' + encodeURIComponent((S.me && S.me.data_version) || '0');
+  const url = lv === 'demo' ? '/api/demo' : '/api/vocab/' + lv + '?v=' + encodeURIComponent((S.me && S.me.data_version) || '0') + '&a=' + encodeURIComponent(accKey());
   S.loading[lv] = loadEdits().then(() => api(url)).then((d) => { S.byLevel[lv] = addItems(lv === 'demo' ? '1' : lv, d.items); delete S.loading[lv]; return S.byLevel[lv]; })
     .catch((e) => { delete S.loading[lv]; throw e; });
   return S.loading[lv];
 }
-const levelsAvail = () => (hasApp() ? LEVELS.map((l) => l.id) : ['demo']);
+const levelsAvail = () => (hasApp() ? openLevels() : ['demo']);
 
 // ---------- Search ----------
 const CJK = /[㐀-鿿]/;
@@ -200,7 +203,7 @@ function header() {
 function lockBanner() {
   if (hasApp()) return '';
   return `<div class="banner"><b>🔒 Апп одоогоор хаалттай</b>Үгийн гүүр номын аль нэгийг худалдаж авсны дараа ирэх <b style="display:inline">UG-XXXX-XXXX</b> кодыг
-    <a href="#/me">«Би» хэсэгт</a> оруулахад HSK 1–9 бүх үг нээгдэнэ. Одоогоор 50 үгийн үзүүлэн үзэж болно. <a href="${SHOP}" target="_blank" rel="noopener">Ном худалдаж авах →</a></div>`;
+    <a href="#/me">«Би» хэсэгт</a> оруулахад тухайн номын түвшний үгс нээгдэнэ. Одоогоор 50 үгийн үзүүлэн үзэж болно. <a href="${SHOP}" target="_blank" rel="noopener">Ном худалдаж авах →</a></div>`;
 }
 
 function viewHome() {
@@ -213,8 +216,8 @@ function viewHome() {
     <div class="stat"><b>${g}</b><span>🎯 Өдрийн зорилго</span></div>
   </div>`}
   <h2>Түвшнээ сонго</h2>
-  <div class="levels">${LEVELS.map((l) => `<a class="lv ${l.c} ${open || l.id === '1' ? '' : 'lock'}" href="#/words?lv=${l.id}">
-      <b>${l.name}</b><span>${open || l.id === '1' ? l.n.toLocaleString('en') + ' үг' : '🔒 ' + l.n.toLocaleString('en') + ' үг'}</span></a>`).join('')}</div>
+  <div class="levels">${LEVELS.map((l) => { const on = lvOpen(l.id) || (!open && l.id === '1'); return `<a class="lv ${l.c} ${on ? '' : 'lock'}" href="${on ? '#/words?lv=' + l.id : '#/library'}">
+      <b>${l.name}</b><span>${on ? (l.id === '7-9' && !isAdm() && S.me && (S.me.access.r79 || []).length === 1 ? '2,800' : l.n.toLocaleString('en')) + ' үг' : '🔒 Ном авах'}</span></a>`; }).join('')}</div>
   <h2>Сурах</h2>
   <div class="feats">
     <a class="feat" href="#/words"><div class="ico">📖</div><b>Үгийн сан</b><small>Хайх, сонсох, хадгалах</small></a>
@@ -241,7 +244,9 @@ function wordRow(w, q, extraLv) {
 async function viewWords(qs) {
   if (qs.has('lv')) W.lv = qs.get('lv');
   if (!hasApp() && W.lv !== 'fav') W.lv = 'demo';
-  const chips = (hasApp() ? [['all', 'Бүгд'], ...LEVELS.map((l) => [l.id, l.name])] : [['demo', 'Үзүүлэн (50)']]).concat(S.learner ? [['fav', '❤ Дуртай']] : []);
+  if (hasApp() && !['all', 'fav'].includes(W.lv) && !lvOpen(W.lv)) W.lv = openLevels().length > 1 ? 'all' : openLevels()[0];
+  const ol = LEVELS.filter((l) => lvOpen(l.id));
+  const chips = (hasApp() ? [...(ol.length > 1 ? [['all', 'Бүгд']] : []), ...ol.map((l) => [l.id, l.name])] : [['demo', 'Үзүүлэн (50)']]).concat(S.learner ? [['fav', '❤ Дуртай']] : []);
   app().innerHTML = `${hasApp() ? '' : lockBanner()}<div class="search">
     <input id="q" type="search" placeholder="Хайх: 你好 · nihao · nǐhǎo · сайн байна уу" value="${esc(W.q)}" autocomplete="off" enterkeyhint="search">
     <div class="chips">${chips.map(([k, n]) => `<button class="chip ${W.lv === k ? 'on' : ''}" data-lv="${k}">${n}</button>`).join('')}</div></div>
@@ -258,7 +263,7 @@ async function fillWords() {
   let want;
   if (W.lv === 'all' || W.lv === 'fav') want = levelsAvail();
   else want = [W.lv];
-  if (W.lv === 'fav' && !W.q && hasApp()) want = [...new Set([...S.favs].map((id) => (lvOfId(id) || {}).id).filter(Boolean))];
+  if (W.lv === 'fav' && !W.q && hasApp()) want = [...new Set([...S.favs].map((id) => (lvOfId(id) || {}).id).filter((x) => x && lvOpen(x)))];
   const pending = want.filter((l) => !S.byLevel[l]);
   if (pending.length) {
     res.innerHTML = `<div class="empty">Үгийн сан ачаалж байна… (${want.length - pending.length}/${want.length})</div>`;
@@ -293,10 +298,10 @@ async function viewWord(id) {
   if (!l) { app().innerHTML = '<div class="empty">Үг олдсонгүй.</div>'; return; }
   if (!S.words.has(id)) {
     app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-    try { await loadLevel(hasApp() ? l.id : 'demo'); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+    try { await loadLevel(lvOpen(l.id) ? l.id : 'demo'); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
   }
   const w = S.words.get(id);
-  if (!w) { app().innerHTML = `${lockBanner()}<div class="empty">Энэ үг нээгдээгүй байна.</div>`; return; }
+  if (!w) { app().innerHTML = `${lockBanner()}<div class="empty">🔒 Энэ үг таны авсан номонд ороогүй байна (${esc(l.name)}).<br><a class="more" href="#/library">Ном үзэх →</a></div>`; return; }
   const fav = S.favs.has(id);
   prefetchAudio(id);
   app().innerHTML = `<a class="back" href="javascript:history.back()">← Буцах</a>
@@ -381,7 +386,7 @@ function bindAuth() {
 function viewMe() {
   const d = S.me, a = d.access;
   return `<h1>${esc(d.user.name)} ${d.user.role === 'admin' ? '<span class="pill on">Админ</span>' : ''}</h1><p class="sub">${esc(d.user.phone)}</p>
-  <div class="card"><b>Эрх</b><div style="margin-top:6px">${a.app || d.user.role === 'admin' ? '<span class="pill on">✓ Апп бүрэн нээлттэй (HSK 1–9)</span>' : '<span class="pill">🔒 Апп хаалттай</span>'}</div>
+  <div class="card"><b>Эрх</b><div style="margin-top:6px">${d.user.role === 'admin' ? '<span class="pill on">✓ Админ: HSK 1–9 бүгд нээлттэй</span>' : a.app ? LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<span class="pill on">✓ ${l.name}${l.id === '7-9' && a.r79 && a.r79.length === 1 ? (a.r79[0][0] === 5401 ? ' (3-р боть)' : ' (4-р боть)') : ''}</span>`).join('') : '<span class="pill">🔒 Апп хаалттай</span>'}</div>
     <div style="margin-top:6px">${a.books.length ? a.books.map((b) => `<span class="pill on">${esc((PRODUCTS.find((p) => p.id === b) || { name: b }).name)}</span>`).join('') : '<small class="small">Идэвхтэй ном алга</small>'}</div></div>
   <div class="card"><b>Номын код оруулах</b><p class="small" style="margin:4px 0 0">Ном худалдаж авсны дараа ирсэн UG-XXXX-XXXX код</p>
     <form id="fC"><input id="code" placeholder="UG-XXXX-XXXX" autocapitalize="characters" maxlength="14" style="margin-top:10px"><button class="btn">Идэвхжүүлэх</button><div id="mC" class="msg"></div></form></div>

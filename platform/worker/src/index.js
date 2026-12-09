@@ -34,6 +34,28 @@ async function levelBody(env, ctx, request, lv) {
   return body;
 }
 
+// Үгийн дугаар → түвшин (апп-ын LEVELS-тэй ижил)
+const LV_RANGES = [['1', 1, 300], ['2', 301, 500], ['3', 501, 1000], ['4', 1001, 2000], ['5', 2001, 3600], ['6', 3601, 5400], ['7-9', 5401, 11000]];
+function idAllowed(a, id) {
+  const l = LV_RANGES.find(([, f, t]) => id >= f && id <= t);
+  if (!l || !a.levels.includes(l[0])) return false;
+  return l[0] !== '7-9' || a.r79.some(([f, t]) => id >= f && id <= t);
+}
+// HSK 7–9-ийн JSON-г задлахгүйгээр (CPU хэмнэнэ) 3-р боть (5401–8200) / 4-р боть (8201–11000)-оор хуваана.
+// Файлын дараалал: 5401…11000, дараа нь өмнөх түвшний үгсийн 7–9 утгууд (бүх эзэмшигчид харагдана).
+function slice79(b, r79) {
+  const has1 = r79.some(([f, t]) => f <= 5401 && t >= 8200), has2 = r79.some(([f, t]) => f <= 8201 && t >= 11000);
+  if (has1 && has2) return b;
+  const i2 = b.indexOf(',{"id":8201,'), iEnd = b.indexOf(',{"id":11000,');
+  if (i2 < 0 || iEnd < 0) return null;
+  const iX = b.indexOf(',{"id":', iEnd + 5);                 // өмнөх түвшний нэмэлт утгууд
+  const tail = iX < 0 ? ']}' : b.slice(iX);
+  const head = b.slice(0, b.indexOf('[') + 1);
+  if (has1) return b.slice(0, i2) + tail;
+  if (has2) return head + (iX < 0 ? b.slice(i2 + 1) : b.slice(i2 + 1, iX) + tail);
+  return null;
+}
+
 const raw = (body) => new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
 function isAdmin(request, env) {
@@ -133,11 +155,17 @@ export default {
       if (m === 'GET' && vm) {
         const lv = vm[1];
         if (!LEVELS.includes(lv)) return err('level', 404);
+        let r79 = null;
         if (!isAdmin(request, env)) {
           if (!user) return err('unauthorized', 401);
-          if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+          if (user.role !== 'admin') {
+            const a = await accessOf(env, user.id);
+            if (!a.levels.includes(lv)) return err('no_access', 403);
+            if (lv === '7-9') r79 = a.r79;
+          }
         }
-        const b = await levelBody(env, ctx, request, lv);
+        let b = await levelBody(env, ctx, request, lv);
+        if (b && r79) b = slice79(b, r79);
         return b ? new Response(b, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=86400', vary: 'cookie' } }) : err('no_data', 503);
       }
 
@@ -148,7 +176,7 @@ export default {
         if (id < 1 || id > 11000) return err('not_found', 404);
         if (id > 50 && !isAdmin(request, env)) {
           if (!user) return err('unauthorized', 401);
-          if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+          if (user.role !== 'admin' && !idAllowed(await accessOf(env, user.id), id)) return err('no_access', 403);
         }
         const r = await env.ASSETS.fetch(new Request(new URL(`/audio/${id}.bin`, url).toString()));
         if (r.status !== 200) return err('no_audio', 404);

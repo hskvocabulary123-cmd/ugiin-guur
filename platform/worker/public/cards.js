@@ -7,7 +7,7 @@ const FC = { st: null, q: [], i: 0, pending: [], sent: 0, right: 0, wrong: 0, po
 S.cs = null; // сүүлийн cards/state
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const fcLv = () => localStorage.ug_fc_lv || '1';
+const fcLv = () => { const v = localStorage.ug_fc_lv, o = openLevels(); return o.includes(v) ? v : (o[0] || '1'); };
 const fcType = () => localStorage.ug_fc_type || 'mix';
 
 async function loadState() {
@@ -60,7 +60,7 @@ async function viewCards() {
     <div class="stat"><b>${c.learned_total}</b><span>✅ Сурсан</span></div>
   </div>
   <div class="card"><b>Шинэ үгийн түвшин</b>
-    <div class="chips">${LEVELS.map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-fclv="${l.id}">${l.name}</button>`).join('')}</div>
+    <div class="chips">${LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-fclv="${l.id}">${l.name}</button>`).join('')}</div>
     <b style="display:block;margin-top:12px">Картын төрөл</b>
     <div class="chips" style="flex-wrap:wrap">${FC_TYPES.map(([k, n]) => `<button class="chip ${fcType() === k ? 'on' : ''}" data-fct="${k}">${n}</button>`).join('')}</div>
     <button class="btn" id="go">${c.due_count || left ? `▶ Эхлэх (${Math.min(c.due_count, 30)} давтах + ${left} шинэ)` : '➕ 5 нэмэлт шинэ үг'}</button>
@@ -89,7 +89,7 @@ async function startSession(newN, withDue) {
   const c = S.cs;
   const due = withDue ? c.due.slice(0, 30) : [];
   try {
-    const need = new Set([fcLv(), ...due.map((id) => (lvOfId(id) || {}).id).filter(Boolean)]);
+    const need = new Set([fcLv(), ...due.map((id) => (lvOfId(id) || {}).id).filter((x) => x && lvOpen(x))]);
     for (const l of need) await loadLevel(l);
   } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
   const seen = new Set(c.seen);

@@ -62,7 +62,7 @@ async function admUser(el, uid) {
   el.innerHTML = `<a class="back" href="#/admin/users">← Хэрэглэгчид</a>
   <div class="card"><b style="font-size:20px">${esc(u.phone)}</b> · ${esc(u.name || '')} ${u.role === 'admin' ? '<span class="pill on">Админ</span>' : ''} ${u.disabled_at ? '<span class="pill">🚫 Хаалттай</span>' : ''}
     <div class="small">Бүртгүүлсэн: ${ubTime(u.created_at)} · №${u.id}</div>
-    <div style="margin-top:6px">${d.access.app ? '<span class="pill on">✓ Апп нээлттэй</span>' : '<span class="pill">🔒 Апп хаалттай</span>'}</div></div>
+    <div style="margin-top:6px">${d.access.app ? (d.access.levels || []).map((x) => `<span class="pill on">✓ HSK ${esc(x)}</span>`).join('') + (d.access.r79 && d.access.r79.length === 1 ? `<span class="small"> (7–9: №${d.access.r79[0].join('–')})</span>` : '') : '<span class="pill">🔒 Апп хаалттай</span>'}</div></div>
   <div class="card"><b>Эрхүүд</b><ul class="list">${d.entitlements.length ? d.entitlements.map((e) => {
       const off = e.revoked_at || (e.expires_at && e.expires_at < new Date().toISOString().replace('T', ' ').slice(0, 19));
       return `<li><div class="grow"><b>${esc(PROD_NAME(e.product_id))}</b>${off ? ' <span class="pill">идэвхгүй</span>' : ''}
@@ -73,7 +73,7 @@ async function admUser(el, uid) {
       <input id="gE" type="date" title="Дуусах огноо (хоосон бол хугацаагүй)"></div>
       <input id="gN" placeholder="Тэмдэглэл (жишээ нь: дансаар төлсөн, 12/09)" maxlength="200" style="margin-top:8px">
       <button class="btn sm">➕ Эрх өгөх</button><div id="mG" class="msg"></div></form>
-    <p class="small">Уул уурхай, барилгын толь апп-ыг нээдэггүй. Бусад ном аль нэг нь апп-ыг бүрэн нээнэ.</p></div>
+    <p class="small">Ном бүр өөрийн түвшнийг л нээнэ: HSK 1–4 → 1–4-р түвшин, HSK 5–6 → 5–6, 3-р боть → 7–9 (№5401–8200), 4-р боть → 7–9 (№8201–11000). Уул уурхай, барилгын толь, бизнесийн ном HSK үг нээхгүй.</p></div>
   <div class="card"><b>Хүүхдүүдийн ахиц</b><ul class="list">${p.learners.map((l) => `<li><span style="font-size:22px">${esc(l.avatar || '🐼')}</span><div class="grow"><b>${esc(l.nickname)}</b>
       <div class="small">Оноо ${fmtN(l.points)} · үзсэн үг ${fmtN(l.seen)} · сурсан ${fmtN(l.learned)} · давтах ${fmtN(l.due)} · тест ${fmtN(l.quizzes)}${l.last_day ? ' · сүүлд ' + esc(l.last_day) : ''}</div></div></li>`).join('') || '<li class="small">Профайл алга</li>'}</ul></div>
   <div class="card"><b>Төхөөрөмж</b> <small class="small">(${d.devices.length}/${u.device_limit})</small>

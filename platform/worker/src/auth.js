@@ -27,14 +27,21 @@ export async function currentUser(request, env) {
 // Хэрэглэгчийн хүчинтэй эрх, апп нээгдсэн эсэх, цахим номын бүтээгдэхүүнүүд
 export async function accessOf(env, userId) {
   const r = await env.DB.prepare(
-    `SELECT e.id, e.product_id, e.source, e.ref, e.starts_at, e.expires_at, p.title, p.unlocks_app
+    `SELECT e.id, e.product_id, e.source, e.ref, e.starts_at, e.expires_at, p.title, p.unlocks_app, p.book_levels
        FROM user_entitlements e JOIN products p ON p.id = e.product_id
       WHERE e.user_id = ?1 AND e.revoked_at IS NULL
         AND e.starts_at <= datetime('now') AND (e.expires_at IS NULL OR e.expires_at > datetime('now'))
       ORDER BY e.id`
   ).bind(userId).all();
   const ents = r.results;
-  return { app: ents.some((e) => e.unlocks_app === 1), books: [...new Set(ents.map((e) => e.product_id))], entitlements: ents };
+  // Ном бүр зөвхөн өөрийн түвшнийг нээнэ: products.book_levels = "1,2,3,4" | "5,6" | "7-9:5401-8200" ...
+  const levels = new Set(), r79 = [];
+  for (const e of ents) for (const part of String(e.book_levels || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+    const [lv, rng] = part.split(':');
+    levels.add(lv);
+    if (lv === '7-9') { const [f, t] = (rng || '5401-11000').split('-').map(Number); r79.push([f, t]); }
+  }
+  return { app: levels.size > 0, levels: [...levels], r79, books: [...new Set(ents.map((e) => e.product_id))], entitlements: ents };
 }
 
 async function createSession(env, user, deviceId, label) {

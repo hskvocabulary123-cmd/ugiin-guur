@@ -39,7 +39,7 @@ async function viewGames() {
   catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
   const d = qs.daily_today;
   app().innerHTML = `<h1>🎮 Тест, тоглоом</h1><p class="sub">${esc(S.learner.nickname)} · ⭐ ${qs.points_total} оноо</p>
-  <div class="card"><b>Түвшин</b><div class="chips">${LEVELS.map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-glv="${l.id}">${l.name}</button>`).join('')}</div></div>
+  <div class="card"><b>Түвшин</b><div class="chips">${LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-glv="${l.id}">${l.name}</button>`).join('')}</div></div>
   <div class="card daily"><div class="row"><div><b style="font-size:18px">📅 Өдрийн сорил</b>
     <div class="small">${d ? `Өнөөдөр хийсэн: ${d.score}/${d.max_score} ${starStr(d.stars)}` : '10 асуулт · +20 урамшуулал · өдөрт 1 удаа'}</div></div>
     ${d ? '<span style="flex:none;font-size:30px">✅</span>' : '<button class="btn sm" style="flex:none" data-play="daily">Эхлэх</button>'}</div></div>
