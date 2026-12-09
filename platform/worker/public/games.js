@@ -101,7 +101,9 @@ async function startGame(type) {
   const pool = poolOf(lv);
   Object.assign(G, { type, lv, i: 0, score: 0, max: 0, t0: Date.now(), qs: [], done: false });
   if (type === 'match') { G.rounds = [pickN(pool, 5, rnd), pickN(pool, 5, rnd)]; G.max = 10; return showMatch(); }
-  if (type === 'puzzle') { G.qs = pickN(pool.filter((w) => w.s.some((x) => x.z)), 30, rnd).map(puzzleQ).filter(Boolean).slice(0, 5); G.max = G.qs.length; return showQ(); }
+  if (type === 'puzzle') { G.qs = pickN(pool.filter((w) => w.s.some((x) => x.z)), 30, rnd).map(puzzleQ).filter(Boolean).slice(0, 5); G.max = G.qs.length;
+    if (!G.max) { app().innerHTML = '<div class="empty">Энэ толинд жишээ өгүүлбэр байхгүй тул өгүүлбэр угсрах тоглоом тоглох боломжгүй. Өөр тоглоом сонгоно уу.<br><a class="more" href="#/games">Буцах</a></div>'; return; }
+    return showQ(); }
   if (type === 'timed') { G.pool = pool; G.left = 60; G.qs = [choiceQ('mc', pickN(pool, 1)[0], rnd)]; startTimer(); return showQ(); }
   const kinds = type === 'daily' ? ['mc', 'listen', 'blank', 'mc', 'listen', 'blank', 'mc', 'mc', 'listen', 'blank'] : Array(QN).fill(type);
   const ws = pickN(pool.filter((w) => w.s.some((x) => x.z && x.z.includes(w.h))), QN, rnd);

@@ -151,7 +151,7 @@ export async function adminRoute(request, env, path, actor, body) {
   // ---- Үгийн сан засах (утга тус бүрээр). Засвар vocab_edits-д хадгалагдаж, апп дээр давхарлан харагдана ----
   if (m === 'POST' && path === '/api/admin/vocab/edit') {
     const vid = +body.vocab_id, o = +body.o;
-    if (!(vid >= 1 && vid <= 11000) || !(o >= 1 && o <= 50)) return err('target');
+    if (!(vid >= 1 && vid <= 30000) || !(o >= 1 && o <= 50)) return err('target');
     const f = {};
     for (const k of ['mn', 'e', 'n', 'z', 'zp', 'zm', 'pos']) {
       if (body[k] === undefined) continue;

@@ -74,7 +74,7 @@ export async function cardsReview(env, user, body) {
   if (!l) return err('learner', 404);
   const res = Array.isArray(body.results) ? body.results : [];
   if (!res.length || res.length > 50) return err('results');
-  for (const r of res) if (!(Number.isInteger(r.vocab_id) && r.vocab_id >= 1 && r.vocab_id <= 11000 && [0, 1, 2].includes(r.grade))) return err('results');
+  for (const r of res) if (!(Number.isInteger(r.vocab_id) && r.vocab_id >= 1 && r.vocab_id <= 30000 && [0, 1, 2].includes(r.grade))) return err('results');
   const ids = [...new Set(res.map((r) => r.vocab_id))];
   const ex = await env.DB.prepare(
     `SELECT vocab_id, ease, interval_days, reps, lapses FROM flashcard_progress

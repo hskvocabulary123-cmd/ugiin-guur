@@ -175,7 +175,7 @@ export async function favoritesGet(request, env, user) {
 export async function favoritesSet(env, user, body) {
   if (!(await ownLearner(env, user, body.learner_id))) return err('learner', 404);
   const vid = +body.vocab_id || 0;
-  if (vid < 1 || vid > 11000) return err('vocab_id');
+  if (vid < 1 || vid > 30000) return err('vocab_id');
   if (body.on) {
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM favorites WHERE learner_id = ?1').bind(+body.learner_id).first();
     if (n.n >= 2000) return err('favorites_limit', 409);

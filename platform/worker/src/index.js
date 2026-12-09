@@ -12,7 +12,7 @@ import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview } from './cards.js';
 import { quizResult, quizSummary, leaderboard } from './games.js';
 
-const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9'];
+const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9', 'mine', 'build', 'biz'];
 
 async function dataVersion(env) {
   const r = await env.DB.prepare("SELECT v FROM meta WHERE k='data_version'").first();
@@ -35,7 +35,7 @@ async function levelBody(env, ctx, request, lv) {
 }
 
 // Үгийн дугаар → түвшин (апп-ын LEVELS-тэй ижил)
-const LV_RANGES = [['1', 1, 300], ['2', 301, 500], ['3', 501, 1000], ['4', 1001, 2000], ['5', 2001, 3600], ['6', 3601, 5400], ['7-9', 5401, 11000]];
+const LV_RANGES = [['1', 1, 300], ['2', 301, 500], ['3', 501, 1000], ['4', 1001, 2000], ['5', 2001, 3600], ['6', 3601, 5400], ['7-9', 5401, 11000], ['mine', 20001, 20410], ['build', 21001, 21680], ['biz', 22001, 22516]];
 function idAllowed(a, id) {
   const l = LV_RANGES.find(([, f, t]) => id >= f && id <= t);
   if (!l || !a.levels.includes(l[0])) return false;
@@ -151,7 +151,7 @@ export default {
         return adminRoute(request, env, path, user || { id: null }, body);
       }
 
-      const vm = path.match(/^\/api\/vocab\/([0-9-]+)$/);
+      const vm = path.match(/^\/api\/vocab\/([a-z0-9-]+)$/);
       if (m === 'GET' && vm) {
         const lv = vm[1];
         if (!LEVELS.includes(lv)) return err('level', 404);

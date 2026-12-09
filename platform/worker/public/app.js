@@ -12,10 +12,14 @@ const LEVELS = [
   { id: '5', name: 'HSK 5', n: 1600, c: 'l5', from: 2001, to: 3600 },
   { id: '6', name: 'HSK 6', n: 1800, c: 'l6', from: 3601, to: 5400 },
   { id: '7-9', name: 'HSK 7–9', n: 5600, c: 'l79', from: 5401, to: 11000 },
+  { id: 'mine', name: 'Уул уурхай', n: 410, c: 'lmine', from: 20001, to: 20410, term: '⛏️' },
+  { id: 'build', name: 'Барилга · Зам · Гүүр', n: 680, c: 'lbuild', from: 21001, to: 21680, term: '🏗️' },
+  { id: 'biz', name: 'Бизнес', n: 516, c: 'lbiz', from: 22001, to: 22516, term: '💼' },
 ];
 const lvOfId = (id) => LEVELS.find((l) => id >= l.from && id <= l.to);
 const lvCls = (lv) => (lv === '7-9' ? '79' : lv);
-const lvName = (lv) => (lv === '7-9' ? 'HSK 7–9' : 'HSK ' + lv);
+const LVN = { mine: 'Уул уурхай', build: 'Барилга', biz: 'Бизнес' };
+const lvName = (lv) => LVN[lv] || (lv === '7-9' ? 'HSK 7–9' : 'HSK ' + lv);
 
 const POS = { 名: 'Нэр үг', 动: 'Үйл үг', 形: 'Тэмдэг нэр', 副: 'Дайвар үг', 代: 'Төлөөний үг', 介: 'Угтвар үг', 连: 'Холбоос үг', 助: 'Туслах үг',
   量: 'Тоолуур үг', 数: 'Тооны нэр', 叹: 'Аялга үг', 拟声: 'Авиа дуурайх үг', 前缀: 'Өмнөх залгавар', 后缀: 'Дагавар', 数量: 'Тоо-тоолуурын хэлц', 短语: 'Хэлц үг' };
@@ -82,7 +86,7 @@ function addItems(fileLv, items) {
       for (const s of senses) if (!w.s.some((o) => o.o === s.o)) w.s.push(s);
       w.s.sort((a, b) => a.o - b.o);
     } else {
-      S.words.set(it.id, { id: it.id, h: it.h, k: it.k, p: it.p, q: it.q, lv: it.lv, s: senses, mnl: '' });
+      S.words.set(it.id, { id: it.id, h: it.h, k: it.k, p: it.p, q: it.q, lv: it.lv, g: it.g, s: senses, mnl: '' });
     }
     const ww = S.words.get(it.id);
     ww.mnl = ww.s.map((s) => s.mn || '').join(' | ').toLowerCase();
@@ -149,6 +153,7 @@ function say(text) {
 // ---------- Жинхэнэ аудио: /audio/<id>.bin = [u16 n][(u16 утга, u32 урт)×n][MP3×n] ----------
 const AUD = new Map();
 function audioPack(id) {
+  if (id > 11000) return Promise.reject(new Error('no_audio'));
   if (!AUD.has(id)) AUD.set(id, fetch('/audio/' + id + '.bin?v=1', { credentials: 'same-origin' })
     .then((r) => { if (!r.ok) throw new Error('no_audio'); return r.arrayBuffer(); })
     .then((buf) => {
@@ -236,8 +241,11 @@ function viewHome() {
     <div class="stat"><b>${g}</b><span>🎯 Өдрийн зорилго</span></div>
   </div>`}
   <h2>Түвшнээ сонго</h2>
-  <div class="levels">${LEVELS.map((l) => { const on = lvOpen(l.id) || (!open && l.id === '1'); return `<a class="lv ${l.c} ${on ? '' : 'lock'}" href="${on ? '#/words?lv=' + l.id : '#/library'}">
+  <div class="levels">${LEVELS.filter((l) => !l.term).map((l) => { const on = lvOpen(l.id) || (!open && l.id === '1'); return `<a class="lv ${l.c} ${on ? '' : 'lock'}" href="${on ? '#/words?lv=' + l.id : '#/library'}">
       <b>${l.name}</b><span>${on ? (l.id === '7-9' && !isAdm() && S.me && (S.me.access.r79 || []).length === 1 ? '2,800' : l.n.toLocaleString('en')) + ' үг' : '🔒 Ном авах'}</span></a>`; }).join('')}</div>
+  <h2>Мэргэжлийн толь</h2>
+  <div class="levels">${LEVELS.filter((l) => l.term).map((l) => { const on = lvOpen(l.id); return `<a class="lv ${l.c} ${on ? '' : 'lock'}" href="${on ? '#/words?lv=' + l.id : '#/library'}">
+      <b>${l.term} ${l.name}</b><span>${on ? (l.id === '7-9' && !isAdm() && S.me && (S.me.access.r79 || []).length === 1 ? '2,800' : l.n.toLocaleString('en')) + ' үг' : '🔒 Ном авах'}</span></a>`; }).join('')}</div>
   <h2>Сурах</h2>
   <div class="feats">
     <a class="feat" href="#/words"><div class="ico">📖</div><b>Үгийн сан</b><small>Хайх, сонсох, хадгалах</small></a>
@@ -326,12 +334,12 @@ async function viewWord(id) {
   prefetchAudio(id);
   app().innerHTML = `<a class="back" href="javascript:history.back()">← Буцах</a>
   <div class="card hero"><div class="h zh">${esc(w.h)}</div><div class="p">${esc(w.p)}</div>
-    <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">№${w.id}</span></div>
+    <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">${w.g ? esc(w.g) : '№' + w.id}</span></div>
     <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
     ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div></div>
   <div class="card">${w.s.map((s) => `<div class="sense">
-      <span class="pos"><span class="zh">${esc(s.pos)}</span> · ${esc(POS[s.pos] || '')}</span>${s.sl !== w.lv ? ` <span class="badge b${lvCls(s.sl)}">${lvName(s.sl)}</span>` : ''}
-      <div class="mn">${esc(s.mn)}</div>${s.e ? `<div>${esc(s.e)}</div>` : ''}
+      ${s.pos ? `<span class="pos"><span class="zh">${esc(s.pos)}</span> · ${esc(POS[s.pos] || '')}</span>` : ''}${s.sl !== w.lv ? ` <span class="badge b${lvCls(s.sl)}">${lvName(s.sl)}</span>` : ''}
+      <div class="mn">${esc(s.mn)}</div>${s.en ? `<div class="small" style="margin:2px 0 4px">🇬🇧 ${esc(s.en)}</div>` : ''}${s.e ? `<div>${esc(s.e)}</div>` : ''}
       ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div><div class="z zh">${esc(s.z)}</div><div class="zp">${esc(s.zp)}</div></div>
         <button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}" aria-label="Жишээ сонсох">🔊</button></div><div class="zm">${esc(s.zm)}</div></div>` : ''}
       ${s.n ? `<div class="note">ℹ️ ${esc(s.n)}</div>` : ''}
