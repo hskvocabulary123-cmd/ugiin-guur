@@ -98,7 +98,9 @@ export async function adminRoute(request, env, path, actor, body) {
     return json({ ok: true, codes }, 201);
   }
   if (m === 'GET' && path === '/api/admin/codes') {
-    const r = await env.DB.prepare('SELECT code, order_id, product_ids, source, created_at, used_by, used_at FROM activation_codes ORDER BY created_at DESC LIMIT 500').all();
+    const r = await env.DB.prepare(
+      `SELECT c.code, c.order_id, c.product_ids, c.source, c.created_at, c.used_by, c.used_at, u.phone used_phone
+         FROM activation_codes c LEFT JOIN users u ON u.id = c.used_by ORDER BY c.created_at DESC LIMIT 500`).all();
     return json({ codes: r.results });
   }
   if (m === 'GET' && path === '/api/admin/orders') {
@@ -107,5 +109,85 @@ export async function adminRoute(request, env, path, actor, body) {
     ).all();
     return json({ orders: r.results });
   }
+  // ---- 7-р шат: тойм статистик ----
+  if (m === 'GET' && path === '/api/admin/stats') {
+    const q = (sql) => env.DB.prepare(sql);
+    const ub = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    const ub7 = new Date(Date.now() + 8 * 3600e3 - 6 * 864e5).toISOString().slice(0, 10);
+    const r = await env.DB.batch([
+      q("SELECT COUNT(*) n, SUM(created_at >= datetime('now','-7 days')) n7, SUM(disabled_at IS NOT NULL) dis FROM users"),
+      q(`SELECT COUNT(DISTINCT e.user_id) n FROM user_entitlements e JOIN products p ON p.id = e.product_id
+          WHERE e.revoked_at IS NULL AND p.unlocks_app = 1 AND (e.expires_at IS NULL OR e.expires_at > datetime('now'))`),
+      q(`SELECT product_id, COUNT(*) n FROM user_entitlements WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now')) GROUP BY product_id`),
+      q('SELECT COUNT(*) n, SUM(used_by IS NOT NULL) used FROM activation_codes'),
+      q('SELECT COUNT(*) n, SUM(paid_at IS NOT NULL) paid, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN total END),0) sum FROM orders'),
+      q('SELECT COUNT(*) learners, COALESCE(SUM(new_words),0) nw, COALESCE(SUM(reviews),0) rv, COALESCE(SUM(points),0) pts FROM learning_progress WHERE date = ?1').bind(ub),
+      q('SELECT date, COUNT(*) learners, SUM(new_words) nw, SUM(reviews) rv FROM learning_progress WHERE date >= ?1 GROUP BY date ORDER BY date').bind(ub7),
+      q("SELECT COUNT(*) n FROM quiz_results WHERE at >= datetime('now','-7 days')"),
+      q('SELECT COUNT(*) n FROM flashcard_progress'),
+      q('SELECT u.id, u.phone, u.name, u.created_at, (SELECT COUNT(*) FROM user_entitlements e WHERE e.user_id = u.id AND e.revoked_at IS NULL) ents FROM users u ORDER BY u.id DESC LIMIT 8'),
+      q('SELECT COUNT(*) n FROM vocab_edits'),
+    ]);
+    const f = (i) => r[i].results[0] || {};
+    return json({
+      today: ub, users: f(0), app_users: f(1).n, by_product: r[2].results, codes: f(3), orders: f(4),
+      active_today: f(5), week: r[6].results, quizzes_7d: f(7).n, cards_total: f(8).n, recent: r[9].results, edits: f(10).n,
+    });
+  }
+  // Хэрэглэгчийн хүүхдүүдийн ахиц
+  uid = id(/^\/api\/admin\/users\/(\d+)\/progress$/);
+  if (m === 'GET' && uid) {
+    const r = await env.DB.prepare(
+      `SELECT l.id, l.nickname, l.avatar,
+         (SELECT COALESCE(SUM(points),0) FROM learning_progress p WHERE p.learner_id = l.id) points,
+         (SELECT MAX(date) FROM learning_progress p WHERE p.learner_id = l.id) last_day,
+         (SELECT COUNT(*) FROM flashcard_progress c WHERE c.learner_id = l.id) seen,
+         (SELECT COUNT(*) FROM flashcard_progress c WHERE c.learner_id = l.id AND c.interval_days >= 7) learned,
+         (SELECT COUNT(*) FROM flashcard_progress c WHERE c.learner_id = l.id AND c.due_at <= datetime('now')) due,
+         (SELECT COUNT(*) FROM quiz_results q WHERE q.learner_id = l.id) quizzes
+       FROM learners l WHERE l.user_id = ?1 ORDER BY l.id`).bind(uid).all();
+    return json({ learners: r.results });
+  }
+  // ---- Үгийн сан засах (утга тус бүрээр). Засвар vocab_edits-д хадгалагдаж, апп дээр давхарлан харагдана ----
+  if (m === 'POST' && path === '/api/admin/vocab/edit') {
+    const vid = +body.vocab_id, o = +body.o;
+    if (!(vid >= 1 && vid <= 11000) || !(o >= 1 && o <= 50)) return err('target');
+    const f = {};
+    for (const k of ['mn', 'e', 'n', 'z', 'zp', 'zm', 'pos']) {
+      if (body[k] === undefined) continue;
+      const v = body[k] === null ? null : String(body[k]).trim().slice(0, 600);
+      f[k] = v === '' ? null : v;
+    }
+    if (!Object.keys(f).length) return err('fields');
+    if (f.mn === null) return err('mn');
+    const prev = await env.DB.prepare('SELECT fields FROM vocab_edits WHERE vocab_id = ?1 AND sense_ord = ?2').bind(vid, o).first();
+    const merged = { ...(prev ? JSON.parse(prev.fields) : {}), ...f };
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO vocab_edits(vocab_id, sense_ord, fields, updated_by) VALUES(?1,?2,?3,?4)
+        ON CONFLICT(vocab_id, sense_ord) DO UPDATE SET fields = ?3, updated_by = ?4, updated_at = datetime('now')`).bind(vid, o, JSON.stringify(merged), actor.id || null),
+      env.DB.prepare("INSERT OR REPLACE INTO meta(k, v) VALUES('edits_version', ?1)").bind(String(Date.now())),
+    ]);
+    await audit('vocab_edit', { vid, o, keys: Object.keys(f) });
+    return json({ ok: true, fields: merged });
+  }
+  if (m === 'POST' && path === '/api/admin/vocab/revert') {
+    const r = await env.DB.prepare('DELETE FROM vocab_edits WHERE vocab_id = ?1 AND sense_ord = ?2').bind(+body.vocab_id || 0, +body.o || 0).run();
+    if (!r.meta.changes) return err('not_found', 404);
+    await env.DB.prepare("INSERT OR REPLACE INTO meta(k, v) VALUES('edits_version', ?1)").bind(String(Date.now())).run();
+    await audit('vocab_revert', { vid: +body.vocab_id, o: +body.o });
+    return json({ ok: true });
+  }
+  if (m === 'GET' && path === '/api/admin/vocab/edits') {
+    const r = await env.DB.prepare(
+      `SELECT e.vocab_id, e.sense_ord o, e.fields, e.updated_at, v.hanzi h, v.pinyin p, v.level lv
+         FROM vocab_edits e LEFT JOIN vocabulary v ON v.id = e.vocab_id ORDER BY e.updated_at DESC LIMIT 500`).all();
+    return json({ edits: r.results.map((x) => ({ ...x, fields: JSON.parse(x.fields) })) });
+  }
   return err('not_found', 404);
+}
+
+// Апп-д: засваруудыг татах (эрхгүй бол зөвхөн үзүүлэнгийн 1–50)
+export async function vocabEdits(env, full) {
+  const r = await env.DB.prepare(`SELECT vocab_id, sense_ord o, fields FROM vocab_edits ${full ? '' : 'WHERE vocab_id <= 50'}`).all();
+  return json({ edits: r.results.map((x) => ({ id: x.vocab_id, o: x.o, f: JSON.parse(x.fields) })) }, 200, { 'cache-control': 'private, max-age=86400' });
 }

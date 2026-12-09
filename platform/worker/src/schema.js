@@ -33,5 +33,6 @@ export const SCHEMA = [
 "CREATE INDEX IF NOT EXISTS qr_learner ON quiz_results(learner_id, at)",
 "CREATE TABLE IF NOT EXISTS learning_progress ( learner_id INTEGER NOT NULL REFERENCES learners(id) ON DELETE CASCADE, date TEXT NOT NULL, new_words INTEGER NOT NULL DEFAULT 0, reviews INTEGER NOT NULL DEFAULT 0, learned INTEGER NOT NULL DEFAULT 0, minutes INTEGER NOT NULL DEFAULT 0, points INTEGER NOT NULL DEFAULT 0, goal_met INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (learner_id, date) )",
 "CREATE TABLE IF NOT EXISTS access_log ( id INTEGER PRIMARY KEY, user_id INTEGER, device_id TEXT, action TEXT NOT NULL, detail TEXT, ip TEXT, at TEXT NOT NULL DEFAULT (datetime('now')) )",
-"CREATE INDEX IF NOT EXISTS log_user ON access_log(user_id, at)"
+"CREATE INDEX IF NOT EXISTS log_user ON access_log(user_id, at)",
+"CREATE TABLE IF NOT EXISTS vocab_edits ( vocab_id INTEGER NOT NULL, sense_ord INTEGER NOT NULL, fields TEXT NOT NULL, updated_by INTEGER, updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (vocab_id, sense_ord) )"
 ];

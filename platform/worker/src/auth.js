@@ -111,8 +111,10 @@ export async function me(env, user) {
   const devices = await env.DB.prepare('SELECT device_id, label, last_seen FROM devices WHERE user_id = ?1 ORDER BY last_seen DESC').bind(user.id).all();
   const a = await accessOf(env, user.id);
   const dv = await env.DB.prepare("SELECT v FROM meta WHERE k='data_version'").first();
+  const ev = await env.DB.prepare("SELECT v FROM meta WHERE k='edits_version'").first();
   return json({
     data_version: dv ? dv.v : '0',
+    edits_version: ev ? ev.v : '0',
     user: { id: user.id, phone: user.phone, name: user.name, role: user.role, device_limit: user.device_limit },
     learners: learners.results,
     devices: devices.results.map((d) => ({ ...d, current: d.device_id === user.device_id })),

@@ -53,7 +53,8 @@ let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hide'), 2600); }
 
 // ---------- State ----------
-const S = { me: null, learner: null, favs: new Set(), favsFor: null, words: new Map(), byLevel: {}, loading: {}, demo: false };
+const S = { edits: null, me: null, learner: null, favs: new Set(), favsFor: null, words: new Map(), byLevel: {}, loading: {}, demo: false };
+const isAdm = () => !!(S.me && S.me.user.role === 'admin');
 const hasApp = () => !!(S.me && (S.me.access.app || S.me.user.role === 'admin'));
 
 async function loadMe() {
@@ -72,7 +73,7 @@ function setLearner(id) { localStorage.ug_learner = id; S.favsFor = null; loadMe
 function addItems(fileLv, items) {
   const ids = [];
   for (const it of items) {
-    const senses = it.s.map((s) => ({ ...s, sl: fileLv }));
+    const senses = it.s.map((s) => { const f = S.edits && S.edits.get(it.id + ':' + s.o); return f ? { ...s, ...f, sl: fileLv, ed: 1 } : { ...s, sl: fileLv }; });
     const w = S.words.get(it.id);
     if (w) {
       for (const s of senses) if (!w.s.some((o) => o.o === s.o)) w.s.push(s);
@@ -86,11 +87,18 @@ function addItems(fileLv, items) {
   }
   return ids;
 }
+// Админы засварууд (утга, тайлбар, жишээ) — үндсэн өгөгдөл дээр давхарлана
+async function loadEdits() {
+  if (S.edits) return;
+  const v = (S.me && S.me.edits_version) || '0';
+  try { const d = await api('/api/vocab-edits?v=' + encodeURIComponent(v) + (hasApp() ? '' : '&d=1')); S.edits = new Map(d.edits.map((x) => [x.id + ':' + x.o, x.f])); }
+  catch { S.edits = new Map(); }
+}
 function loadLevel(lv) {
   if (S.byLevel[lv]) return Promise.resolve(S.byLevel[lv]);
   if (S.loading[lv]) return S.loading[lv];
   const url = lv === 'demo' ? '/api/demo' : '/api/vocab/' + lv + '?v=' + encodeURIComponent((S.me && S.me.data_version) || '0');
-  S.loading[lv] = api(url).then((d) => { S.byLevel[lv] = addItems(lv === 'demo' ? '1' : lv, d.items); delete S.loading[lv]; return S.byLevel[lv]; })
+  S.loading[lv] = loadEdits().then(() => api(url)).then((d) => { S.byLevel[lv] = addItems(lv === 'demo' ? '1' : lv, d.items); delete S.loading[lv]; return S.byLevel[lv]; })
     .catch((e) => { delete S.loading[lv]; throw e; });
   return S.loading[lv];
 }
@@ -215,7 +223,7 @@ function viewHome() {
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small></a>
     <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, шагнал</small></a>
     <a class="feat" href="#/library"><div class="ico">📚</div><b>Номууд</b><small>Танилцуулга, худалдаж авах</small></a>
-  </div>`;
+  </div>${isAdm() ? '<a class="btn ghost" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}`;
 }
 
 const W = { lv: '1', q: '', shown: 50 };
@@ -301,7 +309,8 @@ async function viewWord(id) {
       <div class="mn">${esc(s.mn)}</div>${s.e ? `<div>${esc(s.e)}</div>` : ''}
       ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div><div class="z zh">${esc(s.z)}</div><div class="zp">${esc(s.zp)}</div></div>
         <button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}" aria-label="Жишээ сонсох">🔊</button></div><div class="zm">${esc(s.zm)}</div></div>` : ''}
-      ${s.n ? `<div class="note">ℹ️ ${esc(s.n)}</div>` : ''}</div>`).join('')}</div>
+      ${s.n ? `<div class="note">ℹ️ ${esc(s.n)}</div>` : ''}
+      ${isAdm() ? `<div class="adm-ed" id="ed-${w.id}-${s.o}"><button class="btn sm ghost" data-edsense="${w.id}:${s.o}">✎ Засах</button>${s.ed ? ' <span class="pill">✎ засварласан</span>' : ''}</div>` : ''}</div>`).join('')}</div>
   `;
 }
 
@@ -392,6 +401,7 @@ function viewMe() {
     <form id="fP"><label>Одоогийн нууц үг</label><input id="pOld" type="password" autocomplete="current-password">
     <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
     <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>
+  ${isAdm() ? '<a class="btn" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}
   <button class="btn ghost" id="bO">Гарах</button>`;
 }
 function bindMe() {
@@ -423,7 +433,7 @@ function bindMe() {
     try { await api('/api/auth/password', { old_password: $('#pOld').value, new_password: $('#pNew').value }); m.textContent = 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гаргалаа.'; m.className = 'msg ok'; $('#pOld').value = $('#pNew').value = ''; }
     catch (x) { m.textContent = x.message === 'credentials' ? 'Одоогийн нууц үг буруу байна.' : tmsg(x); m.className = 'msg e'; }
   };
-  $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.words.clear(); location.hash = '#/'; render(); };
+  $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.edits = null; S.words.clear(); location.hash = '#/'; render(); };
 }
 
 // ---------- Router ----------
@@ -447,6 +457,7 @@ async function render() {
   if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc');
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
+  if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');
   if (r === 'me') { app().innerHTML = viewMe(); bindMe(); return; }
   app().innerHTML = viewHome();
   if (hasApp() && S.learner) refreshToday();

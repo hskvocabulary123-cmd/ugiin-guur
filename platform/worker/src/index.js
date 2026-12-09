@@ -7,7 +7,7 @@ import { SCHEMA } from './schema.js';
 import { SETUP_HTML } from './setup.js';
 import { json, err, timingSafeEqual, readJson } from './util.js';
 import { currentUser, accessOf, register, login, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword } from './auth.js';
-import { adminRoute } from './admin.js';
+import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview } from './cards.js';
 import { quizResult, quizSummary, leaderboard } from './games.js';
@@ -153,6 +153,10 @@ export default {
         const r = await env.ASSETS.fetch(new Request(new URL(`/audio/${id}.bin`, url).toString()));
         if (r.status !== 200) return err('no_audio', 404);
         return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': id > 50 ? 'private, max-age=2592000' : 'public, max-age=2592000' } });
+      }
+      if (m === 'GET' && path === '/api/vocab-edits') {
+        const full = isAdmin(request, env) || (user && (user.role === 'admin' || (await accessOf(env, user.id)).app));
+        return vocabEdits(env, !!full);
       }
       if (!user) return path.startsWith('/api/') ? err('unauthorized', 401) : (env.ASSETS ? env.ASSETS.fetch(request) : err('not_found', 404));
       if (m === 'GET' && path === '/api/me') return me(env, user);
