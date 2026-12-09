@@ -214,7 +214,7 @@ function viewHome() {
     <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small></a>
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small></a>
     <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, шагнал</small></a>
-    <a class="feat" href="#/library"><div class="ico">📚</div><b>Цахим ном</b><small>Худалдаж авсан ном</small><span class="soon">Удахгүй</span></a>
+    <a class="feat" href="#/library"><div class="ico">📚</div><b>Номууд</b><small>Танилцуулга, худалдаж авах</small></a>
   </div>`;
 }
 
@@ -311,13 +311,33 @@ function viewSoon() {
   <a class="btn" href="#/cards" style="text-align:center;text-decoration:none">Одоо флэш картаар хичээллэх</a>`;
 }
 
+let BOOKS = null;
+const money = (n) => Number(n || 0).toLocaleString('en') + '₮';
+async function loadBooks() {
+  if (!BOOKS) BOOKS = await fetch('/books/books.json?v=1').then((r) => r.json());
+  return BOOKS;
+}
 function viewLibrary() {
-  const own = new Set(S.me.access.books);
-  return `<h1>Номын сан</h1><p class="sub">Таны худалдаж авсан номууд</p>
-  ${PRODUCTS.map((p) => `<div class="card book"><div class="cv" style="background:${p.c}">${esc(p.name.split(' ')[0])}</div>
-    <div class="i"><b>${esc(p.name)}</b><br><small>${esc(p.sub)}</small><br>
-    ${own.has(p.id) ? '<span class="pill on">✓ Таных · цахим хувилбар удахгүй</span>' : `<a class="small" href="${SHOP}" target="_blank" rel="noopener">Дэлгүүрээс авах →</a>`}</div></div>`).join('')}
-  <p class="small">Цахим номыг апп дотроос л уншина (татаж авах боломжгүй). Энэ хэсэг дараагийн шатанд нээгдэнэ.</p>`;
+  setTimeout(renderLibrary, 0);
+  return `<h1>Номууд</h1><p class="sub">«Үгийн гүүр» хэвлэмэл номууд</p><div id="bkList"><div class="card small">Ачаалж байна…</div></div>`;
+}
+async function renderLibrary() {
+  const el = $('#bkList'); if (!el) return;
+  let d; try { d = await loadBooks(); } catch (e) { el.innerHTML = `<div class="card small">${esc(T.offline)}</div>`; return; }
+  const own = new Set((S.me && S.me.access.books) || []);
+  const shop = (d.shop || SHOP) + '#books';
+  el.innerHTML = `<div class="card note-buy">📗 HSK ном (1–4, 5–6, 7–9) эсвэл бизнесийн ном худалдаж авбал энэ апп бүрэн нээгдэнэ. Захиалсны дараа ирсэн кодоо <a href="#/me">«Би»</a> хэсэгт оруулна.</div>
+  ${d.books.map((b) => `<div class="card bk">
+    <img class="bkc" src="/books/${esc(b.id)}.jpg" alt="${esc(b.title)} номын нүүр" loading="lazy">
+    <div class="bki"><div class="bkv">${esc([b.vol, b.badge].filter(Boolean).join(' · '))}</div>
+      <b class="bkt">${esc(b.title)}</b><div class="small">${esc(b.sub || '')}</div>
+      <div class="bkp">${b.old ? `<s>${money(b.old)}</s> ` : ''}<b>${money(b.price)}</b>${b.saleTag ? ` <span class="pill">${esc(b.saleTag)}</span>` : ''}</div>
+      ${own.has(b.id) ? '<span class="pill on">✓ Танд байгаа</span>' : ''}
+    </div>
+    <details class="bkd"><summary>Танилцуулга</summary><p>${esc(b.desc || '')}</p>${b.specs ? `<p class="small">📐 ${esc(b.specs)}</p>` : ''}</details>
+    <a class="btn bkb" href="${esc(shop)}" target="_blank" rel="noopener">🛒 ${b.preorder ? 'Захиалах' : 'Худалдаж авах'}</a>
+  </div>`).join('')}
+  <p class="small">Худалдан авалт, төлбөр «Үгийн гүүр» вэб сайт дээр хийгдэнэ. Хүргэлт ${money(d.delivery)}.</p>`;
 }
 
 function viewAuth() {
