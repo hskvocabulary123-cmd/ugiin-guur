@@ -121,7 +121,7 @@ const meanings = (w, k = 2) => w.s.slice(0, k).map((s) => s.mn).filter(Boolean).
 
 function progressBar() {
   const t = FC.q.length, d = FC.i;
-  return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/cards" style="flex:none;margin:0">✕</a>
+  return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/cards" onclick="event.preventDefault();render()" style="flex:none;margin:0;font-size:22px;padding:4px 10px" aria-label="Гарах">✕</a>
     <div class="bar" style="margin:0"><i style="width:${Math.round((d / t) * 100)}%"></i></div><span class="small" style="flex:none">${d}/${t}</span></div>`;
 }
 
