@@ -118,7 +118,14 @@ function matcher(q) {
 
 // ---------- Speech (түр: хөтчийн дуу хоолой; 4-р шатанд жинхэнэ аудио) ----------
 let zhVoice;
-function pickVoice() { const v = speechSynthesis.getVoices(); zhVoice = v.find((x) => /zh[-_]CN/i.test(x.lang)) || v.find((x) => /^zh/i.test(x.lang)); }
+// Хамгийн сайн хятад (мандарин) хоолойг сонгоно: Neural/Enhanced/Premium > zh-CN > бусад zh
+function pickVoice() {
+  const v = speechSynthesis.getVoices().filter((x) => /^zh/i.test(x.lang) && !/HK|yue|Cantonese|粤/i.test(x.lang + x.name));
+  const score = (x) => (/zh[-_]CN/i.test(x.lang) ? 10 : /TW/i.test(x.lang) ? 2 : 5) + (/Natural|Neural|Online|Premium|Enhanced|Xiaoxiao|Google/i.test(x.name) ? 8 : 0) + (/Tingting|Lili|Lilian|Yaoyao|Huihui/i.test(x.name) ? 3 : 0);
+  zhVoice = v.sort((a, b) => score(b) - score(a))[0];
+}
+// Дуудлага: 'device' = төхөөрөмжийн хоолой (анхдагч), 'app' = апп-ын бичлэг
+const voiceMode = () => localStorage.ug_voice || 'device';
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function say(text) {
   if (!('speechSynthesis' in window)) return toast('Энэ төхөөрөмж дуудлага тоглуулах боломжгүй.');
@@ -151,6 +158,7 @@ document.addEventListener('pointerdown', () => {
   player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; player.play().catch(() => {});
 }, { capture: true });
 async function play(id, o, text) {
+  if (voiceMode() === 'device' && text && 'speechSynthesis' in window && (zhVoice || speechSynthesis.getVoices().length === 0)) { say(text); return; }
   try {
     const m = await audioPack(id);
     const u = m.get(o); if (!u) throw new Error('no_clip');
@@ -159,7 +167,7 @@ async function play(id, o, text) {
     await player.play();
   } catch (e) { if (text) say(text); }
 }
-const prefetchAudio = (id) => audioPack(id).catch(() => {});
+const prefetchAudio = (id) => (voiceMode() === 'device' && zhVoice ? null : audioPack(id).catch(() => {}));
 
 async function toggleFav(id) {
   if (!S.learner) return toast('Эхлээд нэвтэрнэ үү.');
@@ -357,6 +365,9 @@ function viewMe() {
   <div class="card"><b>Төхөөрөмж</b> <small class="small">(${d.devices.length}/${d.user.device_limit})</small>
     <ul class="list">${d.devices.map((x) => `<li><div class="grow">${x.current ? '<b>Энэ төхөөрөмж</b>' : 'Өөр төхөөрөмж'}<div class="small">${esc(x.last_seen)} UTC</div></div></li>`).join('')}</ul>
     <p class="small">Нэг аккаунтаар ${d.user.device_limit} төхөөрөмж зэрэг ашиглана. Шинэ төхөөрөмжөөр нэвтрэхэд хамгийн удаан ашиглаагүйгээс нь гаргана.</p></div>
+  <div class="card"><b>Дуудлага</b>
+    <div class="chips"><button class="chip ${voiceMode() === 'device' ? 'on' : ''}" data-voice="device">📱 Утасны хоолой</button><button class="chip ${voiceMode() === 'app' ? 'on' : ''}" data-voice="app">🤖 Апп-ын бичлэг</button></div>
+    <p class="small">Утасны хоолой: ${zhVoice ? esc(zhVoice.name) : 'хятад хоолой олдсонгүй, апп-ын бичлэг ашиглана'}. <button class="btn sm ghost" type="button" data-say="你好，我们一起学习中文吧。">🔊 Турших</button></p></div>
   <div class="card"><b>Нууц үг солих</b>
     <form id="fP"><label>Одоогийн нууц үг</label><input id="pOld" type="password" autocomplete="current-password">
     <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
@@ -386,6 +397,7 @@ function bindMe() {
       try { await api('/api/learners/' + l.id, { nickname: $('#eN').value, daily_goal: +$('#eG').value, avatar: av }); await loadMe(); render(); toast('Хадгаллаа'); }
       catch (x) { toast(tmsg(x)); } };
   }));
+  document.querySelectorAll('[data-voice]').forEach((b) => (b.onclick = () => { localStorage.ug_voice = b.dataset.voice; document.querySelectorAll('[data-voice]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('#fP').onsubmit = async (e) => {
     e.preventDefault(); const m = $('#mP');
     try { await api('/api/auth/password', { old_password: $('#pOld').value, new_password: $('#pNew').value }); m.textContent = 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гаргалаа.'; m.className = 'msg ok'; $('#pOld').value = $('#pNew').value = ''; }
