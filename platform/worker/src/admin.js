@@ -16,8 +16,10 @@ export async function adminRoute(request, env, path, actor, body) {
     const r = await env.DB.prepare(
       `SELECT u.id, u.phone, u.name, u.role, u.created_at, u.disabled_at,
               (SELECT COUNT(*) FROM user_entitlements e WHERE e.user_id = u.id AND e.revoked_at IS NULL) AS ents
-         FROM users u WHERE ?1 = '' OR u.phone = ?2 OR u.name LIKE ?3 ORDER BY u.id DESC LIMIT 100`
-    ).bind(q, p || '', `%${q.slice(0, 40)}%`).all();
+         FROM users u WHERE ?1 = '' OR u.phone = ?2 OR u.phone LIKE ?4 OR u.name LIKE ?3
+            OR u.id IN (SELECT used_by FROM activation_codes WHERE used_by IS NOT NULL AND REPLACE(code, '-', '') LIKE ?5)
+        ORDER BY u.id DESC LIMIT 200`
+    ).bind(q, p || '', `%${q.slice(0, 40)}%`, /^\d{3,8}$/.test(q.trim()) ? `%${q.trim()}%` : '-', `%${q.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/^UG/, '').slice(0, 8) || '-'}%`).all();
     return json({ users: r.results });
   }
   let uid = id(/^\/api\/admin\/users\/(\d+)$/);
@@ -28,6 +30,29 @@ export async function adminRoute(request, env, path, actor, body) {
     const devices = await env.DB.prepare('SELECT device_id, label, first_seen, last_seen FROM devices WHERE user_id = ?1').bind(uid).all();
     const learners = await env.DB.prepare('SELECT id, nickname FROM learners WHERE user_id = ?1').bind(uid).all();
     return json({ user: u, entitlements: all.results, access: await accessOf(env, uid), devices: devices.results, learners: learners.results });
+  }
+  // Хэрэглэгчийг бүр мөсөн устгах (туршилтын/шаардлагагүй бүртгэл). Түүний ашигласан кодууд ч устгагдана.
+  uid = id(/^\/api\/admin\/users\/(\d+)\/delete$/);
+  if (m === 'POST' && uid) {
+    const u = await env.DB.prepare('SELECT id, phone, name, role FROM users WHERE id = ?1').bind(uid).first();
+    if (!u) return err('not_found', 404);
+    if (u.role === 'admin' || uid === actor.id) return err('cannot_delete_admin', 409);
+    const L = 'SELECT id FROM learners WHERE user_id = ?1';
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM favorites WHERE learner_id IN (${L})`).bind(uid),
+      env.DB.prepare(`DELETE FROM flashcard_progress WHERE learner_id IN (${L})`).bind(uid),
+      env.DB.prepare(`DELETE FROM quiz_results WHERE learner_id IN (${L})`).bind(uid),
+      env.DB.prepare(`DELETE FROM learning_progress WHERE learner_id IN (${L})`).bind(uid),
+      env.DB.prepare('DELETE FROM learners WHERE user_id = ?1').bind(uid),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(uid),
+      env.DB.prepare('DELETE FROM devices WHERE user_id = ?1').bind(uid),
+      env.DB.prepare('DELETE FROM user_entitlements WHERE user_id = ?1').bind(uid),
+      env.DB.prepare('DELETE FROM activation_codes WHERE used_by = ?1').bind(uid),
+      env.DB.prepare('UPDATE quiz_questions SET created_by = NULL WHERE created_by = ?1').bind(uid),
+      env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(uid),
+    ]);
+    await audit('user_delete', { uid, phone: u.phone, name: u.name });
+    return json({ ok: true });
   }
   uid = id(/^\/api\/admin\/users\/(\d+)\/password$/);
   if (m === 'POST' && uid) {
@@ -97,10 +122,20 @@ export async function adminRoute(request, env, path, actor, body) {
     await audit('codes', { prods, n, source });
     return json({ ok: true, codes }, 201);
   }
+  // Ашиглаагүй кодыг устгах
+  const dc = path.match(/^\/api\/admin\/codes\/(UG-[0-9A-Z]{4}-[0-9A-Z]{4})\/delete$/);
+  if (m === 'POST' && dc) {
+    const r = await env.DB.prepare('DELETE FROM activation_codes WHERE code = ?1 AND used_by IS NULL').bind(dc[1]).run();
+    if (!r.meta.changes) return err('code_used_or_missing', 409);
+    await audit('code_delete', { code: dc[1] });
+    return json({ ok: true });
+  }
   if (m === 'GET' && path === '/api/admin/codes') {
     const r = await env.DB.prepare(
-      `SELECT c.code, c.order_id, c.product_ids, c.source, c.created_at, c.used_by, c.used_at, u.phone used_phone
-         FROM activation_codes c LEFT JOIN users u ON u.id = c.used_by ORDER BY c.created_at DESC LIMIT 500`).all();
+      `SELECT c.code, c.order_id, c.product_ids, c.source, c.created_at, c.used_by, c.used_at, u.phone used_phone, u.name used_name,
+              o.phone order_phone, o.name order_name
+         FROM activation_codes c LEFT JOIN users u ON u.id = c.used_by LEFT JOIN orders o ON o.id = c.order_id
+        ORDER BY c.created_at DESC LIMIT 1000`).all();
     return json({ codes: r.results });
   }
   if (m === 'GET' && path === '/api/admin/orders') {

@@ -49,7 +49,7 @@ const userLi = (u) => `<li><a class="grow" href="#/admin/u/${u.id}" style="text-
   <div class="small">${ubTime(u.created_at)}${u.role === 'admin' ? ' · админ' : ''}${u.disabled_at ? ' · 🚫 хаалттай' : ''}</div></a>${u.ents ? `<span class="pill on">${u.ents} эрх</span>` : '<span class="pill">эрхгүй</span>'}</li>`;
 
 async function admUsers(el, q) {
-  el.innerHTML = `<form id="fq" class="row card"><input id="q" value="${esc(q)}" placeholder="Утас эсвэл нэр"><button class="btn sm">Хайх</button></form><div id="ul" class="card small">Ачаалж байна…</div>`;
+  el.innerHTML = `<form id="fq" class="row card"><input id="q" value="${esc(q)}" placeholder="Утас, нэр эсвэл код"><button class="btn sm">Хайх</button></form><div id="ul" class="card small">Ачаалж байна…</div>`;
   $('#fq').onsubmit = (e) => { e.preventDefault(); location.hash = '#/admin/users?q=' + encodeURIComponent($('#q').value.trim()); };
   const d = await api('/api/admin/users?q=' + encodeURIComponent(q));
   $('#ul').className = 'card';
@@ -108,6 +108,15 @@ async function admUser(el, uid) {
       $('#bPw').textContent = '🔑 Түр нууц үг үүсгэх'; $('#bPw').disabled = false; $('#bPw').classList.remove('warn');
     });
   }
+  if (u.role !== 'admin' && !me) {
+    el.insertAdjacentHTML('beforeend', `<div class="card"><b>Хэрэглэгчийг устгах</b><p class="small">Бүртгэл, ахиц, эрх, ашигласан код нь бүр мөсөн устна. Буцаах боломжгүй.</p>
+      <button class="btn sm ghost" id="uDel" style="color:#b3261e">🗑 Устгах</button><div id="mD" class="msg"></div></div>`);
+    $('#uDel').onclick = async () => {
+      if (!confirm(`${u.phone} · ${u.name || ''} хэрэглэгчийг бүр мөсөн устгах уу?`)) return;
+      try { await api('/api/admin/users/' + u.id + '/delete', {}); toast('Устгалаа'); location.hash = '#/admin/users'; }
+      catch (x) { $('#mD').textContent = tmsg(x); $('#mD').className = 'msg e'; }
+    };
+  }
 }
 
 async function admCodes(el) {
@@ -118,12 +127,22 @@ async function admCodes(el) {
       <div class="row" style="margin-top:8px"><label style="flex:none;margin:0">Тоо</label><input id="kN" type="number" min="1" max="50" value="1"><button class="btn sm">Үүсгэх</button></div>
       <div id="mK" class="msg"></div></form><div id="kOut"></div></div>
   <div class="card"><b>Кодууд</b> <small class="small">(сүүлийн ${d.codes.length})</small>
-    <div class="chips"><button class="chip on" data-kf="all">Бүгд</button><button class="chip" data-kf="free">Ашиглаагүй</button><button class="chip" data-kf="used">Ашигласан</button></div>
+    <input id="kq" placeholder="🔍 Код, утас эсвэл нэрээр хайх" style="margin:8px 0"><div class="chips"><button class="chip on" data-kf="all">Бүгд</button><button class="chip" data-kf="free">Ашиглаагүй</button><button class="chip" data-kf="used">Ашигласан</button></div>
     <ul class="list" id="kl"></ul></div>`;
-  const draw = (f) => { $('#kl').innerHTML = d.codes.filter((c) => f === 'all' || (f === 'used') === !!c.used_by).map((c) => `<li><div class="grow"><b class="mono" style="user-select:all">${esc(c.code)}</b>
+  let kf = 'all';
+  const norm = (x) => String(x || '').toUpperCase().replace(/[^0-9A-ZА-ЯӨҮЁ]/g, '');
+  const hit = (c, q) => !q || [c.code, c.used_phone, c.used_name, c.order_phone, c.order_name].some((v) => norm(v).includes(q));
+  const draw = (f) => { if (f) kf = f; f = kf; const q = norm($('#kq').value).replace(/^UG(?=[0-9A-Z]{1,8}$)/, '');
+    $('#kl').innerHTML = d.codes.filter((c) => (f === 'all' || (f === 'used') === !!c.used_by) && hit(c, q)).map((c) => `<li><div class="grow"><b class="mono" style="user-select:all">${esc(c.code)}</b>
       <div class="small">${c.product_ids.split(',').map(PROD_NAME).map(esc).join(', ')} · ${esc(c.source)} · ${ubTime(c.created_at)}</div>
-      ${c.used_by ? `<div class="small">✓ <a href="#/admin/u/${c.used_by}">${esc(c.used_phone || '№' + c.used_by)}</a> · ${ubTime(c.used_at)}</div>` : ''}</div>
-      ${c.used_by ? '<span class="pill on">Ашигласан</span>' : '<span class="pill">Шинэ</span>'}</li>`).join('') || '<li class="small">Алга</li>'; };
+      ${c.order_phone ? `<div class="small">🛒 Захиалга: ${esc(c.order_phone)}${c.order_name ? ' · ' + esc(c.order_name) : ''}</div>` : ''}
+      ${c.used_by ? `<div class="small">✓ <a href="#/admin/u/${c.used_by}">${esc(c.used_phone || '№' + c.used_by)}${c.used_name ? ' · ' + esc(c.used_name) : ''}</a> · ${ubTime(c.used_at)}</div>` : ''}</div>
+      ${c.used_by ? '<span class="pill on">Ашигласан</span>' : `<span class="pill">Шинэ</span><button class="btn sm ghost" data-kdel="${esc(c.code)}" title="Устгах">🗑</button>`}</li>`).join('') || '<li class="small">Алга</li>';
+    el.querySelectorAll('[data-kdel]').forEach((b) => b.onclick = async () => {
+      if (!confirm(b.dataset.kdel + ' кодыг устгах уу?')) return;
+      try { await api('/api/admin/codes/' + b.dataset.kdel + '/delete', {}); d.codes = d.codes.filter((c) => c.code !== b.dataset.kdel); draw(); toast('Устгалаа'); } catch (x) { toast(tmsg(x)); }
+    }); };
+  $('#kq').oninput = () => draw();
   draw('all');
   el.querySelectorAll('[data-kf]').forEach((b) => b.onclick = () => { el.querySelectorAll('[data-kf]').forEach((x) => x.classList.toggle('on', x === b)); draw(b.dataset.kf); });
   $('#fK').onsubmit = async (e) => {
