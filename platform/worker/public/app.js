@@ -38,7 +38,8 @@ const AVATARS = ['🐼', '🐯', '🐰', '🦊', '🐨', '🐸', '🦁', '🐧']
 const T = { credentials: 'Утас эсвэл нууц үг буруу байна.', phone: 'Утасны дугаараа зөв оруулна уу (8 орон).', name: 'Нэрээ оруулна уу.',
   password: 'Нууц үг 8-аас дээш тэмдэгт байна.', phone_taken: 'Энэ дугаараар бүртгэл аль хэдийн байна. Нэвтэрнэ үү.',
   rate_limited: 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.', code_invalid: 'Код олдсонгүй. Дахин шалгана уу.',
-  code_used: 'Энэ кодыг өөр хүн ашигласан байна.', code_already_yours: 'Энэ код таны аккаунтад аль хэдийн идэвхжсэн.',
+  code_used: 'Энэ кодыг өөр хүн ашигласан байна.', code_other_phone: 'Энэ код өөр утасны дугаарт бүртгэлтэй. Кодоо анх оруулсан дугаараа бичнэ үү.',
+  phone_exists: 'Энэ дугаар өмнө нь бүртгэлтэй. Өмнөх кодоороо нэвтрээд «Би» хэсэгт шинэ кодоо нэмнэ үү.', code_already_yours: 'Энэ код таны аккаунтад аль хэдийн идэвхжсэн.',
   learner_limit: '3-аас олон профайл нэмэх боломжгүй.', nickname: 'Нэр оруулна уу.', favorites_limit: 'Дуртай үг 2000-аас хэтэрч болохгүй.',
   unauthorized: 'Дахин нэвтэрнэ үү.', no_access: 'Энэ хэсэг нээгдээгүй байна.', offline: 'Интернэт холболтоо шалгана уу.', server: 'Алдаа гарлаа. Дахин оролдоно уу.' };
 
@@ -383,29 +384,30 @@ async function renderLibrary() {
 }
 
 function viewAuth() {
+  const c = localStorage.ug_code || '';
   return `<h1 style="margin-top:20px">Үгийн гүүр</h1><p class="sub">HSK 1–9 · хятад хэл сурах апп</p>
-  ${localStorage.ug_code ? `<div class="card note-buy">🎟 Таны код: <b class="mono">${esc(localStorage.ug_code)}</b><br>Бүртгүүлэх эсвэл нэвтрэхэд код автоматаар идэвхжинэ.</div>` : ''}
-  <div class="card"><div class="tabs"><button id="tL" class="on">Нэвтрэх</button><button id="tR">Бүртгүүлэх</button></div>
-  <form id="fA"><div id="nameRow" class="hide"><label>Нэр</label><input id="nm" autocomplete="name" maxlength="40"></div>
-    <label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12">
-    <label>Нууц үг <small>(8+ тэмдэгт)</small></label><input id="pw" type="password" autocomplete="current-password" minlength="8">
-    <button class="btn" id="bA">Нэвтрэх</button><div id="mA" class="msg"></div></form></div>
+  <div class="card"><b id="aT">Нэвтрэх</b>
+  <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12">
+    <div id="cRow"><label>Номын код</label><input id="cd" class="mono" placeholder="UG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="14" value="${esc(c)}">
+      <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код. Дараа нь ч энэ дугаар, кодоороо нэвтэрнэ.</p></div>
+    <div id="pRow" class="hide"><label>Нууц үг</label><input id="pw" type="password" autocomplete="current-password"></div>
+    <button class="btn" id="bA">Нэвтрэх</button><div id="mA" class="msg"></div></form>
+  <p class="small" style="margin:10px 0 0"><a href="#" id="tP">Нууц үгээр нэвтрэх</a></p></div>
   <a class="btn ghost" href="#/words" style="text-align:center;text-decoration:none">👀 50 үгийн үзүүлэн үзэх</a>
-  <p class="small" style="margin-top:16px">Бүртгүүлснээр <a href="/privacy.html">нууцлалын бодлого, нөхцөл</a>-ийг зөвшөөрнө. Ном худалдаж авсан бол бүртгүүлээд, ирсэн кодоо оруулахад апп бүрэн нээгдэнэ. <a href="${SHOP}" target="_blank" rel="noopener">Дэлгүүр</a></p>`;
+  <p class="small" style="margin-top:16px">Апп нь «Үгийн гүүр»-ийн ном худалдаж авсан хүнд зориулагдсан. Код байхгүй бол <a href="${SHOP}" target="_blank" rel="noopener">дэлгүүрээс</a> ном аваарай. Нэвтэрснээр <a href="/privacy.html">нууцлалын бодлого, нөхцөл</a>-ийг зөвшөөрнө.</p>`;
 }
 function bindAuth() {
-  let mode = 'login';
-  const set = (m) => { mode = m; $('#tL').className = m === 'login' ? 'on' : ''; $('#tR').className = m === 'reg' ? 'on' : '';
-    $('#nameRow').className = m === 'reg' ? '' : 'hide'; $('#bA').textContent = m === 'reg' ? 'Бүртгүүлэх' : 'Нэвтрэх';
-    $('#pw').autocomplete = m === 'reg' ? 'new-password' : 'current-password'; $('#mA').textContent = ''; };
-  $('#tL').onclick = () => set('login'); $('#tR').onclick = () => set('reg');
+  let pw = false;
+  $('#tP').onclick = (e) => { e.preventDefault(); pw = !pw; $('#cRow').className = pw ? 'hide' : ''; $('#pRow').className = pw ? '' : 'hide';
+    $('#tP').textContent = pw ? 'Номын кодоор нэвтрэх' : 'Нууц үгээр нэвтрэх'; $('#mA').textContent = ''; };
+  $('#cd').oninput = (e) => { e.target.value = e.target.value.toUpperCase(); };
   $('#fA').onsubmit = async (e) => {
     e.preventDefault(); $('#bA').disabled = true;
     try {
-      const b = { phone: $('#ph').value, password: $('#pw').value, device_id: DEV };
-      if (mode === 'reg') b.name = $('#nm').value;
-      const r = await api(mode === 'reg' ? '/api/auth/register' : '/api/auth/login', b);
-      if (r.devices_signed_out) toast('Төхөөрөмжийн хязгаараас болж хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
+      const r = pw ? await api('/api/auth/login', { phone: $('#ph').value, password: $('#pw').value, device_id: DEV })
+        : await api('/api/auth/code', { phone: $('#ph').value, code: $('#cd').value, device_id: DEV });
+      if (!pw) delete localStorage.ug_code;
+      if (r.devices_signed_out) toast('Нэг аккаунтаар 2 төхөөрөмж орно. Хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
       await loadMe(); location.hash = '#/'; render();
     } catch (x) { const m = $('#mA'); m.textContent = tmsg(x); m.className = 'msg e'; $('#bA').disabled = false; }
   };
@@ -431,10 +433,10 @@ function viewMe() {
   <div class="card"><b>Дуудлага</b>
     <div class="chips"><button class="chip ${voiceMode() === 'device' ? 'on' : ''}" data-voice="device">📱 Утасны хоолой</button><button class="chip ${voiceMode() === 'app' ? 'on' : ''}" data-voice="app">🤖 Апп-ын бичлэг</button></div>
     <p class="small">Утасны хоолой: ${zhVoice ? esc(zhVoice.name) : 'хятад хоолой олдсонгүй, апп-ын бичлэг ашиглана'}. <button class="btn sm ghost" type="button" data-say="你好，我们一起学习中文吧。">🔊 Турших</button></p></div>
-  <div class="card"><b>Нууц үг солих</b>
+  ${isAdm() ? `<div class="card"><b>Нууц үг солих</b>
     <form id="fP"><label>Одоогийн нууц үг</label><input id="pOld" type="password" autocomplete="current-password">
     <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
-    <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>
+    <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>` : `<div class="card small">🔑 Та <b>${esc(d.user.phone)}</b> дугаар, номын кодоороо нэвтэрнэ${[...new Set(a.entitlements.filter((e) => e.source === 'code' && e.ref).map((e) => e.ref))].map((c) => ` <b class="mono" style="user-select:all">${esc(c)}</b>`).join(',')}. Кодоо хадгалж аваарай. Нэг аккаунтаар 2 төхөөрөмж орно.</div>`}
   ${isAdm() ? '<a class="btn" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}
   ${installCard()}<p class="small"><a href="/privacy.html">Нууцлалын бодлого</a></p>
   <button class="btn ghost" id="bO">Гарах</button>`;
@@ -463,7 +465,7 @@ function bindMe() {
       catch (x) { toast(tmsg(x)); } };
   }));
   document.querySelectorAll('[data-voice]').forEach((b) => (b.onclick = () => { localStorage.ug_voice = b.dataset.voice; document.querySelectorAll('[data-voice]').forEach((x) => x.classList.toggle('on', x === b)); }));
-  $('#fP').onsubmit = async (e) => {
+  if ($('#fP')) $('#fP').onsubmit = async (e) => {
     e.preventDefault(); const m = $('#mP');
     try { await api('/api/auth/password', { old_password: $('#pOld').value, new_password: $('#pNew').value }); m.textContent = 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гаргалаа.'; m.className = 'msg ok'; $('#pOld').value = $('#pNew').value = ''; }
     catch (x) { m.textContent = x.message === 'credentials' ? 'Одоогийн нууц үг буруу байна.' : tmsg(x); m.className = 'msg e'; }

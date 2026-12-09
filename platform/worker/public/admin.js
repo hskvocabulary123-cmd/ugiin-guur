@@ -133,9 +133,11 @@ async function admCodes(el) {
     try {
       const r = await api('/api/admin/codes', { product_ids: ids, count: Math.min(50, Math.max(1, +$('#kN').value || 1)), source: 'admin' });
       m.className = 'msg ok'; m.textContent = `${r.codes.length} код үүслээ (${ids.map(PROD_NAME).join(', ')}).`;
-      $('#kOut').innerHTML = `<textarea readonly rows="${Math.min(8, r.codes.length + 1)}" class="mono" style="width:100%;margin-top:8px">${r.codes.join('\n')}</textarea>
+      const msgs = r.codes.map((c) => `«Үгийн гүүр» апп: ${location.origin}/#/?code=${c}\nУтасны дугаар, ${c} кодоороо нэвтэрнэ үү.`);
+      $('#kOut').innerHTML = `<p class="small" style="margin:8px 0 0">Доорх мессежийг хуулж Messenger/SMS-ээр илгээнэ. Хүн холбоосыг дарахад код автоматаар бөглөгдөнө.</p>
+        <textarea readonly rows="${Math.min(10, r.codes.length * 3 + 1)}" style="width:100%;margin-top:8px">${esc(msgs.join('\n\n'))}</textarea>
         <button class="btn sm ghost" id="kCopy">📋 Хуулах</button>`;
-      $('#kCopy').onclick = () => navigator.clipboard.writeText(r.codes.join('\n')).then(() => toast('Хууллаа'), () => toast('Гараар хуулна уу'));
+      $('#kCopy').onclick = () => navigator.clipboard.writeText(msgs.join('\n\n')).then(() => toast('Хууллаа'), () => toast('Гараар хуулна уу'));
       const fresh = await api('/api/admin/codes'); d.codes = fresh.codes; draw('all');
     } catch (x) { m.className = 'msg e'; m.textContent = tmsg(x); }
   };

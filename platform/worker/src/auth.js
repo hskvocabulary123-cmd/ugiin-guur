@@ -108,6 +108,49 @@ export async function login(request, env, body) {
   return json({ ok: true, user: { id: u.id, phone, name: u.name, role: u.role }, devices_signed_out: kicked }, 200, { 'set-cookie': sessionCookie(sid, SESSION_DAYS * 86400) });
 }
 
+// Утас + номын кодоор нэвтрэх (нууц үггүй). Код анх оруулсан дугаарт түгжигдэнэ.
+// - Код ашиглагдсан: зөвхөн түүнийг ашигласан хэрэглэгчийн дугаараар нэвтэрнэ.
+// - Шинэ код + шинэ дугаар: бүртгэл үүсгэж, эрх өгөөд нэвтрүүлнэ.
+// - Шинэ код + бүртгэлтэй дугаар: кодын захиалгын утас тэр дугаар бол нэмнэ, үгүй бол татгалзана
+//   (өөр хүний аккаунтыг шинэ кодоор эзэмшихээс сэргийлнэ).
+export async function codeLogin(request, env, body) {
+  const phone = normPhone(body.phone);
+  const code = normCode(body.code);
+  if (!phone) return err('phone');
+  if (!okDevice(body.device_id)) return err('device');
+  const ip = clientIp(request);
+  if ((await recentCount(env, 'code_fail', 'detail', phone, 15)) >= 8 || (await recentCount(env, 'code_fail', 'ip', ip, 15)) >= 20)
+    return err('rate_limited', 429);
+  const fail = async (e, st, uid) => {
+    await logAccess(env, { user_id: uid || null, device_id: body.device_id, action: 'code_fail', detail: phone, ip });
+    return err(e, st);
+  };
+  const row = code && (await env.DB.prepare(
+    'SELECT c.code, c.product_ids, c.used_by, o.phone AS order_phone FROM activation_codes c LEFT JOIN orders o ON o.id = c.order_id WHERE c.code = ?1'
+  ).bind(code).first());
+  if (!row) return fail('code_invalid', 401);
+  let u = await env.DB.prepare('SELECT id, name, role, device_limit, disabled_at FROM users WHERE phone = ?1').bind(phone).first();
+  if (row.used_by) {
+    if (!u || u.id !== row.used_by) return fail('code_other_phone', 409, u && u.id);
+  } else {
+    if (u && row.order_phone !== phone) return fail('phone_exists', 409, u.id);
+    if (!u) {
+      const name = String(body.name || '').trim().slice(0, 40) || 'Сурагч ' + phone.slice(-4);
+      u = await env.DB.prepare("INSERT INTO users(phone, name, password_hash) VALUES(?1,?2,'-') RETURNING id, name, role, device_limit, disabled_at").bind(phone, name).first();
+      await env.DB.prepare('INSERT INTO learners(user_id, nickname) VALUES(?1,?2)').bind(u.id, name).run();
+    }
+    const upd = await env.DB.prepare("UPDATE activation_codes SET used_by = ?1, used_at = datetime('now') WHERE code = ?2 AND used_by IS NULL").bind(u.id, code).run();
+    if (!upd.meta.changes) return fail('code_other_phone', 409, u.id);
+    await env.DB.batch(row.product_ids.split(',').filter(Boolean).map((p) =>
+      env.DB.prepare("INSERT INTO user_entitlements(user_id, product_id, source, ref) VALUES(?1,?2,'code',?3)").bind(u.id, p, code)));
+    await logAccess(env, { user_id: u.id, device_id: body.device_id, action: 'activate', detail: code, ip });
+  }
+  if (u.disabled_at) return fail('credentials', 401, u.id);
+  const { sid, kicked } = await createSession(env, u, body.device_id, label(request));
+  await logAccess(env, { user_id: u.id, device_id: body.device_id, action: 'login_code', ip });
+  return json({ ok: true, user: { id: u.id, phone, name: u.name, role: u.role }, devices_signed_out: kicked }, 200, { 'set-cookie': sessionCookie(sid, SESSION_DAYS * 86400) });
+}
+
 export async function logout(request, env, user) {
   if (user) await env.DB.prepare('DELETE FROM sessions WHERE id = ?1').bind(user.session_id).run();
   return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });

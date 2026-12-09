@@ -6,7 +6,7 @@
 import { SCHEMA } from './schema.js';
 import { SETUP_HTML } from './setup.js';
 import { json, err, timingSafeEqual, readJson } from './util.js';
-import { currentUser, accessOf, register, login, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword } from './auth.js';
+import { currentUser, accessOf, register, login, codeLogin, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword } from './auth.js';
 import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview } from './cards.js';
@@ -140,6 +140,7 @@ export default {
       }
       if (m === 'POST' && path === '/api/auth/register') return register(request, env, body);
       if (m === 'POST' && path === '/api/auth/login') return login(request, env, body);
+      if (m === 'POST' && path === '/api/auth/code') return codeLogin(request, env, body);
 
       const user = await currentUser(request, env);
       if (m === 'POST' && path === '/api/auth/logout') return logout(request, env, user);
