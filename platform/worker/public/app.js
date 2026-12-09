@@ -206,6 +206,26 @@ function lockBanner() {
     <a href="#/me">«Би» хэсэгт</a> оруулахад тухайн номын түвшний үгс нээгдэнэ. Одоогоор 50 үгийн үзүүлэн үзэж болно. <a href="${SHOP}" target="_blank" rel="noopener">Ном худалдаж авах →</a></div>`;
 }
 
+// ---------- Утсанд суулгах ----------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.querySelectorAll('.inst').forEach((x) => (x.outerHTML = installCard())); });
+window.addEventListener('appinstalled', () => { localStorage.ug_installed = '1'; document.querySelectorAll('.inst').forEach((x) => x.remove()); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function installCard() {
+  if (isStandalone() || localStorage.ug_installed) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (installEvt) return `<div class="card inst"><b>📲 Утсандаа апп болгон суулгах</b><p class="small" style="margin:4px 0 0">Нүүр дэлгэцэд «Үгийн гүүр» дүрс гарч, апп шиг шууд нээгдэнэ.</p><button class="btn" onclick="installEvt&&installEvt.prompt()">Суулгах</button></div>`;
+  if (ios) return `<div class="card inst"><b>📲 iPhone-д апп болгон суулгах</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">
+    <li>Safari-гийн доод талын <b>«Хуваалцах»</b> товч <span style="font-size:20px">⬆️</span> (дөрвөлжин дээрээ сумтай) дээр дарна</li>
+    <li>Доош гүйлгээд <b>«Add to Home Screen»</b> <span style="font-size:18px">➕</span> гэснийг сонгоно</li>
+    <li>Баруун дээд буланд <b>«Add»</b> дарна</li></ol></div>`;
+  return `<div class="card inst"><b>📲 Утсандаа апп болгон суулгах</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">
+    <li>Chrome-ийн баруун дээд буланд байгаа <b>⋮</b> (гурван цэг) дээр дарна</li>
+    <li><b>«Add to Home screen»</b> эсвэл <b>«Install app»</b> гэснийг сонгоно</li>
+    <li><b>«Install / Add»</b> дарна</li></ol></div>`;
+}
+
 function viewHome() {
   const g = (S.learner && S.learner.daily_goal) || 10;
   const open = hasApp();
@@ -226,7 +246,7 @@ function viewHome() {
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small></a>
     <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, шагнал</small></a>
     <a class="feat" href="#/library"><div class="ico">📚</div><b>Номууд</b><small>Танилцуулга, худалдаж авах</small></a>
-  </div>${isAdm() ? '<a class="btn ghost" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}`;
+  </div>${installCard()}${isAdm() ? '<a class="btn ghost" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}`;
 }
 
 const W = { lv: '1', q: '', shown: 50 };
@@ -408,7 +428,7 @@ function viewMe() {
     <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
     <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>
   ${isAdm() ? '<a class="btn" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}
-  <p class="small">📲 Утасны нүүрэнд нэмэх: хөтчийн цэснээс «Add to Home screen / Нүүр дэлгэцэд нэмэх». · <a href="/privacy.html">Нууцлалын бодлого</a></p>
+  ${installCard()}<p class="small"><a href="/privacy.html">Нууцлалын бодлого</a></p>
   <button class="btn ghost" id="bO">Гарах</button>`;
 }
 function bindMe() {
