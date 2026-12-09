@@ -73,7 +73,7 @@ async function admUser(el, uid) {
       <input id="gE" type="date" title="Дуусах огноо (хоосон бол хугацаагүй)"></div>
       <input id="gN" placeholder="Тэмдэглэл (жишээ нь: дансаар төлсөн, 12/09)" maxlength="200" style="margin-top:8px">
       <button class="btn sm">➕ Эрх өгөх</button><div id="mG" class="msg"></div></form>
-    <p class="small">Ном бүр өөрийн түвшнийг л нээнэ: HSK 1–4 → 1–4-р түвшин, HSK 5–6 → 5–6, 3-р боть → 7–9 (№5401–8200), 4-р боть → 7–9 (№8201–11000). Уул уурхай, барилгын толь, бизнесийн ном HSK үг нээхгүй.</p></div>
+    <p class="small">Ном бүр өөрийн түвшнийг л нээнэ: HSK 1–4 → 1–4-р түвшин, HSK 5–6 → 5–6, 3-р боть → 7–9 (№5401–8200), 4-р боть → 7–9 (№8201–11000). Бизнесийн ном HSK 1–9 бүгдийг нээнэ. Уул уурхай, барилгын толь HSK үг нээхгүй.</p></div>
   <div class="card"><b>Хүүхдүүдийн ахиц</b><ul class="list">${p.learners.map((l) => `<li><span style="font-size:22px">${esc(l.avatar || '🐼')}</span><div class="grow"><b>${esc(l.nickname)}</b>
       <div class="small">Оноо ${fmtN(l.points)} · үзсэн үг ${fmtN(l.seen)} · сурсан ${fmtN(l.learned)} · давтах ${fmtN(l.due)} · тест ${fmtN(l.quizzes)}${l.last_day ? ' · сүүлд ' + esc(l.last_day) : ''}</div></div></li>`).join('') || '<li class="small">Профайл алга</li>'}</ul></div>
   <div class="card"><b>Төхөөрөмж</b> <small class="small">(${d.devices.length}/${u.device_limit})</small>
