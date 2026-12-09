@@ -351,6 +351,7 @@ async function renderLibrary() {
 
 function viewAuth() {
   return `<h1 style="margin-top:20px">Үгийн гүүр</h1><p class="sub">HSK 1–9 · хятад хэл сурах апп</p>
+  ${localStorage.ug_code ? `<div class="card note-buy">🎟 Таны код: <b class="mono">${esc(localStorage.ug_code)}</b><br>Бүртгүүлэх эсвэл нэвтрэхэд код автоматаар идэвхжинэ.</div>` : ''}
   <div class="card"><div class="tabs"><button id="tL" class="on">Нэвтрэх</button><button id="tR">Бүртгүүлэх</button></div>
   <form id="fA"><div id="nameRow" class="hide"><label>Нэр</label><input id="nm" autocomplete="name" maxlength="40"></div>
     <label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12">
@@ -437,8 +438,26 @@ function bindMe() {
 }
 
 // ---------- Router ----------
+// Дэлгүүрээс ирсэн код: ...#/?code=UG-XXXX-XXXX → хадгалаад нэвтэрмэгц автоматаар идэвхжүүлнэ
+async function pendingCode() {
+  const c = localStorage.ug_code; if (!c || !S.me || S.codeBusy) return;
+  S.codeBusy = true;
+  try {
+    const r = await api('/api/activate', { code: c });
+    delete localStorage.ug_code; await loadMe(); S.byLevel = {};
+    toast('🎉 Код идэвхжлээ! Нээгдсэн: ' + r.products.map((p) => (PRODUCTS.find((x) => x.id === p) || { name: p }).name).join(', '));
+    S.codeBusy = false; return render();
+  } catch (x) {
+    if (x.message !== 'offline' && x.message !== 'rate_limited') delete localStorage.ug_code;
+    if (x.message !== 'code_already_yours') toast(tmsg(x));
+  }
+  S.codeBusy = false;
+}
 async function render() {
   const { parts, qs } = route();
+  const qc = qs.get('code');
+  if (qc && /^UG-?[0-9A-Z]{4}-?[0-9A-Z]{4}$/i.test(qc.trim())) { localStorage.ug_code = qc.trim().toUpperCase(); history.replaceState(null, '', location.pathname + '#/' + parts.join('/')); }
+  if (S.me && localStorage.ug_code && !S.codeBusy) { pendingCode(); }
   const r = parts[0] || 'home';
   const nav = $('#nav');
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', play: 'cards', progress: 'cards' }[r] || r)));
