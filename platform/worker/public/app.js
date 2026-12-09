@@ -406,7 +406,7 @@ function bindAuth() {
     try {
       const r = pw ? await api('/api/auth/login', { phone: $('#ph').value, password: $('#pw').value, device_id: DEV })
         : await api('/api/auth/code', { phone: $('#ph').value, code: $('#cd').value, device_id: DEV });
-      if (!pw) delete localStorage.ug_code;
+      if (!pw) { delete localStorage.ug_code; toast('🔐 Кодоо сайн хадгалаарай! Дараа нь энэ дугаар, кодоороо нэвтэрнэ.'); }
       if (r.devices_signed_out) toast('Нэг аккаунтаар 2 төхөөрөмж орно. Хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
       await loadMe(); location.hash = '#/'; render();
     } catch (x) { const m = $('#mA'); m.textContent = tmsg(x); m.className = 'msg e'; $('#bA').disabled = false; }

@@ -133,7 +133,7 @@ async function admCodes(el) {
     try {
       const r = await api('/api/admin/codes', { product_ids: ids, count: Math.min(50, Math.max(1, +$('#kN').value || 1)), source: 'admin' });
       m.className = 'msg ok'; m.textContent = `${r.codes.length} код үүслээ (${ids.map(PROD_NAME).join(', ')}).`;
-      const msgs = r.codes.map((c) => `«Үгийн гүүр» апп: ${location.origin}/#/?code=${c}\nУтасны дугаар, ${c} кодоороо нэвтэрнэ үү.`);
+      const msgs = r.codes.map((c) => `«Үгийн гүүр» апп: ${location.origin}/#/?code=${c}\nУтасны дугаар, ${c} кодоороо нэвтэрнэ үү.\n🔐 Кодоо сайн хадгалаарай! Код анх оруулсан утасны дугаарт түгжигдэх тул бусдад бүү өгөөрэй.`);
       $('#kOut').innerHTML = `<p class="small" style="margin:8px 0 0">Доорх мессежийг хуулж Messenger/SMS-ээр илгээнэ. Хүн холбоосыг дарахад код автоматаар бөглөгдөнө.</p>
         <textarea readonly rows="${Math.min(10, r.codes.length * 3 + 1)}" style="width:100%;margin-top:8px">${esc(msgs.join('\n\n'))}</textarea>
         <button class="btn sm ghost" id="kCopy">📋 Хуулах</button>`;
