@@ -658,7 +658,7 @@ function codeLater(t0){
 function qpayPaid(code){
   clearTimeout(qpTimer); qpTimer=null;
   if(code) order.appCode=code;
-  else if(["b1","b2","b3","b4","biz"].some(k=>(order.cart||{})[k]>0)) codeLater(Date.now());
+  else if(["b1","b2","b3","b4","biz","mine","build"].some(k=>(order.cart||{})[k]>0)) codeLater(Date.now());
   order.sent=true; order.stage="sent"; order.payer="QPay";
   order.text=order.text.replace("Төлбөр: Дансаар","Төлбөр: QPay")+"\n\nТӨЛБӨР: QPay-ээр төлөгдсөн ✓";
   cart={}; saveCart(); refreshCart(); go("done");
