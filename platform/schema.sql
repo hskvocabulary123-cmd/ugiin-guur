@@ -25,6 +25,12 @@ CREATE TABLE IF NOT EXISTS learners (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS learners_user ON learners(user_id);
+-- Профайл зураг: апп дээр 160×160 болгож шахсан JPEG (data URL, ≤ 60 KB). v = шинэчилсэн цаг (кэшийн түлхүүр)
+CREATE TABLE IF NOT EXISTS learner_photos (
+  learner_id INTEGER PRIMARY KEY REFERENCES learners(id) ON DELETE CASCADE,
+  img TEXT NOT NULL,
+  v INTEGER NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,                   -- санамсаргүй 32 байт, cookie-д хадгална

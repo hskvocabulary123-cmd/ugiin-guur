@@ -6,7 +6,7 @@
 import { SCHEMA } from './schema.js';
 import { SETUP_HTML } from './setup.js';
 import { json, err, timingSafeEqual, readJson } from './util.js';
-import { currentUser, accessOf, register, login, codeLogin, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword } from './auth.js';
+import { currentUser, accessOf, register, login, codeLogin, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword, setPhoto, getPhoto } from './auth.js';
 import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview } from './cards.js';
@@ -208,6 +208,10 @@ export default {
           if (m === 'POST' && path === '/api/cards/review') return cardsReview(env, user, body);
         }
       }
+      const ph = path.match(/^\/api\/learners\/(\d+)\/photo$/);
+      if (m === 'POST' && ph) return setPhoto(env, user, ph[1], body);
+      const gp = path.match(/^\/api\/photo\/(\d+)$/);
+      if (m === 'GET' && gp) return getPhoto(env, gp[1]);
       const lm = path.match(/^\/api\/learners\/(\d+)$/);
       if (m === 'POST' && lm) return updateLearner(env, user, lm[1], body);
       if (path.startsWith('/api/')) return err('not_found', 404);

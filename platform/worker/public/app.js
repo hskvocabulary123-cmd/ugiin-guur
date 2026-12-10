@@ -34,6 +34,25 @@ const PRODUCTS = [
 ];
 const SHOP = 'https://hskvocabulary123-cmd.github.io/ugiin-guur/';
 const AVATARS = ['🐼', '🐯', '🐰', '🦊', '🐨', '🐸', '🦁', '🐧'];
+// Профайл зураг байвал зураг, үгүй бол амьтны дүрс. x: {id, avatar, photo_v} эсвэл шилдгийн мөр {avatar, photo}
+function avHtml(x, size = 28) {
+  const src = x && (x.photo || (x.photo_v ? `/api/photo/${x.id}?v=${x.photo_v}` : null));
+  return src ? `<img class="av-img" src="${esc(src)}" alt="" width="${size}" height="${size}" loading="lazy" style="width:${size}px;height:${size}px">`
+    : `<span class="av-emo" style="font-size:${Math.round(size * 0.8)}px">${esc((x && x.avatar) || '🐼')}</span>`;
+}
+// Сонгосон зургийг төвөөс нь дөрвөлжин тайрч 160×160 JPEG болгоно (≈10 KB)
+async function photoDataUrl(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const s = Math.min(img.naturalWidth, img.naturalHeight), N = 160;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
+    g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, N, N);
+    for (const q of [0.85, 0.7, 0.55]) { const d = c.toDataURL('image/jpeg', q); if (d.length < 55000) return d; }
+    throw new Error('photo');
+  } finally { URL.revokeObjectURL(url); }
+}
 
 const T = { credentials: 'Утас эсвэл нууц үг буруу байна.', phone: 'Утасны дугаараа зөв оруулна уу (8 орон).', name: 'Нэрээ оруулна уу.',
   password: 'Нууц үг 8-аас дээш тэмдэгт байна.', phone_taken: 'Энэ дугаараар бүртгэл аль хэдийн байна. Нэвтэрнэ үү.',
@@ -203,7 +222,7 @@ function header() {
   const u = S.me.user, l = S.learner;
   const sel = S.me.learners.length > 1
     ? `<select id="lsel" aria-label="Профайл">${S.me.learners.map((x) => `<option value="${x.id}" ${l && x.id === l.id ? 'selected' : ''}>${esc(x.nickname)}</option>`).join('')}</select>` : '';
-  return `<div class="top"><div class="avatar">${esc((l && l.avatar) || '🐼')}</div>
+  return `<div class="top"><div class="avatar">${avHtml(l, 48)}</div>
     <div class="who"><small class="small">Сайн байна уу,</small><b>${esc(l ? l.nickname : u.name)}!</b></div>${sel}</div>`;
 }
 function lockBanner() {
@@ -421,7 +440,7 @@ function viewMe() {
   <div class="card"><b>Номын код оруулах</b><p class="small" style="margin:4px 0 0">Ном худалдаж авсны дараа ирсэн UG-XXXX-XXXX код</p>
     <form id="fC"><input id="code" placeholder="UG-XXXX-XXXX" autocapitalize="characters" maxlength="14" style="margin-top:10px"><button class="btn">Идэвхжүүлэх</button><div id="mC" class="msg"></div></form></div>
   <div class="card"><b>Миний профайл</b>
-    <ul class="list">${d.learners.map((l) => `<li><span style="font-size:24px">${esc(l.avatar || '🐼')}</span><div class="grow"><b>${esc(l.nickname)}</b>
+    <ul class="list">${d.learners.map((l) => `<li>${avHtml(l, 36)}<div class="grow"><b>${esc(l.nickname)}</b>
       <div class="small">Өдрийн зорилго: ${l.daily_goal} үг</div></div>
       ${S.learner && S.learner.id === l.id ? '<span class="pill on">Идэвхтэй</span>' : `<button class="btn sm ghost" data-use="${l.id}">Сонгох</button>`}
       <button class="btn sm ghost" data-edit="${l.id}">Засах</button></li>`).join('')}</ul>
@@ -455,11 +474,23 @@ function bindMe() {
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
     const l = S.me.learners.find((x) => x.id === +b.dataset.edit);
     $('#edit').innerHTML = `<form id="fE" class="card" style="background:#f6faf8;box-shadow:none"><label>Нэр</label><input id="eN" value="${esc(l.nickname)}" maxlength="30">
-      <label>Дүрс</label><div class="chips" id="eAv">${AVATARS.map((a) => `<button type="button" class="chip ${a === (l.avatar || '🐼') ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
+      <label>Профайл зураг</label><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">${avHtml(l, 56)}
+        <label class="btn sm ghost" style="margin:0;cursor:pointer">📷 Зураг сонгох<input type="file" id="ePh" accept="image/*" hidden></label>
+        ${l.photo_v ? '<button type="button" class="btn sm ghost" id="ePhDel">Зураг устгах</button>' : ''}</div>
+      <p class="small" style="margin:4px 0 0">Зураг «Шилдэг» жагсаалтад бусдад харагдана. Нүүрээ харуулахыг хүсэхгүй бол дүрс сонгоорой.</p>
+      <label>Дүрс <small>(зураггүй үед)</small></label><div class="chips" id="eAv">${AVATARS.map((a) => `<button type="button" class="chip ${a === (l.avatar || '🐼') ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
       <label>Өдрийн зорилго (шинэ үг)</label><select id="eG">${[5, 10, 15, 20, 30, 50].map((n) => `<option ${n === l.daily_goal ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <button class="btn">Хадгалах</button></form>`;
     let av = l.avatar || '🐼';
     document.querySelectorAll('[data-av]').forEach((x) => (x.onclick = () => { av = x.dataset.av; document.querySelectorAll('[data-av]').forEach((y) => y.classList.toggle('on', y === x)); }));
+    $('#ePh').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const img = await photoDataUrl(f); await api('/api/learners/' + l.id + '/photo', { img }); await loadMe(); render(); toast('Зураг хадгаллаа'); }
+      catch (x) { toast(x && x.message === 'photo' ? 'Энэ зургийг уншиж чадсангүй. Өөр зураг сонгоно уу.' : tmsg(x)); }
+    };
+    if ($('#ePhDel')) $('#ePhDel').onclick = async () => {
+      try { await api('/api/learners/' + l.id + '/photo', { img: null }); await loadMe(); render(); toast('Зураг устгалаа'); } catch (x) { toast(tmsg(x)); }
+    };
     $('#fE').onsubmit = async (e) => { e.preventDefault();
       try { await api('/api/learners/' + l.id, { nickname: $('#eN').value, daily_goal: +$('#eG').value, avatar: av }); await loadMe(); render(); toast('Хадгаллаа'); }
       catch (x) { toast(tmsg(x)); } };

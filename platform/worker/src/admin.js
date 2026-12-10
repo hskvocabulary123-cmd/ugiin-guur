@@ -169,11 +169,18 @@ export async function adminRoute(request, env, path, actor, body) {
       active_today: f(5), week: r[6].results, quizzes_7d: f(7).n, cards_total: f(8).n, recent: r[9].results, edits: f(10).n,
     });
   }
+  // Зохисгүй профайл зураг устгах
+  const lp = id(/^\/api\/admin\/learners\/(\d+)\/photo\/delete$/);
+  if (m === 'POST' && lp) {
+    await env.DB.prepare('DELETE FROM learner_photos WHERE learner_id = ?1').bind(lp).run();
+    await audit('photo_delete', { learner_id: lp });
+    return json({ ok: true });
+  }
   // Хэрэглэгчийн хүүхдүүдийн ахиц
   uid = id(/^\/api\/admin\/users\/(\d+)\/progress$/);
   if (m === 'GET' && uid) {
     const r = await env.DB.prepare(
-      `SELECT l.id, l.nickname, l.avatar,
+      `SELECT l.id, l.nickname, l.avatar, (SELECT v FROM learner_photos ph WHERE ph.learner_id = l.id) photo_v,
          (SELECT COALESCE(SUM(points),0) FROM learning_progress p WHERE p.learner_id = l.id) points,
          (SELECT MAX(date) FROM learning_progress p WHERE p.learner_id = l.id) last_day,
          (SELECT COUNT(*) FROM flashcard_progress c WHERE c.learner_id = l.id) seen,

@@ -136,3 +136,15 @@ textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-
 .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
 .btn.warn{background:#b42318!important;color:#fff!important;border-color:#b42318!important}
 select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px system-ui,sans-serif;background:#fff}
+
+/* Профайл зураг, өмнөх 7 хоногийн ялагчид */
+.av-img{border-radius:50%;object-fit:cover;flex:none;display:block;background:#ffe9b8}
+.av-emo{line-height:1;flex:none}
+.avatar{overflow:hidden}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;padding:6px 0 2px}
+.pd{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:78px;text-align:center}
+.pd b{font-size:14px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pd small{color:var(--g);font-weight:700}
+.pd-av{position:relative;display:grid;place-items:center;padding:3px;border-radius:50%;background:#ffe9b8}
+.pd.r1 .pd-av{background:linear-gradient(135deg,#ffd54a,#f5a623);padding:4px}.pd.r2 .pd-av{background:linear-gradient(135deg,#e3e7ea,#aab4bb)}.pd.r3 .pd-av{background:linear-gradient(135deg,#f3c7a1,#c98a55)}
+.pd.r1{order:0}.pd-av i{position:absolute;bottom:-6px;right:-6px;font-style:normal;font-size:20px}
+.pd.me b{color:var(--g)}

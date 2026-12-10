@@ -80,16 +80,22 @@ export async function quizSummary(request, env, user) {
   return json({ by_type: Object.fromEntries(r.results.map((x) => [x.quiz_type, x])), daily_today: d || null, points_total: t.p, achievements: await achievementsOf(env, l.id) });
 }
 
-// GET /api/leaderboard?learner_id= — энэ 7 хоногийн оноогоор шилдэг 20 (зөвхөн хоч, дүрс)
+// GET /api/leaderboard?learner_id= — энэ 7 хоногийн оноогоор шилдэг 20 + өмнөх 7 хоногийн ялагчид (1–3-р байр).
+// Зөвхөн нэрийн эхний үг, дүрс эсвэл профайл зураг харагдана.
+const LB_SQL = `SELECT l.id, l.nickname, l.avatar, ph.v AS photo_v, SUM(p.points) AS points
+   FROM learning_progress p JOIN learners l ON l.id = p.learner_id JOIN users u ON u.id = l.user_id
+   LEFT JOIN learner_photos ph ON ph.learner_id = l.id
+  WHERE p.date >= ?1 AND p.date < ?2 AND u.disabled_at IS NULL
+  GROUP BY l.id HAVING SUM(p.points) > 0 ORDER BY points DESC, MIN(p.date) LIMIT ?3`;
 export async function leaderboard(request, env, user) {
   const lid = +new URL(request.url).searchParams.get('learner_id') || 0;
-  const ws = weekStart();
-  const r = await env.DB.prepare(
-    `SELECT l.id, l.nickname, l.avatar, SUM(p.points) AS points
-       FROM learning_progress p JOIN learners l ON l.id = p.learner_id JOIN users u ON u.id = l.user_id
-      WHERE p.date >= ?1 AND u.disabled_at IS NULL
-      GROUP BY l.id HAVING SUM(p.points) > 0 ORDER BY points DESC LIMIT 20`
-  ).bind(ws).all();
+  const ws = weekStart(), pws = weekStart(Date.now() - 7 * 86400e3);
+  const [cur, prev] = await env.DB.batch([
+    env.DB.prepare(LB_SQL).bind(ws, '9999-12-31', 20),
+    env.DB.prepare(LB_SQL).bind(pws, ws, 3),
+  ]);
   const first = (s) => String(s || '').trim().split(/\s+/)[0].slice(0, 12);
-  return json({ week_start: ws, top: r.results.map((x, i) => ({ rank: i + 1, nickname: first(x.nickname), avatar: x.avatar || '🐼', points: x.points, me: x.id === lid })) });
+  const adm = user.role === 'admin';
+  const row = (x, i) => ({ rank: i + 1, nickname: first(x.nickname), avatar: x.avatar || '🐼', photo: x.photo_v ? `/api/photo/${x.id}?v=${x.photo_v}` : null, points: x.points, me: x.id === lid, ...(adm ? { lid: x.id } : {}) });
+  return json({ week_start: ws, top: cur.results.map(row), prev: { week_start: pws, top: prev.results.map(row) } });
 }

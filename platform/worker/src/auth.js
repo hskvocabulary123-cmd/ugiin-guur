@@ -157,7 +157,7 @@ export async function logout(request, env, user) {
 }
 
 export async function me(env, user) {
-  const learners = await env.DB.prepare('SELECT id, nickname, avatar, daily_goal FROM learners WHERE user_id = ?1 ORDER BY id').bind(user.id).all();
+  const learners = await env.DB.prepare('SELECT l.id, l.nickname, l.avatar, l.daily_goal, p.v AS photo_v FROM learners l LEFT JOIN learner_photos p ON p.learner_id = l.id WHERE l.user_id = ?1 ORDER BY l.id').bind(user.id).all();
   const devices = await env.DB.prepare('SELECT device_id, label, last_seen FROM devices WHERE user_id = ?1 ORDER BY last_seen DESC').bind(user.id).all();
   const a = await accessOf(env, user.id);
   const dv = await env.DB.prepare("SELECT v FROM meta WHERE k='data_version'").first();
@@ -235,6 +235,29 @@ export async function updateLearner(env, user, id, body) {
   await env.DB.prepare('UPDATE learners SET nickname = COALESCE(?1, nickname), daily_goal = COALESCE(?2, daily_goal), avatar = COALESCE(?3, avatar) WHERE id = ?4')
     .bind(nick, goal, av, +id).run();
   return json({ ok: true });
+}
+
+// POST /api/learners/<id>/photo {img: 'data:image/jpeg;base64,…'} эсвэл {img: null} = устгах
+const PHOTO_RE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+export async function setPhoto(env, user, id, body) {
+  if (!(await ownLearner(env, user, id))) return err('learner', 404);
+  if (body.img === null) {
+    await env.DB.prepare('DELETE FROM learner_photos WHERE learner_id = ?1').bind(+id).run();
+    return json({ ok: true, photo_v: null });
+  }
+  const img = String(body.img || '');
+  if (img.length > 60000 || !PHOTO_RE.test(img)) return err('photo');
+  const v = Math.floor(Date.now() / 1000);
+  await env.DB.prepare('INSERT INTO learner_photos(learner_id, img, v) VALUES(?1,?2,?3) ON CONFLICT(learner_id) DO UPDATE SET img = ?2, v = ?3').bind(+id, img, v).run();
+  return json({ ok: true, photo_v: v });
+}
+// GET /api/photo/<learner_id> — нэвтэрсэн хэрэглэгч бүр (шилдгийн жагсаалтад харагдана)
+export async function getPhoto(env, id) {
+  const r = await env.DB.prepare('SELECT img FROM learner_photos WHERE learner_id = ?1').bind(+id).first();
+  if (!r) return err('not_found', 404);
+  const i = r.img.indexOf(',');
+  const bin = Uint8Array.from(atob(r.img.slice(i + 1)), (c) => c.charCodeAt(0));
+  return new Response(bin, { headers: { 'content-type': r.img.slice(5, r.img.indexOf(';')), 'cache-control': 'private, max-age=2592000', 'x-content-type-options': 'nosniff' } });
 }
 
 // POST /api/auth/password {old_password, new_password} — бусад төхөөрөмжийн сессийг гаргана

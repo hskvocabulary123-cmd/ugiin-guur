@@ -4,6 +4,7 @@ export const SCHEMA = [
 "CREATE TABLE IF NOT EXISTS users ( id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, email TEXT, name TEXT, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student','admin')), device_limit INTEGER NOT NULL DEFAULT 2, created_at TEXT NOT NULL DEFAULT (datetime('now')), disabled_at TEXT )",
 "CREATE TABLE IF NOT EXISTS learners ( id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, nickname TEXT NOT NULL, avatar TEXT, daily_goal INTEGER NOT NULL DEFAULT 10, created_at TEXT NOT NULL DEFAULT (datetime('now')) )",
 "CREATE INDEX IF NOT EXISTS learners_user ON learners(user_id)",
+"CREATE TABLE IF NOT EXISTS learner_photos ( learner_id INTEGER PRIMARY KEY REFERENCES learners(id) ON DELETE CASCADE, img TEXT NOT NULL, v INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS sessions ( id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, device_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL )",
 "CREATE TABLE IF NOT EXISTS devices ( user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, device_id TEXT NOT NULL, label TEXT, first_seen TEXT NOT NULL DEFAULT (datetime('now')), last_seen TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, device_id) )",
 "CREATE TABLE IF NOT EXISTS products ( id TEXT PRIMARY KEY, title TEXT NOT NULL, unlocks_app INTEGER NOT NULL DEFAULT 0, book_levels TEXT )",

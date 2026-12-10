@@ -46,12 +46,28 @@ async function viewGames() {
   <div class="feats">${GAMES.map((g) => { const b = qs.by_type[g.id];
     return `<a class="feat" href="#/play/${g.id}"><div class="ico">${g.ico}</div><b>${g.name}</b><small>${g.desc}</small>
       ${b ? `<div class="small" style="margin-top:4px">${starStr(b.best_stars)} · ${b.plays} удаа</div>` : ''}</a>`; }).join('')}</div>
+  ${lb.prev && lb.prev.top.length ? `<h2>👑 Өнгөрсөн 7 хоногийн ялагчид</h2>
+  <div class="card"><div class="podium">${[1, 0, 2].map((i) => lb.prev.top[i]).filter(Boolean).map((x) => `<div class="pd r${x.rank}${x.me ? ' me' : ''}">
+    <div class="pd-av">${avHtml(x, x.rank === 1 ? 64 : 52)}<i>${['🥇', '🥈', '🥉'][x.rank - 1]}</i></div><b>${esc(x.nickname)}</b><small>${x.points} оноо</small>${lbDel(x)}</div>`).join('')}</div>
+    <p class="small" style="text-align:center">${esc(wkRange(lb.prev.week_start))}${lb.prev.top.some((x) => x.me) ? ' · 🎉 Та ялагчдын нэг боллоо!' : ''}</p></div>` : ''}
   <h2>🏆 Энэ 7 хоногийн шилдэг</h2>
-  <div class="card">${lb.top.length ? `<ol class="lb">${lb.top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="rk">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span><span>${esc(x.avatar)}</span><b>${esc(x.nickname)}</b><span class="pt">${x.points}</span></li>`).join('')}</ol>` : '<p class="small">Энэ долоо хоногт хараахан оноо цуглуулаагүй байна. Түрүүлээрэй!</p>'}
+  <div class="card">${lb.top.length ? `<ol class="lb">${lb.top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="rk">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>${avHtml(x, 32)}<b>${esc(x.nickname)}</b>${lbDel(x)}<span class="pt">${x.points}</span></li>`).join('')}</ol>` : '<p class="small">Энэ долоо хоногт хараахан оноо цуглуулаагүй байна. Түрүүлээрэй!</p>'}
     <p class="small">Оноо: флэш карт болон тоглоомоор цуглуулна. Даваа гараг бүр шинээр эхэлнэ. Зөвхөн нэрийн эхний үг харагдана.</p></div>
   <a class="btn ghost" href="#/progress" style="text-align:center;text-decoration:none">📈 Миний ахиц, шагналууд</a>`;
   document.querySelectorAll('[data-glv]').forEach((b) => (b.onclick = () => { localStorage.ug_fc_lv = b.dataset.glv; document.querySelectorAll('[data-glv]').forEach((x) => x.classList.toggle('on', x === b)); }));
   const dp = $('[data-play="daily"]'); if (dp) dp.onclick = () => { location.hash = '#/play/daily'; };
+  document.querySelectorAll('[data-phdel]').forEach((b) => (b.onclick = async () => {
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Устгах уу?'; return; }
+    try { await api('/api/admin/learners/' + b.dataset.phdel + '/photo/delete', {}); toast('Зураг устгалаа'); viewGames(); } catch (x) { toast(tmsg(x)); }
+  }));
+}
+// Админд: зохисгүй профайл зургийг шилдгийн жагсаалтаас шууд устгах товч
+const lbDel = (x) => (x.lid && x.photo ? `<button class="btn sm ghost" style="flex:none;padding:2px 8px" data-phdel="${x.lid}" title="Зураг устгах (админ)">🗑</button>` : '');
+// '2026-12-07' → '12/07–12/13'
+function wkRange(ws) {
+  const d = new Date(ws + 'T00:00:00Z'), e = new Date(d.getTime() + 6 * 86400e3);
+  const f = (x) => String(x.getUTCMonth() + 1).padStart(2, '0') + '/' + String(x.getUTCDate()).padStart(2, '0');
+  return f(d) + '–' + f(e);
 }
 
 // ---------- Асуулт бэлтгэх ----------
