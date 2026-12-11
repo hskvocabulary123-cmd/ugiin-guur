@@ -488,8 +488,10 @@ async function handleMeta(request, env, ctx) {
   if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
   const raw = await request.arrayBuffer();
   if (raw.byteLength > META.MAX_BODY_BYTES) return new Response("too large", { status: 413 });
-  if (!(await verifyMetaSignature(raw, request.headers.get("X-Hub-Signature-256"), env.META_APP_SECRET))) {
-    console.log(JSON.stringify({ evt: "meta_bad_signature" }));
+  const appSecret = String(env.META_APP_SECRET || "").trim();
+  if (!(await verifyMetaSignature(raw, request.headers.get("X-Hub-Signature-256"), appSecret))) {
+    // Нууцыг өөрийг нь биш, зөвхөн хэлбэрийг нь log-д бичнэ (App secret = 32 тэмдэгт hex)
+    console.log(JSON.stringify({ evt: "meta_bad_signature", secretLen: appSecret.length, secretHex32: /^[0-9a-f]{32}$/i.test(appSecret), rawLen: String(env.META_APP_SECRET || "").length, hasHeader: Boolean(request.headers.get("X-Hub-Signature-256")) }));
     return new Response("bad signature", { status: 401 });
   }
   let payload;
