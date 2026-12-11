@@ -331,6 +331,11 @@ dialog.admin:not([open]){display:none}
 .appvalue .vrow b{color:#166534;white-space:nowrap}
 .appvalue .vrow.tot{border:0;font-size:16px;font-weight:700}.appvalue .vrow.tot b{color:var(--brand)}
 @media(max-width:720px){.appband{grid-template-columns:1fr;padding:22px}}
+
+.vidbox{display:flex;gap:18px;align-items:center;margin-top:18px;background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;padding:14px}
+.vidbox video{width:200px;aspect-ratio:9/16;border-radius:12px;background:#1f2937;flex:none;object-fit:cover}
+.vidbox b{display:block;font-size:17px}.vidbox span{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+@media(max-width:520px){.vidbox{flex-direction:column;align-items:stretch;text-align:center}.vidbox video{width:min(100%,320px);margin:0 auto}}
 </style>
 </head>
 <body>
@@ -447,6 +452,10 @@ function priceEl(b,big){
     on? h("s",{class:"oldp",text:fmt(old)}):null, h("span",{text:fmt(b.price)}),
     on? h("small",{class:"saletag",text:b.saleTag||"Нээлтийн үнэ"}):null);
 }
+const VIDS={1:["Видео заавар: сайтаар ном захиалах","Ердөө 5 алхам, хэнд ч ойлгомжтой"],2:["Видео заавар: апп суулгах, ашиглах","Код авах, нэвтрэх, утсандаа суулгах"]};
+function VID(n){ const base="https://hskvocabulary123-cmd.github.io/ugiin-guur/vid/zaavar-"+n;
+  return h("div",{class:"vidbox"}, h("video",{controls:true,preload:"none",playsinline:true,poster:base+".jpg",src:base+".mp4"}),
+    h("div",null,h("b",{text:"🎬 "+VIDS[n][0]}),h("span",{text:VIDS[n][1]}))); }
 function home(){
   const bs = visible(), bb = bundleBooks();
   const full = bb.reduce((s,b)=>s+(+b.price||0),0), words = 11000;
@@ -489,7 +498,7 @@ function home(){
         h("div",{class:"vrow"},h("span",{text:"Сурах апп (флэш карт, тоглоом)"}),h("b",{text:"ҮНЭГҮЙ"})),
         h("div",{class:"vrow"},h("span",{text:"Үг бүрийн дуудлага"}),h("b",{text:"ҮНЭГҮЙ"})),
         h("div",{class:"vrow"},h("span",{text:"Гэмтэлтэй бол 7 хоногт солино"}),h("b",{text:"✓"})),
-        h("div",{class:"vrow tot"},h("span",{text:"Та төлөх нь"}),h("b",{text:"Зөвхөн номын үнэ"})))))));
+        h("div",{class:"vrow tot"},h("span",{text:"Та төлөх нь"}),h("b",{text:"Зөвхөн номын үнэ"})))), VID(2))));
   main.append(h("div",{class:"wrap"}, h("section",{class:"psec",id:"why"},
     h("div",{class:"sec-h"}, h("h2",{text:"Яагаад «Үгийн гүүр» вэ?"})),
     h("div",{class:"why"},
@@ -506,6 +515,7 @@ function home(){
       h("div",{class:"step"},h("h3",{text:"Номоо сагсална"}),h("p",{text:"Хэрэгтэй ботио сонгоод «Сагсанд нэмэх» товч дарна."})),
       h("div",{class:"step"},h("h3",{text:"Хаягаа бичнэ"}),h("p",{text:"Нэр, утас, хүргүүлэх хаягаа бичнэ."})),
       h("div",{class:"step"},h("h3",{text:"Төлбөрөө төлнө"}),h("p",{text:"QPay-ээр аль ч банкны аппаар төлнө. Төлбөр ормогц захиалга тань автоматаар бидэнд очно."}))),
+    VID(1),
     h("div",{class:"info",id:"info"},
       h("div",null,h("h3",{text:"Хүргэлт · "+fmt(S.delivery)}),h("p",{text:"Төлбөр баталгаажсанаас хойш 24 цагийн дотор манай хүргэлтийн ажилтан номыг тань гэрт хүргэж өгнө. Орон нутагт 24 цагийн дотор аймгийн төв рүү явах унаанд тавьж өгнө. Захиалгаар хэвлэх номыг хэвлэгдмэгц хүргэнэ. Хүргэлтийн ажилтан очиход утсаа аваагүй эсвэл хаяг буруу байсан бол дахин хүргүүлэхэд хүргэлтийн төлбөрийг дахин авна. Хэвлэлийн гэмтэлтэй ном ирвэл 7 хоногийн дотор үнэгүй сольж өгнө."})),
       h("div",null,h("h3",{text:"Төлбөр"}),h("p",{text:"QPay-ээр төлнө: QR уншуулах эсвэл банкны аппаа сонгоход хангалттай. Бүх банкны апп дэмждэг."}))))));
