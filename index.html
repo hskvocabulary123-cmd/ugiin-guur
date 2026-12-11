@@ -310,6 +310,27 @@ dialog.admin:not([open]){display:none}
 .qa p{color:var(--muted);padding:0 0 16px;font-size:15px;line-height:1.55}
 @media(max-width:720px){.why{grid-template-columns:1fr}}
 .codewarn{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#fff4d6;border:1px solid #f0c36d;color:#5a4300;font-size:14px;font-weight:600;line-height:1.45}
+
+.appfree{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:12px;color:#166534;background:#dcfce7;border-radius:999px;padding:3px 10px;width:max-content;max-width:100%}
+.appfree b{font-weight:700}.appfree span{font-weight:800;letter-spacing:.3px}
+.heroapp{display:flex;flex-direction:column;gap:2px;margin:14px 0 4px;padding:12px 16px;border-radius:14px;background:#dcfce7;color:#14532d;border:1px solid #bbf7d0;max-width:520px}
+.heroapp b{font-size:16px}.heroapp span{font-size:13.5px;opacity:.85}
+.appband{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center;background:var(--brand);color:var(--brand-ink);border-radius:20px;padding:32px;overflow:hidden}
+.appband h2{font-size:clamp(24px,3.4vw,34px);font-weight:800;margin:6px 0 8px}
+.appband h2 em{font-style:normal;background:#facc15;color:#1f2937;padding:0 8px;border-radius:8px}
+.appband .eyebrow{background:rgba(255,255,255,.15);color:inherit}
+.appband p{opacity:.92}.appband .hint{opacity:.8;font-size:13.5px;margin-top:10px;color:inherit}
+.applist{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.applist li{padding-left:28px;position:relative;line-height:1.45}
+.applist li::before{content:"✓";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:#facc15;color:#1f2937;font-weight:800;font-size:12px;display:grid;place-items:center}
+.appband .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.appband .btn{background:var(--brand-ink);color:var(--brand)}
+.appband .btn.ghost{background:transparent;color:inherit;border:1px solid rgba(255,255,255,.5)}
+.appvalue{background:var(--surface);color:var(--ink);border-radius:16px;padding:18px;display:grid;gap:2px}
+.appvalue .vrow{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px dashed var(--line);font-size:14.5px}
+.appvalue .vrow b{color:#166534;white-space:nowrap}
+.appvalue .vrow.tot{border:0;font-size:16px;font-weight:700}.appvalue .vrow.tot b{color:var(--brand)}
+@media(max-width:720px){.appband{grid-template-columns:1fr;padding:22px}}
 </style>
 </head>
 <body>
@@ -415,6 +436,7 @@ function productCard(b){
       h("div",{class:"csub",text:b.sub||""}),
       b.specs? h("div",{class:"specs",text:b.specs}):null,
       priceEl(b),
+      h("div",{class:"appfree"},h("b",{text:"+ Сурах апп"}),h("span",{text:"ҮНЭГҮЙ"})),
       b.preorder? h("div",{class:"pre",text:"Бэлэн биш · зөвхөн захиалгаар"}):null,
       h("button",{class:"btn pri sm block",type:"button",onclick:e=>{ setQty(b.id,(cart[b.id]||0)+1); added(b, e.currentTarget); }}, b.preorder?"Захиалах":"Сагсанд нэмэх")));
 }
@@ -434,9 +456,10 @@ function home(){
       h("span",{class:"eyebrow",text:"HSK 3.0 шинэ стандарт"}),
       h("h1",null,"Хятад хэлний ", h("em",{text:"11,000 үг"}), " монгол тайлбартай"),
       h("p",{class:"lead",text:"HSK 1-ээс 9-р түвшний бүх үг. Үг бүрд ханз, pinyin, монгол утга, тайлбар, жишээ өгүүлбэр, орчуулга бий. Хятад хэл сурч буй, шалгалтад бэлдэж буй хүнд зориулав."}),
+      h("div",{class:"heroapp"}, h("b",{text:"📱 Ном авбал сурах апп үнэгүй"}), h("span",{text:"Флэш карт · тоглоом · дуудлага · ахицын хяналт"})),
       h("div",{class:"cta"},
         h("button",{class:"btn pri",type:"button",onclick:()=>go("home","books")},"Номуудыг үзэх"),
-        null),
+        h("button",{class:"btn sec",type:"button",onclick:()=>go("home","learnapp")},"Апп-ын тухай")),
       h("div",{class:"trust num"},
         h("div",null,h("b",{text:"11,000"}),h("span",{text:"HSK 1–9 үг"})),
         h("div",null,h("b",{text:"9"}),h("span",{text:"түвшин, "+bs.filter(b=>/HSK/.test(b.title)).length+" боть"})),
@@ -445,6 +468,28 @@ function home(){
   main.append(h("div",{class:"wrap"}, h("section",{class:"psec",id:"books"},
     h("div",{class:"sec-h"}, h("h2",{text:"Номууд"}), h("p",{text:"Ном дээр дарж дотор хуудсыг нь үзнэ үү"})),
     h("div",{class:"grid"}, bs.map(productCard)))));
+  main.append(h("div",{class:"wrap"}, h("section",{class:"psec",id:"learnapp"},
+    h("div",{class:"appband"},
+      h("div",null,
+        h("span",{class:"eyebrow",text:"Номтой хамт бэлэг"}),
+        h("h2",null,"Ном + сурах апп ", h("em",{text:"ҮНЭГҮЙ"})),
+        h("p",{text:"Ямар ч ном авахад «Үгийн гүүр» сурах апп нэмэлт төлбөргүй нээгдэнэ. Номоо гэртээ уншаад, утсаараа хаана ч давтана."}),
+        h("ul",{class:"applist"},
+          h("li",{text:"Флэш карт: мартах гэж байгаа үгийг тань өөрөө сануулна"}),
+          h("li",{text:"Тоглоом: тааруулах, сонсож таах, хурдны сорил, өдрийн даалгавар"}),
+          h("li",{text:"Үг бүрийн хятад дуудлага, жишээ өгүүлбэр"}),
+          h("li",{text:"Ханз, pinyin, монголоор хайх"}),
+          h("li",{text:"Өдөр бүрийн ахиц, оноо, 7 хоногийн шилдгүүд"})),
+        h("p",{class:"hint",text:"Төлбөр ормогц апп-ын код шууд гарна. Утасны дугаар + кодоороо нэвтэрнэ, нууц үг хэрэггүй. Авсан номынхоо түвшний үгс нээгдэнэ."}),
+        h("div",{class:"cta"},
+          h("button",{class:"btn",type:"button",onclick:()=>go("home","books")},"Ном сонгох"),
+          h("a",{class:"btn ghost",href:APP_URL,target:"_blank",rel:"noopener"},"Апп-ыг үзэх"))),
+      h("div",{class:"appvalue"},
+        h("div",{class:"vrow"},h("span",{text:"Хэвлэмэл ном"}),h("b",{text:"✓"})),
+        h("div",{class:"vrow"},h("span",{text:"Сурах апп (флэш карт, тоглоом)"}),h("b",{text:"ҮНЭГҮЙ"})),
+        h("div",{class:"vrow"},h("span",{text:"Үг бүрийн дуудлага"}),h("b",{text:"ҮНЭГҮЙ"})),
+        h("div",{class:"vrow"},h("span",{text:"Гэмтэлтэй бол 7 хоногт солино"}),h("b",{text:"✓"})),
+        h("div",{class:"vrow tot"},h("span",{text:"Та төлөх нь"}),h("b",{text:"Зөвхөн номын үнэ"})))))));
   main.append(h("div",{class:"wrap"}, h("section",{class:"psec",id:"why"},
     h("div",{class:"sec-h"}, h("h2",{text:"Яагаад «Үгийн гүүр» вэ?"})),
     h("div",{class:"why"},
@@ -468,6 +513,7 @@ function home(){
     h("div",{class:"sec-h"}, h("h2",{text:"Түгээмэл асуулт"})),
     h("div",{class:"faq"},
       h("details",{class:"qa"},h("summary",{text:"Хүргэлт хэд хоног, хэдэн төгрөг вэ?"}),h("p",{text:"Хүргэлт 6,000₮. Улаанбаатарт төлбөр баталгаажсанаас хойш 1–3 хоногт гэрт тань хүргэнэ. Орон нутагт аймгийн төв рүү явах унаанд тавьж өгнө."})),
+      h("details",{class:"qa"},h("summary",{text:"Сурах апп-ыг яаж авах вэ?"}),h("p",{text:"Ном авч QPay-ээр төлмөгц дэлгэц дээр апп-ын код гарна. Апп руу ороод утасны дугаар, кодоо оруулахад авсан номынхоо түвшний үгс нээгдэнэ. Нэмэлт төлбөргүй."})),
       h("details",{class:"qa"},h("summary",{text:"Яаж төлөх вэ?"}),h("p",{text:"Захиалгаа бөглөөд «QPay-ээр төлөх» дарна. QR уншуулах эсвэл банкны аппаа сонгоод төлнө. Бүх банкны апп дэмждэг. Төлбөр ормогц захиалга тань автоматаар бидэнд очно."})),
       h("details",{class:"qa"},h("summary",{text:"Аль түвшнийг авах вэ?"}),h("p",{text:"Шинээр эхэлж байгаа бол HSK 1–4. HSK 4 өгсөн, дунд түвшинд бол HSK 5–6. HSK 6-аас дээш ахисан түвшинд бол HSK 7–9 (I, II боть)."})),
       h("details",{class:"qa"},h("summary",{text:"«Захиалгаар» гэсэн ном хэзээ ирэх вэ?"}),h("p",{text:"Эдгээр номыг захиалга авсны дараа хэвлэнэ. Хэвлэгдэж бэлэн болмогц бид тантай холбогдож хүргэнэ."})),
@@ -518,6 +564,7 @@ function openProduct(id){
         h("div",{class:"csub",text:b.sub||""}),
         b.specs? h("div",{class:"specs",text:b.specs}):null,
         priceEl(b,true),
+        h("div",{class:"appfree"},h("b",{text:"+ Сурах апп"}),h("span",{text:"ҮНЭГҮЙ"})),
         h("p",{class:"desc",text:b.desc||""}),
         b.preorder? h("p",{class:"prenote",text:PRE_NOTE}):null,
         h("div",{class:"qtyrow"},
