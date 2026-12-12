@@ -52,3 +52,15 @@ ok(sends().length===1,"works without KV");
 // 10. IG bot echo with different mid but same text -> no pause
 calls=[]; await post(dm("I7","сайн уу","instagram")); const sentTxt=sends()[0].body.message.text;
 await post(echo("I7",sentTxt,{mid:"different"},"instagram")); ok(!store.has("pause:I7"),"IG bot echo matched by text: no pause");
+// 11. postbacks
+calls=[]; await post({object:"page",entry:[{id:"P",messaging:[{sender:{id:"U20"},recipient:{id:"P"},postback:{title:"📚 Номын үнэ хэд вэ?",payload:"Q:Номын үнэ хэд вэ? Бүх номын үнийг товч хэлж өгөөч."}}]}]});
+ok(calls.some(c=>c.url.includes("generativelanguage")&&c.body.contents[0].parts[0].text.startsWith("Номын үнэ")) && sends().length===1,"ice breaker postback -> AI answer");
+calls=[]; await post({object:"instagram",entry:[{id:"P",messaging:[{sender:{id:"U21"},recipient:{id:"P"},postback:{title:"🙋 Админтай ярих",payload:"HUMAN"}}]}]});
+ok(store.get("pause:U21")?.ttl===10800 && sends().length===1 && !calls.some(c=>c.url.includes("generativelanguage")),"HUMAN postback -> pause 3h + notice");
+calls=[]; await post(dm("U21","сайн уу","instagram")); ok(sends().length===0,"paused after HUMAN");
+calls=[]; await post(dm("U21","бот","instagram")); ok(sends().length===1,"customer 'бот' resumes");
+// 12. admin profile
+store.set("admin:code",{v:"y".repeat(24),exp:Date.now()+1e6}); calls=[];
+let rr=await w.fetch(new Request("https://x/meta/admin?code="+"y".repeat(24)+"&page=1&action=profile"),env,{});
+const prof=calls.filter(c=>c.url.includes("messenger_profile"));
+ok(rr.status===200 && prof.length===2 && prof[0].body.ice_breakers[0].call_to_actions.length===4 && prof[1].url.includes("platform=instagram") && prof[0].body.persistent_menu[0].call_to_actions[2].payload==="HUMAN","admin profile sets FB+IG ice breakers/menu");

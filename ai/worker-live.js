@@ -369,6 +369,16 @@ const META = {
   ECHO_WAIT_MS: 2500,         // echo ирэхэд ботын mid хадгалагдаж амжаагүй байж болох тул хүлээх
   RESUME_WORDS: ["#bot", "#бот"], // админ эдгээрийг бичвэл ботыг шууд дахин асаана
   SITE: "https://hskvocabulary123-cmd.github.io/ugiin-guur/",
+  APP: "https://ugiin-guur-app-api.hskvocabulary123.workers.dev/",
+  HUMAN_REQUEST_PAUSE_SEC: 3 * 3600,  // «Админтай ярих» дарвал бот 3 цаг чимээгүй
+  // Чат нээхэд гарах асуултын товчнууд (Messenger + Instagram ice breakers). Дарахад AI асуултад хариулна.
+  ICE_BREAKERS: [
+    { question: "📚 Номын үнэ хэд вэ?", payload: "Q:Номын үнэ хэд вэ? Бүх номын үнийг товч хэлж өгөөч." },
+    { question: "🚚 Хүргэлт хэзээ ирэх вэ?", payload: "Q:Хүргэлт хэзээ, яаж ирэх вэ? Хүргэлтийн үнэ хэд вэ?" },
+    { question: "🎯 Аль ном надад тохирох вэ?", payload: "Q:Би аль түвшний ном авах вэ? Яаж сонгох вэ?" },
+    { question: "📱 Сурах апп гэж юу вэ?", payload: "Q:Номтой хамт ирдэг үнэгүй сурах апп гэж юу вэ, яаж авах вэ?" },
+  ],
+  GREETING: "Сайн байна уу, {{user_first_name}}! «Үгийн гүүр» HSK 3.0 хятад–монгол толь. Асуултаа бичээрэй, AI туслах шууд хариулна 😊",
   COMMENT_PUBLIC_REPLIES: [
     "Сайн байна уу! Танд мессежээр дэлгэрэнгүй мэдээлэл илгээлээ 📩",
     "Баярлалаа! Дэлгэрэнгүйг мессежээр илгээлээ, шалгаарай 📩",
@@ -546,6 +556,29 @@ async function handleComment(env, kind, pageOrIgId, c) {
   console.log(JSON.stringify({ evt: "comment_reply", channel, priv: privOk, pub: pubOk, ms: Date.now() - t0 }));
 }
 
+// Товч дарсан үед (ice breaker, тогтмол цэс): payload "Q:<асуулт>" → AI хариулна, "HUMAN" → админ дуудна.
+async function handlePostback(env, entry, ev, channel) {
+  const sender = ev.sender && ev.sender.id;
+  if (!sender || sender === entry.id) return;
+  const payload = String(ev.postback.payload || "");
+  const title = String(ev.postback.title || "").trim();
+  if (payload === "HUMAN") {
+    await kvPut(env, "pause:" + sender, String(Date.now()), META.HUMAN_REQUEST_PAUSE_SEC);
+    await sendMetaText(env, { id: sender }, "За, админд мэдэгдлээ 🙏 Асуулт, захиалгын дугаар эсвэл утасны дугаараа энд бичээд үлдээгээрэй, удахгүй хариулна. (Ботыг дахин асаах бол «бот» гэж бичээрэй.)");
+    console.log(JSON.stringify({ evt: "dm_human_requested", channel }));
+    return;
+  }
+  const q = payload.startsWith("Q:") ? payload.slice(2) : title;
+  if (!q) return;
+  await kvDel(env, "pause:" + sender);
+  const t0 = Date.now();
+  const a = await answerDm(env, channel, q);
+  if (!a.ok) { console.log(JSON.stringify({ evt: "dm_ai_error", channel, code: a.err && a.err.code })); return; }
+  let sent = 0;
+  for (const part of splitReply(a.reply, META.MAX_REPLY_CHARS)) if (await sendMetaText(env, { id: sender }, part)) sent++;
+  console.log(JSON.stringify({ evt: "dm_postback_ok", channel, parts: sent, ms: Date.now() - t0 }));
+}
+
 async function processMetaEvents(payload, env) {
   const isIg = payload.object === "instagram";
   const channel = isIg ? "Instagram" : "Facebook Messenger";
@@ -566,6 +599,7 @@ async function processMetaEvents(payload, env) {
     }
     for (const ev of entry.messaging || []) {
       if (handled >= META.MAX_EVENTS) return;
+      if (ev && ev.postback) { handled++; await handlePostback(env, entry, ev, channel); continue; }
       const msg = ev && ev.message;
       if (!msg || msg.is_deleted || msg.is_unsupported) continue;
       if (msg.is_echo) { await handleEcho(env, ev, msg, channel); continue; }
@@ -573,6 +607,7 @@ async function processMetaEvents(payload, env) {
       if (!sender || sender === entry.id) continue;
       const text = typeof msg.text === "string" ? msg.text.trim() : "";
       if (!text) continue;                   // зураг, стикер г.м.-д AI хариулахгүй, эзэн өөрөө харна
+      if (/^(бот|bot|#bot|#бот)$/i.test(text)) await kvDel(env, "pause:" + sender);   // хэрэглэгч ботыг буцааж дуудав
       if (await kvGet(env, "pause:" + sender)) {   // админ энэ хүнтэй ярьж байна
         console.log(JSON.stringify({ evt: "dm_paused", channel }));
         continue;
@@ -606,6 +641,18 @@ async function handleMetaAdmin(request, env) {
   const tok = encodeURIComponent(env.META_PAGE_TOKEN || "");
   const base = `https://graph.facebook.com/${META.GRAPH_VERSION}/${page}/subscribed_apps`;
   const out = {};
+  if (url.searchParams.get("action") === "profile") {
+    const menu = [
+      { type: "web_url", title: "🛒 Ном захиалах", url: META.SITE },
+      { type: "web_url", title: "📱 Сурах апп", url: META.APP },
+      { type: "postback", title: "🙋 Админтай ярих", payload: "HUMAN" },
+    ];
+    const ice = [{ locale: "default", call_to_actions: META.ICE_BREAKERS }];
+    const prof = `https://graph.facebook.com/${META.GRAPH_VERSION}/me/messenger_profile`;
+    const post = async (q, body) => { const r = await fetch(`${prof}?${q}access_token=${tok}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+    out.fb = await post("", { greeting: [{ locale: "default", text: META.GREETING }], ice_breakers: ice, persistent_menu: [{ locale: "default", composer_input_disabled: false, call_to_actions: menu }] });
+    out.ig = await post("platform=instagram&", { ice_breakers: ice, persistent_menu: [{ locale: "default", composer_input_disabled: false, call_to_actions: menu }] });
+  }
   const fields = url.searchParams.get("fields");
   if (fields && /^[a-z_,]+$/.test(fields)) {
     const r = await fetch(`${base}?subscribed_fields=${fields}&access_token=${tok}`, { method: "POST" });
