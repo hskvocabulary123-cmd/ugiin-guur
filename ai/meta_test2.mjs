@@ -23,7 +23,7 @@ await post(echo("U1","x",{mid:"bot1"})); ok(!store.has("pause:U1"),"bot echo by 
 // 3. echo with our app_id -> no pause
 await post(echo("U1","x",{app_id:1697906432044357})); ok(!store.has("pause:U1"),"bot echo by app_id: no pause");
 // 4. admin echo (other app / inbox) -> pause 30 min
-let t=Date.now(); await post(echo("U1","Сайн байна уу, би админ",{app_id:263902037430900})); ok(store.get("pause:U1")?.ttl===1800 && Date.now()-t>=2400,"admin echo -> 30 min pause (after wait)");
+let t=Date.now(); await post(echo("U1","Сайн байна уу, би админ",{app_id:263902037430900})); ok(store.get("pause:U1")?.ttl===600 && Date.now()-t>=2400,"admin echo -> 10 min pause (after wait)");
 calls=[]; await post(dm("U1","тэгээд?")); ok(sends().length===0 && !calls.some(c=>c.url.includes("generativelanguage")),"paused: no AI, no send");
 calls=[]; await post(dm("U2","сайн уу")); ok(sends().length===1,"other user still answered");
 // 5. #bot resumes
