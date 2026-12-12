@@ -360,9 +360,20 @@ async function callGemini(env, model, fallback, body) {
 // Баримт: developers.facebook.com/docs/messenger-platform/webhooks, …/send-messages (2026-12-09 шалгасан).
 const META = {
   GRAPH_VERSION: "v25.0",
+  APP_ID: "1697906432044357",  // «Үгийн гүүр AI» app: энэ app-аар илгээсэн echo = ботынх
   MAX_EVENTS: 5,              // нэг webhook дуудлагад боловсруулах мессежийн дээд тоо
   MAX_REPLY_CHARS: 1900,      // нэг мессежийн дээд урт (урт бол 2 хэсэгт хуваана)
   MAX_BODY_BYTES: 200000,
+  HUMAN_PAUSE_SEC: 30 * 60,   // админ бичих бүрт тухайн хүнд бот 30 минут чимээгүй (сүүлийн мессежээс тоолно)
+  BOT_MID_TTL_SEC: 3600,      // ботын илгээсэн мессежийн id-г echo-оос ялгахад хадгалах хугацаа
+  ECHO_WAIT_MS: 2500,         // echo ирэхэд ботын mid хадгалагдаж амжаагүй байж болох тул хүлээх
+  RESUME_WORDS: ["#bot", "#бот"], // админ эдгээрийг бичвэл ботыг шууд дахин асаана
+  SITE: "https://hskvocabulary123-cmd.github.io/ugiin-guur/",
+  COMMENT_PUBLIC_REPLIES: [
+    "Сайн байна уу! Танд мессежээр дэлгэрэнгүй мэдээлэл илгээлээ 📩",
+    "Баярлалаа! Дэлгэрэнгүйг мессежээр илгээлээ, шалгаарай 📩",
+    "Сайн байна уу! Мессеж рүү тань хариу явууллаа 😊",
+  ],
 };
 
 const DM_INSTRUCTION = `
@@ -372,6 +383,27 @@ const DM_INSTRUCTION = `
 - Захиалга, төлбөр, апп-ын кодын асуудлаар эзэн шалгах шаардлагатай бол захиалсан нэр, утасны дугаараа энд бичихийг хүс (банкны карт, нууц үг, OTP хэзээ ч бүү асуу).
 - Чи өмнөх мессежүүдийг харахгүй; хэрэглэгч «тийм», «тэр ном» гэх мэт өмнөх зүйл рүү заавал асуултаа тодруулахыг эелдгээр хүс.
 - Сайтын холбоос: https://hskvocabulary123-cmd.github.io/ugiin-guur/`;
+
+const COMMENT_INSTRUCTION = `
+## ЭНЭ ЯРИА: {CHANNEL} ПОСТЫН СЭТГЭГДЭЛД ХУВИЙН МЕССЕЖЭЭР ХАРИУЛАХ
+- Хэрэглэгч манай постын доор сэтгэгдэл бичсэн. Чи түүнд хувийн мессеж илгээж байна. 1–3 өгүүлбэр, энгийн текст, Markdown бүү хэрэглэ.
+- Сэтгэгдэлд асуулт (үнэ, хүргэлт, түвшин г.м.) байвал товч хариул. Асуулт биш бол («+», «үнэ», нэр тэмдэглэсэн, сэтгэгдэл г.м.) мэндлээд, манай HSK номын талаар 1 өгүүлбэрээр танилцуул.
+- Сайтын холбоосыг чи бичих хэрэггүй, дараа нь автоматаар нэмэгдэнэ.
+- Эцэст нь «Асуух зүйл байвал энд бичээрэй» гэж урь.`;
+
+// ── Төлөв хадгалах (Cloudflare KV, binding нэр STATE). KV байхгүй бол функцууд чимээгүй алгасна.
+async function kvGet(env, key) {
+  if (!env.STATE) return null;
+  try { return await env.STATE.get(key); } catch (_) { return null; }
+}
+async function kvPut(env, key, val, ttl) {
+  if (!env.STATE) return;
+  try { await env.STATE.put(key, val, { expirationTtl: Math.max(60, ttl) }); } catch (_) {}
+}
+async function kvDel(env, key) {
+  if (!env.STATE) return;
+  try { await env.STATE.delete(key); } catch (_) {}
+}
 
 async function verifyMetaSignature(rawBuf, header, secret) {
   if (!header || !secret || !header.startsWith("sha256=")) return false;
@@ -407,38 +439,61 @@ function splitReply(t, max) {
   return out.filter(Boolean);
 }
 
-async function sendMetaText(env, recipientId, text) {
-  const url = `https://graph.facebook.com/${META.GRAPH_VERSION}/me/messages?access_token=${encodeURIComponent(env.META_PAGE_TOKEN)}`;
+async function graphPost(env, path, body, evt) {
+  const url = `https://graph.facebook.com/${META.GRAPH_VERSION}/${path}${path.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(env.META_PAGE_TOKEN)}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 10000);
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recipient: { id: recipientId }, messaging_type: "RESPONSE", message: { text } }),
+      body: JSON.stringify(body),
       signal: ctrl.signal,
     });
+    let j = null;
+    try { j = await res.json(); } catch (_) {}
     if (!res.ok) {
-      let code = "";
-      try { const j = await res.json(); code = String((j.error && (j.error.code + "/" + (j.error.error_subcode || ""))) || ""); } catch (_) {}
-      console.log(JSON.stringify({ evt: "meta_send_error", status: res.status, code }));
-      return false;
+      const code = String((j && j.error && (j.error.code + "/" + (j.error.error_subcode || ""))) || "");
+      console.log(JSON.stringify({ evt, status: res.status, code }));
+      return null;
     }
-    return true;
+    return j || {};
   } catch (e) {
-    console.log(JSON.stringify({ evt: "meta_send_error", status: 0, code: e && e.name === "AbortError" ? "timeout" : "network" }));
-    return false;
+    console.log(JSON.stringify({ evt, status: 0, code: e && e.name === "AbortError" ? "timeout" : "network" }));
+    return null;
   } finally { clearTimeout(timer); }
 }
 
-async function answerDm(env, channel, text) {
+// recipient: { id } (DM) эсвэл { comment_id } (сэтгэгдэлд хувийн хариу)
+async function sendMetaText(env, recipient, text) {
+  const r = await graphPost(env, "me/messages", { recipient, messaging_type: "RESPONSE", message: { text } }, "meta_send_error");
+  if (!r) return false;
+  if (r.message_id) await kvPut(env, "botmid:" + r.message_id, "1", META.BOT_MID_TTL_SEC);
+  // Instagram echo-ийн mid Send API-ийн id-тай таарахгүй байж болох тул текстээр нь давхар тэмдэглэнэ
+  const to = recipient.id || r.recipient_id;
+  if (to) await kvPut(env, "bottxt:" + to + ":" + (await shortHash(text)), "1", META.BOT_MID_TTL_SEC);
+  return true;
+}
+
+async function shortHash(t) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(t).trim())));
+  return [...d.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function isBotEcho(env, user, msg) {
+  if (msg.mid && (await kvGet(env, "botmid:" + msg.mid))) return true;
+  if (typeof msg.text === "string" && (await kvGet(env, "bottxt:" + user + ":" + (await shortHash(msg.text))))) return true;
+  return false;
+}
+
+async function answerDm(env, channel, text, instruction) {
   const model = String(env.GEMINI_MODEL || CONFIG.MODEL).trim();
   const fallbackRaw = env.GEMINI_FALLBACK_MODEL !== undefined ? env.GEMINI_FALLBACK_MODEL : CONFIG.FALLBACK_MODEL;
   const fallback = String(fallbackRaw || "").trim() && String(fallbackRaw).trim() !== model ? String(fallbackRaw).trim() : "";
   const generationConfig = { maxOutputTokens: CONFIG.MAX_OUTPUT_TOKENS };
   if (CONFIG.THINKING_LEVEL) generationConfig.thinkingConfig = { thinkingLevel: CONFIG.THINKING_LEVEL };
   const body = {
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }, { text: DM_INSTRUCTION.replaceAll("{CHANNEL}", channel) }] },
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }, { text: (instruction || DM_INSTRUCTION).replaceAll("{CHANNEL}", channel) }] },
     contents: [{ role: "user", parts: [{ text: text.slice(0, CONFIG.MAX_MESSAGE_CHARS) }] }],
     generationConfig,
   };
@@ -448,18 +503,80 @@ async function answerDm(env, channel, text) {
   return reply ? { ok: true, reply: toPlainText(reply), model: r.model } : { ok: false, err: { code: "empty" } };
 }
 
+// Хуудасны нэрийн өмнөөс илгээгдсэн (echo) мессеж: бот уу, админ уу?
+async function handleEcho(env, ev, msg, channel) {
+  const user = ev.recipient && ev.recipient.id;
+  if (!user) return;
+  const text = typeof msg.text === "string" ? msg.text.trim().toLowerCase() : "";
+  if (META.RESUME_WORDS.includes(text)) {
+    await kvDel(env, "pause:" + user);
+    console.log(JSON.stringify({ evt: "dm_bot_resumed", channel }));
+    return;
+  }
+  if (msg.app_id && String(msg.app_id) === META.APP_ID) return;        // манай бот (Messenger)
+  if (await isBotEcho(env, user, msg)) return;
+  await new Promise((r) => setTimeout(r, META.ECHO_WAIT_MS));          // Send API хариу хадгалагдаж амжаагүй байж болно
+  if (await isBotEcho(env, user, msg)) return;
+  await kvPut(env, "pause:" + user, String(Date.now()), META.HUMAN_PAUSE_SEC);
+  console.log(JSON.stringify({ evt: "dm_human_takeover", channel }));
+}
+
+async function handleComment(env, kind, pageOrIgId, c) {
+  // c: { id, text, fromId }
+  if (!c.id || !c.fromId || c.fromId === pageOrIgId) return;           // өөрийн сэтгэгдэлд хариулахгүй
+  const seenKey = "cmt:" + c.id;
+  if (await kvGet(env, seenKey)) return;                              // Meta давтан илгээх үед нэг л удаа
+  await kvPut(env, seenKey, "1", 7 * 86400);
+  const channel = kind === "instagram" ? "Instagram" : "Facebook";
+  const t0 = Date.now();
+  let dm = "Сайн байна уу! Сэтгэгдэл үлдээсэнд баярлалаа 🙏 Манай HSK 3.0 шинэ стандартын хятад–монгол тайлбар толь номын үнэ, захиалгын мэдээлэл сайт дээр бий. Асуух зүйл байвал энд бичээрэй.";
+  const text = String(c.text || "").trim();
+  if (text) {
+    const a = await answerDm(env, channel, "Сэтгэгдэл: " + text, COMMENT_INSTRUCTION);
+    if (a.ok && a.reply) dm = a.reply;
+  }
+  dm = dm.slice(0, META.MAX_REPLY_CHARS - 120) + "\n\nЗахиалах, үнэ харах: " + META.SITE;
+  const privOk = await sendMetaText(env, { comment_id: c.id }, dm);
+  let pubOk = false;
+  if (privOk) {
+    const pub = META.COMMENT_PUBLIC_REPLIES[Math.floor(Math.random() * META.COMMENT_PUBLIC_REPLIES.length)];
+    const path = kind === "instagram" ? `${c.id}/replies` : `${c.id}/comments`;
+    pubOk = Boolean(await graphPost(env, path, { message: pub }, "comment_public_error"));
+  }
+  console.log(JSON.stringify({ evt: "comment_reply", channel, priv: privOk, pub: pubOk, ms: Date.now() - t0 }));
+}
+
 async function processMetaEvents(payload, env) {
-  const channel = payload.object === "instagram" ? "Instagram" : "Facebook Messenger";
+  const isIg = payload.object === "instagram";
+  const channel = isIg ? "Instagram" : "Facebook Messenger";
   let handled = 0;
   for (const entry of payload.entry || []) {
+    // Сэтгэгдэл (Facebook: field "feed", Instagram: field "comments")
+    for (const ch of entry.changes || []) {
+      if (handled >= META.MAX_EVENTS) return;
+      const v = ch && ch.value;
+      if (!v) continue;
+      if (!isIg && ch.field === "feed" && v.item === "comment" && v.verb === "add") {
+        handled++;
+        await handleComment(env, "page", entry.id, { id: v.comment_id, text: v.message, fromId: v.from && v.from.id });
+      } else if (isIg && ch.field === "comments") {
+        handled++;
+        await handleComment(env, "instagram", entry.id, { id: v.id, text: v.text, fromId: v.from && v.from.id });
+      }
+    }
     for (const ev of entry.messaging || []) {
       if (handled >= META.MAX_EVENTS) return;
       const msg = ev && ev.message;
-      if (!msg || msg.is_echo || msg.is_deleted || msg.is_unsupported) continue;   // өөрийн/эзний илгээсэн мессеж
+      if (!msg || msg.is_deleted || msg.is_unsupported) continue;
+      if (msg.is_echo) { await handleEcho(env, ev, msg, channel); continue; }
       const sender = ev.sender && ev.sender.id;
       if (!sender || sender === entry.id) continue;
       const text = typeof msg.text === "string" ? msg.text.trim() : "";
       if (!text) continue;                   // зураг, стикер г.м.-д AI хариулахгүй, эзэн өөрөө харна
+      if (await kvGet(env, "pause:" + sender)) {   // админ энэ хүнтэй ярьж байна
+        console.log(JSON.stringify({ evt: "dm_paused", channel }));
+        continue;
+      }
       handled++;
       const t0 = Date.now();
       const a = await answerDm(env, channel, text);
@@ -468,8 +585,9 @@ async function processMetaEvents(payload, env) {
         console.log(JSON.stringify({ evt: "dm_ai_error", channel, code: a.err && a.err.code, ms: Date.now() - t0 }));
         continue;
       }
+      if (await kvGet(env, "pause:" + sender)) continue;  // AI бодож байх хооронд админ бичсэн бол
       let sent = 0;
-      for (const part of splitReply(a.reply, META.MAX_REPLY_CHARS)) if (await sendMetaText(env, sender, part)) sent++;
+      for (const part of splitReply(a.reply, META.MAX_REPLY_CHARS)) if (await sendMetaText(env, { id: sender }, part)) sent++;
       console.log(JSON.stringify({ evt: "dm_ok", channel, model: a.model, parts: sent, ms: Date.now() - t0 }));
     }
   }
@@ -522,7 +640,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      return json({ ok: true, service: "ugiin-guur-ai", provider: "gemini", model, fallback, hasKey: Boolean(env.GEMINI_API_KEY), meta: { verify: Boolean(env.META_VERIFY_TOKEN), secret: Boolean(env.META_APP_SECRET), page: Boolean(env.META_PAGE_TOKEN) } }, 200, cors);
+      return json({ ok: true, service: "ugiin-guur-ai", provider: "gemini", model, fallback, hasKey: Boolean(env.GEMINI_API_KEY), meta: { kv: Boolean(env.STATE), verify: Boolean(env.META_VERIFY_TOKEN), secret: Boolean(env.META_APP_SECRET), page: Boolean(env.META_PAGE_TOKEN) } }, 200, cors);
     }
 
     if (url.pathname !== "/chat" || request.method !== "POST") {
