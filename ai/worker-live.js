@@ -593,8 +593,34 @@ async function processMetaEvents(payload, env) {
   }
 }
 
+// Нэг удаагийн админ үйлдэл: Cloudflare KV-д "admin:code" түлхүүрийг гараар (dash/API) бичсэн үед л ажиллана,
+// ашигласны дараа код устана. Хуудасны webhook талбаруудыг харах/тохируулах.
+async function handleMetaAdmin(request, env) {
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code") || "";
+  const want = await kvGet(env, "admin:code");
+  if (!want || code.length < 20 || code !== want) return new Response("forbidden", { status: 403 });
+  await kvDel(env, "admin:code");
+  const page = url.searchParams.get("page") || "";
+  if (!/^\d+$/.test(page)) return json({ error: "page" }, 400, {});
+  const tok = encodeURIComponent(env.META_PAGE_TOKEN || "");
+  const base = `https://graph.facebook.com/${META.GRAPH_VERSION}/${page}/subscribed_apps`;
+  const out = {};
+  const fields = url.searchParams.get("fields");
+  if (fields && /^[a-z_,]+$/.test(fields)) {
+    const r = await fetch(`${base}?subscribed_fields=${fields}&access_token=${tok}`, { method: "POST" });
+    out.set = { status: r.status, body: await r.json().catch(() => null) };
+  }
+  const g = await fetch(`${base}?access_token=${tok}`);
+  out.get = { status: g.status, body: await g.json().catch(() => null) };
+  const pr = await fetch(`https://graph.facebook.com/${META.GRAPH_VERSION}/me/permissions?access_token=${tok}`);
+  out.perms = { status: pr.status, body: await pr.json().catch(() => null) };
+  return json(out, 200, {});
+}
+
 async function handleMeta(request, env, ctx) {
   const url = new URL(request.url);
+  if (url.pathname === "/meta/admin") return handleMetaAdmin(request, env);
   if (request.method === "GET") {
     const mode = url.searchParams.get("hub.mode");
     const token = url.searchParams.get("hub.verify_token");
@@ -635,7 +661,7 @@ export default {
     const paidTier = String(env.PAID_TIER || "").toLowerCase() === "true";
 
     // Facebook Messenger / Instagram webhook (CORS-гүй, Meta-гийн серверээс ирнэ).
-    if (url.pathname === "/meta/webhook") return handleMeta(request, env, ctx);
+    if (url.pathname === "/meta/webhook" || url.pathname === "/meta/admin") return handleMeta(request, env, ctx);
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
