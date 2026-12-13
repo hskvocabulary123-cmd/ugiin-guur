@@ -641,6 +641,13 @@ async function handleMetaAdmin(request, env) {
   const tok = encodeURIComponent(env.META_PAGE_TOKEN || "");
   const base = `https://graph.facebook.com/${META.GRAPH_VERSION}/${page}/subscribed_apps`;
   const out = {};
+  if (url.searchParams.get("action") === "ig") {
+    const g = async (path) => { const r = await fetch(`https://graph.facebook.com/${META.GRAPH_VERSION}/${path}${path.includes("?") ? "&" : "?"}access_token=${tok}`); return r.json().catch(() => null); };
+    const pg = await g(`${page}?fields=name,about,website,category_list,instagram_business_account`);
+    out.page = pg;
+    const ig = pg && pg.instagram_business_account && pg.instagram_business_account.id;
+    if (ig) out.ig = await g(`${ig}?fields=username,name,biography,website,followers_count,media_count,profile_picture_url`);
+  }
   if (url.searchParams.get("action") === "profile") {
     const menu = [
       { type: "web_url", title: "🛒 Ном захиалах", url: META.SITE },
