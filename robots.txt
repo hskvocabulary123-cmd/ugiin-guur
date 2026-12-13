@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hskvocabulary123-cmd.github.io/ugiin-guur/sitemap.xml
