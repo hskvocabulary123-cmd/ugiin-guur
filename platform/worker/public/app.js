@@ -376,7 +376,7 @@ function viewSoon() {
 let BOOKS = null;
 const money = (n) => Number(n || 0).toLocaleString('en') + '₮';
 async function loadBooks() {
-  if (!BOOKS) BOOKS = await fetch('/books/books.json?v=1').then((r) => r.json());
+  if (!BOOKS) BOOKS = await fetch('/books/books.json?v=2').then((r) => r.json());
   return BOOKS;
 }
 function viewLibrary() {
@@ -388,7 +388,7 @@ async function renderLibrary() {
   let d; try { d = await loadBooks(); } catch (e) { el.innerHTML = `<div class="card small">${esc(T.offline)}</div>`; return; }
   const own = new Set((S.me && S.me.access.books) || []);
   const shop = (d.shop || SHOP) + '#books';
-  el.innerHTML = `<div class="card note-buy">📗 HSK ном (1–4, 5–6, 7–9) эсвэл бизнесийн ном худалдаж авбал энэ апп бүрэн нээгдэнэ. Захиалсны дараа ирсэн кодоо <a href="#/me">«Би»</a> хэсэгт оруулна.</div>
+  el.innerHTML = `<div class="card note-buy">📗 Ном бүр өөрийн үгсийг нээнэ: HSK 1–4 ном → 1–4-р түвшин, HSK 5–6 → 5–6-р түвшин, HSK 7–9 I/II → 7–9-ийн тухайн хагас, бизнесийн ном → HSK 1–9 бүх түвшин + бизнесийн нэр томьёо, уул уурхай / барилгын толь → тухайн толийн нэр томьёо. Захиалсны дараа ирсэн кодоо <a href="#/me">«Би»</a> хэсэгт оруулна.</div>
   ${d.books.map((b) => `<div class="card bk">
     <img class="bkc" src="/books/${esc(b.id)}.jpg" alt="${esc(b.title)} номын нүүр" loading="lazy">
     <div class="bki"><div class="bkv">${esc([b.vol, b.badge].filter(Boolean).join(' · '))}</div>
@@ -399,7 +399,7 @@ async function renderLibrary() {
     <details class="bkd"><summary>Танилцуулга</summary><p>${esc(b.desc || '')}</p>${b.specs ? `<p class="small">📐 ${esc(b.specs)}</p>` : ''}</details>
     <a class="btn bkb" href="${esc(shop)}" target="_blank" rel="noopener">🛒 ${b.preorder ? 'Захиалах' : 'Худалдаж авах'}</a>
   </div>`).join('')}
-  <p class="small">Худалдан авалт, төлбөр «Үгийн гүүр» вэб сайт дээр хийгдэнэ. Хүргэлт ${money(d.delivery)}.</p>`;
+  <p class="small">Худалдан авалт, төлбөр «Үгийн гүүр» вэб сайт дээр хийгдэнэ. Хүргэлт ${money(d.delivery)}${d.bundleFreeDelivery ? ', HSK 1–4 ба HSK 5–6 хоёрыг хамт авбал хүргэлт үнэгүй' : ''}.</p>`;
 }
 
 function viewAuth() {

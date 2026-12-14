@@ -10,4 +10,4 @@ for b in d['books']:
     im.save(dst+b['id']+'.jpg',quality=82,optimize=True)
     out.append({k:b.get(k) for k in ['id','title','vol','sub','desc','price','old','badge','saleTag','specs','preorder']})
     print(b['id'],im.size,os.path.getsize(dst+b['id']+'.jpg'))
-json.dump({'shop':'https://hskvocabulary123-cmd.github.io/ugiin-guur/','delivery':d['settings'].get('delivery'),'books':out},open(dst+'books.json','w'),ensure_ascii=False,indent=0)
+json.dump({'shop':'https://hskvocabulary123-cmd.github.io/ugiin-guur/','delivery':d['settings'].get('delivery'),'bundleFreeDelivery':bool(d['settings'].get('bundleFreeDelivery')),'books':out},open(dst+'books.json','w'),ensure_ascii=False,indent=0)
