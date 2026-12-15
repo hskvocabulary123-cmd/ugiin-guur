@@ -344,6 +344,9 @@ dialog.admin:not([open]){display:none}
 .iabbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff8e1;border-bottom:1px solid #e0a100;color:#3d2c00;font-size:13px;line-height:1.35}
 .iabbar span{flex:1}
 .iabbar button{flex:none;border:0;border-radius:999px;padding:8px 14px;background:#2f5d50;color:#fff;font-weight:600;font-size:13px;cursor:pointer}
+.iabhelp{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;color:#111;border:2px solid #e0a100;border-radius:14px;padding:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;gap:8px;font-size:14px}
+.iabhelp ol{margin:0;padding-left:20px;display:grid;gap:4px}
+.iabhelp p{margin:0}
 </style>
 </head>
 <body>
@@ -717,8 +720,11 @@ function qpayOn(){ let top=false; try{ top=window.top===window; }catch(_){} let 
 /* Messenger / Facebook / Instagram доторх браузер банкны апп нээж чаддаггүй тул жинхэнэ браузер руу шилжүүлнэ.
    Сагс болон захиалгыг ?ug= параметрээр дамжуулж, шинэ браузерт QPay нэхэмжлэхийг дахин авна (сервер ижил дугаарт хуучин нэхэмжлэхийг буцаана). */
 const UA=navigator.userAgent||"";
-const IAB=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|KAKAOTALK|musical_ly|TikTok|BytedanceWebview/i.test(UA);
-const IS_ANDROID=/Android/i.test(UA), IS_IOS=/iPhone|iPad|iPod/i.test(UA);
+const IS_ANDROID=/Android/i.test(UA), IS_IOS=/iPhone|iPad|iPod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const IAB=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|LightSpeed|Instagram|Line\/|KAKAOTALK|musical_ly|TikTok|BytedanceWebview/i.test(UA)
+  || (IS_IOS && !navigator.standalone && !/Safari\//.test(UA))      /* iOS: Safari, Chrome биш дотоод браузер (WKWebView) */
+  || (IS_ANDROID && /; wv\)/.test(UA));                              /* Android WebView */
+const IAB_NAME=/Instagram/i.test(UA)?"Instagram":/Messenger|LightSpeed|FB_IAB\/MESSENGER/i.test(UA)?"Messenger":/FBAN|FBAV|FB_IAB|FB4A/i.test(UA)?"Facebook":"Энэ апп";
 function b64u(s){ return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 function unb64u(s){ s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; return decodeURIComponent(escape(atob(s))); }
 function handoffUrl(){
@@ -732,6 +738,20 @@ function openOutside(){
   if(IS_ANDROID) location.href="intent://"+url.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(url)+";end";
   else if(IS_IOS) location.href="x-safari-"+url;
   else window.open(url,"_blank");
+  /* Шилжиж чадаагүй бол (хуудас харагдсан хэвээр) гараар нээх заавар үзүүлнэ */
+  setTimeout(()=>{ if(document.visibilityState==="visible") showOutHelp(url); }, 1500);
+}
+function showOutHelp(url){
+  if(document.querySelector(".iabhelp")) return;
+  const box=h("div",{class:"iabhelp",role:"dialog"},
+    h("b",{text:"Браузерт нээх заавар"}),
+    h("ol",null,
+      h("li",{text:"Дэлгэцийн баруун дээд буланд байгаа ⋯ (гурван цэг) дээр дарна."}),
+      h("li",{text:IS_IOS?"«Open in external browser» эсвэл «Safari-д нээх»-ийг сонгоно.":"«Open in external browser» эсвэл «Chrome-д нээх»-ийг сонгоно."})),
+    h("p",{text:"Эсвэл холбоосыг хуулаад "+(IS_IOS?"Safari":"Chrome")+"-ийн хаягийн мөрөнд буулгана. Сагс тань хадгалагдана."}),
+    h("button",{class:"btn pri block",type:"button",onclick:()=>copy(url)},"Холбоос хуулах"),
+    h("button",{class:"btn sec block",type:"button",onclick:()=>box.remove()},"Хаах"));
+  document.body.append(box);
 }
 function appLink(u){
   /* Android-ийн in-app браузерт bank:// холбоос ажилладаггүй тул intent:// хэлбэрт хувиргана */
@@ -743,7 +763,7 @@ function appLink(u){
 function iabBox(){
   if(!IAB) return null;
   return h("div",{class:"iab"},
-    h("b",{text:(/Instagram/i.test(UA)?"Instagram":/Messenger|FB_IAB\/MESSENGER/i.test(UA)?"Messenger":"Facebook")+" дотроос орсон байна"}),
+    h("b",{text:IAB_NAME+" дотроос орсон байна"}),
     h("p",{text:"Энд банкны апп шууд нээгдэхгүй байж магадгүй. Доорх товчоор хуудсаа "+(IS_IOS?"Safari":"Chrome")+" браузерт нээгээд төлбөрөө төлнө үү. Сагс, захиалга тань хадгалагдана."}),
     h("button",{class:"btn pri block",type:"button",onclick:openOutside},(IS_IOS?"Safari":"Chrome")+"-д нээх"),
     h("p",{class:"hint",text:"Нээгдэхгүй бол баруун дээд буланд байгаа ⋯ цэснээс «Open in browser» (Браузерт нээх) гэж дарна уу. Эсвэл холбоосыг хуулаад браузертаа буулгана."}),
@@ -751,7 +771,7 @@ function iabBox(){
 }
 function iabBar(){
   if(!IAB) return "";
-  return h("div",{class:"iabbar"}, h("span",{text:(/Instagram/i.test(UA)?"Instagram":/Messenger|FB_IAB\/MESSENGER/i.test(UA)?"Messenger":"Facebook")+" дотор нээгдсэн байна. Төлбөр төлөхөд банкны апп нээгдэхгүй байж болно."}),
+  return h("div",{class:"iabbar"}, h("span",{text:IAB_NAME+" дотор нээгдсэн байна. Төлбөр төлөхөд банкны апп нээгдэхгүй байж болно."}),
     h("button",{type:"button",onclick:openOutside},(IS_IOS?"Safari":IS_ANDROID?"Chrome":"Браузер")+"-д нээх"));
 }
 function takeHandoff(){
