@@ -338,6 +338,9 @@ dialog.admin:not([open]){display:none}
 .heroprice .hp span{font-size:13px;color:var(--muted)}.heroprice .hp b{font-size:16px;color:var(--brand)}
 .heroprice .hpnote{font-size:13px;color:var(--muted);flex-basis:100%}
 @media(max-width:860px){.fan{height:210px}.hero h1{margin-top:10px}}
+.iab{border:1.5px solid #e0a100;background:#fff8e1;color:#3d2c00;border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px}
+.iab p{margin:0}
+.iab .hint{color:#5c4a12}
 </style>
 </head>
 <body>
@@ -708,6 +711,53 @@ function startOrder(){
   go("done");
 }
 function qpayOn(){ let top=false; try{ top=window.top===window; }catch(_){} let t=false; try{ t=/[?&]qpay=1/.test(location.search); }catch(_){} return !!((S.qpay||t) && top && S.sheet && /^https:\/\/script\.google\.com\//.test(S.sheet)); }
+/* Messenger / Facebook / Instagram доторх браузер банкны апп нээж чаддаггүй тул жинхэнэ браузер руу шилжүүлнэ.
+   Сагс болон захиалгыг ?ug= параметрээр дамжуулж, шинэ браузерт QPay нэхэмжлэхийг дахин авна (сервер ижил дугаарт хуучин нэхэмжлэхийг буцаана). */
+const UA=navigator.userAgent||"";
+const IAB=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|KAKAOTALK|musical_ly|TikTok|BytedanceWebview/i.test(UA);
+const IS_ANDROID=/Android/i.test(UA), IS_IOS=/iPhone|iPad|iPod/i.test(UA);
+function b64u(s){ return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function unb64u(s){ s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; return decodeURIComponent(escape(atob(s))); }
+function handoffUrl(){
+  const base=location.origin+location.pathname, p={};
+  if(Object.keys(cart).length) p.c=cart;
+  if(order && order.stage!=="sent"){ const o=Object.assign({},order); delete o.qp; delete o.bankFallback; p.o=o; }
+  return Object.keys(p).length? base+"?ug="+b64u(JSON.stringify(p)) : base;
+}
+function openOutside(){
+  const url=handoffUrl();
+  if(IS_ANDROID) location.href="intent://"+url.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(url)+";end";
+  else if(IS_IOS) location.href="x-safari-"+url;
+  else window.open(url,"_blank");
+}
+function appLink(u){
+  /* Android-ийн in-app браузерт bank:// холбоос ажилладаггүй тул intent:// хэлбэрт хувиргана */
+  if(!(IAB && IS_ANDROID)) return u;
+  const m=/^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(u||"");
+  if(!m || /^(https?|intent)$/i.test(m[1])) return u;
+  return "intent://"+m[2]+"#Intent;scheme="+m[1]+";end";
+}
+function iabBox(){
+  if(!IAB) return null;
+  return h("div",{class:"iab"},
+    h("b",{text:"Messenger / Facebook дотроос орсон байна"}),
+    h("p",{text:"Энд банкны апп шууд нээгдэхгүй байж магадгүй. Доорх товчоор хуудсаа "+(IS_IOS?"Safari":"Chrome")+" браузерт нээгээд төлбөрөө төлнө үү. Сагс, захиалга тань хадгалагдана."}),
+    h("button",{class:"btn pri block",type:"button",onclick:openOutside},(IS_IOS?"Safari":"Chrome")+"-д нээх"),
+    h("p",{class:"hint",text:"Нээгдэхгүй бол баруун дээд буланд байгаа ⋯ цэснээс «Open in browser» (Браузерт нээх) гэж дарна уу. Эсвэл холбоосыг хуулаад браузертаа буулгана."}),
+    h("button",{class:"btn sec sm",type:"button",onclick:()=>copy(handoffUrl())},"Холбоос хуулах"));
+}
+function takeHandoff(){
+  /* ?ug= ирсэн бол сагс, захиалгыг сэргээгээд URL-ийг цэвэрлэнэ */
+  let m; try{ m=/[?&]ug=([^&#]+)/.exec(location.search); }catch(_){}
+  if(!m) return false;
+  try{ history.replaceState(null,"",location.pathname+location.hash); }catch(_){}
+  try{
+    const p=JSON.parse(unb64u(m[1]));
+    if(p.c && typeof p.c==="object"){ cart=p.c; saveCart(); }
+    if(p.o && p.o.id && p.o.stage!=="sent"){ order=p.o; order.resume=true; return true; }
+  }catch(_){}
+  return false;
+}
 async function qpost(body, ms){
   const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(),ms||25000);
   try{ const r=await fetch(S.sheet,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),signal:ctl.signal,redirect:"follow"}); return await r.json(); }
@@ -798,13 +848,15 @@ function done(){
       const b=h("button",{class:"btn pri block qpbtn",type:"button"},"QPay-ээр төлөх");
       b.addEventListener("click",()=>qpayStart(b,msg));
       qpBox=h("div",{class:"dstep qp"}, h("h3",null,h("i",{text:"★"}),"QPay-ээр төлөх"),
-        h("p",{text:"Аль ч банкны аппаар QR уншуулж эсвэл банкаа сонгоод төлнө. Төлбөр ормогц захиалга тань автоматаар бидэнд очно, өөр юу ч дарах шаардлагагүй."}), b, msg);
+        h("p",{text:"Аль ч банкны аппаар QR уншуулж эсвэл банкаа сонгоод төлнө. Төлбөр ормогц захиалга тань автоматаар бидэнд очно, өөр юу ч дарах шаардлагагүй."}), iabBox(), b, msg);
+      if(order.resume){ delete order.resume; setTimeout(()=>{ if(b.isConnected && !b.disabled) qpayStart(b,msg); },0); }
     } else {
       qpBox=h("div",{class:"dstep qp"}, h("h3",null,h("i",{text:"★"}),"QPay-ээр төлөх"),
         kv([["Дүн",fmt(order.total)]]),
         h("img",{class:"qpqr",src:"data:image/png;base64,"+order.qp.qr,alt:"QPay QR"}),
-        h("p",{class:"hint",text:"Утсаараа орсон бол доороос банкаа сонгоход апп нь шууд нээгдэнэ."}),
-        h("div",{class:"qpbanks"}, order.qp.urls.map(u=>h("a",{href:u.link,class:"qpb",rel:"noopener"}, u.logo? h("img",{src:u.logo,alt:"",loading:"lazy"}):null, h("span",{text:u.name})))),
+        iabBox(),
+        h("p",{class:"hint",text:"Утсаараа орсон бол доороос банкаа сонгоход апп нь шууд нээгдэнэ. Нээгдэхгүй бол QR зураг дээр удаан дарж хадгалаад, банкны апп-ынхаа QR уншигчаас зургаа сонгож төлж болно."}),
+        h("div",{class:"qpbanks"}, order.qp.urls.map(u=>h("a",{href:appLink(u.link),class:"qpb",rel:"noopener"}, u.logo? h("img",{src:u.logo,alt:"",loading:"lazy"}):null, h("span",{text:u.name})))),
         h("p",{class:"qpwait",text:"Төлбөр орохыг хүлээж байна… Төлсний дараа энэ хуудас өөрөө шинэчлэгдэнэ."}),
         h("button",{class:"btn sec block",type:"button",onclick:()=>qpayCheck(true)},"Төлсөн, шалгах"));
       if(!qpTimer) qpayPoll();
@@ -861,7 +913,7 @@ function go(v, anchor){
   window.scrollTo(0,0);
 }
 document.body.append(prodDlg, cartDlg);
-go(restoreOrder()? "done" : "home");
+go((takeHandoff()||restoreOrder())? "done" : "home");
 
 /* ---------- admin (owner only) ---------- */
 (async function(){
