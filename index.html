@@ -338,15 +338,32 @@ dialog.admin:not([open]){display:none}
 .heroprice .hp span{font-size:13px;color:var(--muted)}.heroprice .hp b{font-size:16px;color:var(--brand)}
 .heroprice .hpnote{font-size:13px;color:var(--muted);flex-basis:100%}
 @media(max-width:860px){.fan{height:210px}.hero h1{margin-top:10px}}
-.iab{border:1.5px solid #e0a100;background:#fff8e1;color:#3d2c00;border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px}
-.iab p{margin:0}
-.iab .hint{color:#5c4a12}
-.iabbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff8e1;border-bottom:1px solid #e0a100;color:#3d2c00;font-size:13px;line-height:1.35}
-.iabbar span{flex:1}
-.iabbar button{flex:none;border:0;border-radius:999px;padding:8px 14px;background:#2f5d50;color:#fff;font-weight:600;font-size:13px;cursor:pointer}
-.iabhelp{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;color:#111;border:2px solid #e0a100;border-radius:14px;padding:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;gap:8px;font-size:14px}
-.iabhelp ol{margin:0;padding-left:20px;display:grid;gap:4px}
-.iabhelp p{margin:0}
+.iab{border:2px solid #d93025;background:#fdecea;color:#5f1410;border-radius:14px;padding:14px;margin:10px 0;display:grid;gap:8px}
+.iab p{margin:0;font-size:15px;line-height:1.45}
+.iab .iabt{font-size:17px}
+.iabgo{font-size:17px!important;padding:14px!important;animation:igpulse 1.6s ease-in-out infinite}
+.iabbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#d93025;color:#fff;font-size:13px;line-height:1.35}
+.iabbar div{flex:1;display:grid;gap:2px}.iabbar b{font-size:14px}
+.iabbar button{flex:none;border:0;border-radius:999px;padding:10px 18px;background:#fff;color:#d93025;font-weight:800;font-size:15px;cursor:pointer;animation:igpulse 1.6s ease-in-out infinite}
+@keyframes igpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.iabguide{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);overflow:auto;padding:56px 12px 24px}
+.igarrow{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));right:10px;background:#ffd400;color:#000;font-weight:800;font-size:16px;padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:igbounce 1s ease-in-out infinite}
+@keyframes igbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.igcard{background:#fff;color:#111;border-radius:16px;padding:16px;display:grid;gap:12px;max-width:480px;margin:0 auto}
+.igcard h2{margin:0;font-size:20px}
+.igwarn{margin:0;background:#fdecea;color:#5f1410;border-left:4px solid #d93025;padding:10px;border-radius:8px;font-size:15px;line-height:1.45;font-weight:600}
+.igtabs{display:flex;gap:6px}.igtabs button{flex:1;border:1.5px solid #2f5d50;background:#fff;color:#2f5d50;border-radius:999px;padding:8px;font-weight:700;font-size:14px}
+.igtabs button.on{background:#2f5d50;color:#fff}
+.igsteps{display:grid;gap:10px}
+.igstep{display:flex;gap:10px;align-items:flex-start}.igstep p{margin:0;font-size:16px;line-height:1.5}
+.ign{flex:none;width:30px;height:30px;border-radius:50%;background:#2f5d50;color:#fff;display:grid;place-items:center;font-weight:800}
+.igdots{display:inline-block;background:#ffd400;color:#000;border-radius:6px;padding:0 6px;font-size:18px;line-height:1.3}
+.igalt{display:grid;gap:6px;border-top:1px dashed #ccc;padding-top:10px}.igalt p{margin:0;font-size:14px;color:#444}
+.iabhelp{display:none}
+.codebig{border:3px solid #d93025;background:#fff8e1;border-radius:14px;padding:12px;display:grid;gap:8px;text-align:center}
+.codebig-t{color:#d93025;font-size:16px;letter-spacing:.3px}
+.codebig-c{font-size:26px!important;letter-spacing:1px;background:#fff;border:2px dashed #e0a100;border-radius:10px;padding:8px}
+.codebig p{margin:0;font-size:14px;line-height:1.45;color:#3d2c00}
 </style>
 </head>
 <body>
@@ -734,45 +751,65 @@ function handoffUrl(){
   return Object.keys(p).length? base+"?ug="+b64u(JSON.stringify(p)) : base;
 }
 function openOutside(){
+  /* Зөвхөн Android-д Chrome руу шилжих оролдлого (iOS-д Messenger/Instagram хаадаг тул зааврыг л үзүүлнэ) */
   const url=handoffUrl();
   if(IS_ANDROID) location.href="intent://"+url.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(url)+";end";
-  else if(IS_IOS) location.href="x-safari-"+url;
   else window.open(url,"_blank");
-  /* Шилжиж чадаагүй бол (хуудас харагдсан хэвээр) гараар нээх заавар үзүүлнэ */
-  setTimeout(()=>{ if(document.visibilityState==="visible") showOutHelp(url); }, 1500);
 }
-function showOutHelp(url){
-  if(document.querySelector(".iabhelp")) return;
-  const box=h("div",{class:"iabhelp",role:"dialog"},
-    h("b",{text:"Браузерт нээх заавар"}),
-    h("ol",null,
-      h("li",{text:"Дэлгэцийн баруун дээд буланд байгаа ⋯ (гурван цэг) дээр дарна."}),
-      h("li",{text:IS_IOS?"«Open in external browser» эсвэл «Safari-д нээх»-ийг сонгоно.":"«Open in external browser» эсвэл «Chrome-д нээх»-ийг сонгоно."})),
-    h("p",{text:"Эсвэл холбоосыг хуулаад "+(IS_IOS?"Safari":"Chrome")+"-ийн хаягийн мөрөнд буулгана. Сагс тань хадгалагдана."}),
-    h("button",{class:"btn pri block",type:"button",onclick:()=>copy(url)},"Холбоос хуулах"),
-    h("button",{class:"btn sec block",type:"button",onclick:()=>box.remove()},"Хаах"));
+const BR=IS_IOS?"Safari":"Chrome";
+function iabSteps(ios){
+  return ios? [
+    ["1","Дэлгэцийн ", "баруун дээд", " буланд байгаа ", "⋯", " (гурван цэг) дээр дарна."],
+    ["2","Гарч ирсэн цэснээс ", "«Open in external browser»", " эсвэл «Open in Safari» / «Safari-д нээх» гэснийг дарна.","",""],
+    ["3","Сайт ", "Safari", " дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","",""]
+  ] : [
+    ["1","Дэлгэцийн ", "баруун дээд", " буланд байгаа ", "⋮", " (босоо гурван цэг) дээр дарна."],
+    ["2","Гарч ирсэн цэснээс ", "«Open in Chrome»", " эсвэл «Open in external browser» / «Гадаад хөтчөөр нээх» гэснийг дарна.","",""],
+    ["3","Сайт ", "Chrome", " дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","",""]
+  ];
+}
+function iabGuide(){
+  if(document.querySelector(".iabguide")) return;
+  let ios=IS_IOS || !IS_ANDROID;
+  const list=h("div",{class:"igsteps"});
+  const tabs=h("div",{class:"igtabs"});
+  const draw=()=>{
+    list.replaceChildren(...iabSteps(ios).map(r=>h("div",{class:"igstep"}, h("span",{class:"ign",text:r[0]}),
+      h("p",null, r[1], h("b",{text:r[2]}), r[3], r[4]? h("b",{class:"igdots",text:r[4]}):"", r[5]))));
+    tabs.replaceChildren(
+      h("button",{type:"button",class:ios?"on":"",onclick:()=>{ios=true;draw();}},"iPhone"),
+      h("button",{type:"button",class:ios?"":"on",onclick:()=>{ios=false;draw();}},"Android / Samsung"));
+  };
+  draw();
+  const url=handoffUrl();
+  const box=h("div",{class:"iabguide",role:"dialog","aria-modal":"true"},
+    h("div",{class:"igarrow",text:"↑ Энд дарна"}),
+    h("div",{class:"igcard"},
+      h("h2",{text:"Утасныхаа хөтчөөр нээх заавар"}),
+      h("p",{class:"igwarn",text:IAB_NAME+" дотор банкны апп нээгдэхгүй тул төлбөр төлөх боломжгүй. Сайтаа "+BR+" дээр нээнэ үү."}),
+      tabs, list,
+      IS_ANDROID? h("button",{class:"btn pri block",type:"button",onclick:openOutside},"Chrome-оор шууд нээж үзэх") : null,
+      h("div",{class:"igalt"},
+        h("b",{text:"Өөр арга: холбоосыг хуулах"}),
+        h("p",{text:"Доорх товчийг дараад "+BR+"-оо нээж, дээд талын хаягийн мөрөнд удаан дарж «Paste / Буулгах» гэнэ. Сагс тань хадгалагдана."}),
+        h("button",{class:"btn sec block",type:"button",onclick:()=>copy(url)},"Холбоос хуулах")),
+      h("button",{class:"btn sec block",type:"button",onclick:()=>box.remove()},"Хаах")));
+  box.addEventListener("click",e=>{ if(e.target===box) box.remove(); });
   document.body.append(box);
-}
-function appLink(u){
-  /* Android-ийн in-app браузерт bank:// холбоос ажилладаггүй тул intent:// хэлбэрт хувиргана */
-  if(!(IAB && IS_ANDROID)) return u;
-  const m=/^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(u||"");
-  if(!m || /^(https?|intent)$/i.test(m[1])) return u;
-  return "intent://"+m[2]+"#Intent;scheme="+m[1]+";end";
 }
 function iabBox(){
   if(!IAB) return null;
   return h("div",{class:"iab"},
-    h("b",{text:IAB_NAME+" дотроос орсон байна"}),
-    h("p",{text:"Энд банкны апп шууд нээгдэхгүй байж магадгүй. Доорх товчоор хуудсаа "+(IS_IOS?"Safari":"Chrome")+" браузерт нээгээд төлбөрөө төлнө үү. Сагс, захиалга тань хадгалагдана."}),
-    h("button",{class:"btn pri block",type:"button",onclick:openOutside},(IS_IOS?"Safari":"Chrome")+"-д нээх"),
-    h("p",{class:"hint",text:"Нээгдэхгүй бол баруун дээд буланд байгаа ⋯ цэснээс «Open in browser» (Браузерт нээх) гэж дарна уу. Эсвэл холбоосыг хуулаад браузертаа буулгана."}),
-    h("button",{class:"btn sec sm",type:"button",onclick:()=>copy(handoffUrl())},"Холбоос хуулах"));
+    h("b",{class:"iabt",text:"⚠️ Анхаар! "+IAB_NAME+" дотор нээгдсэн байна"}),
+    h("p",{text:"Энд банкны апп нээгдэхгүй тул төлбөр төлөх боломжгүй. Утасныхаа хөтөч ("+BR+")-өөр нээж төлнө үү."}),
+    h("button",{class:"btn pri block iabgo",type:"button",onclick:iabGuide},"👉 Заавар харах"));
 }
 function iabBar(){
   if(!IAB) return "";
-  return h("div",{class:"iabbar"}, h("span",{text:IAB_NAME+" дотор нээгдсэн байна. Төлбөр төлөхөд банкны апп нээгдэхгүй байж болно."}),
-    h("button",{type:"button",onclick:openOutside},(IS_IOS?"Safari":IS_ANDROID?"Chrome":"Браузер")+"-д нээх"));
+  return h("div",{class:"iabbar"},
+    h("div",null, h("b",{text:"⚠️ "+IAB_NAME+" дотор нээгдсэн байна"}),
+      h("span",{text:"Утасныхаа хөтөч ("+BR+")-өөр нээхгүй бол төлбөр төлөх боломжгүй."})),
+    h("button",{type:"button",onclick:iabGuide},"Заавар"));
 }
 function takeHandoff(){
   /* ?ug= ирсэн бол сагс, захиалгыг сэргээгээд URL-ийг цэвэрлэнэ */
@@ -849,11 +886,16 @@ function done(){
       ...head("", ok? "Баярлалаа! Таны захиалга бидэнд ирлээ." : "Захиалга илгээгдсэнгүй. Доорх товчоор дахин илгээнэ үү."),
       h("div",{class:"dsteps"},
         ok && order.appCode ? h("div",{class:"dstep appcode"}, h("h3",null,h("i",{text:"📱"}),"Сурах апп таны бэлэг"),
-              h("p",{text:"Номтой хамт «Үгийн гүүр» сурах апп үнэгүй нээгдлээ: таны авсан номын бүх үг, флэш карт, тоглоом, дуудлага. Таны код:"}),
-              h("div",{class:"oid num",style:"user-select:all",text:order.appCode}),
+              h("p",{text:"Номтой хамт «Үгийн гүүр» сурах апп үнэгүй нээгдлээ: таны авсан номын бүх үг, флэш карт, тоглоом, дуудлага."}),
+              h("div",{class:"codebig"},
+                h("b",{class:"codebig-t",text:"🔐 ЭНЭ БОЛ ТАНЫ АПП-Д НЭВТРЭХ КОД"}),
+                h("div",{class:"oid num codebig-c",style:"user-select:all",text:order.appCode}),
+                h("p",{text:"Апп-д утасны дугаар ("+(order.phone||"")+") + энэ кодоороо нэвтэрнэ. Утас солих, апп-аас гарах үед дахин хэрэг болно. 📸 Одоо screenshot авах эсвэл тэмдэглэлдээ бичиж заавал хадгалаарай!"})),
+              IAB? h("p",{class:"codewarn",text:"⚠️ Апп-ыг "+IAB_NAME+" дотроос нээвэл утсанд татагдахгүй. Утасныхаа хөтөч ("+BR+")-өөр нээнэ үү."}) : null,
+              IAB? h("button",{class:"btn sec block",type:"button",onclick:iabGuide},"Хөтчөөр нээх заавар") : null,
               h("a",{class:"btn pri block",href:APP_URL+"#/?code="+encodeURIComponent(order.appCode),target:"_blank",rel:"noopener"},"Апп нээж, кодоо идэвхжүүлэх"),
               h("button",{class:"btn sec sm",type:"button",onclick:()=>copy(order.appCode)},"Кодыг хуулах"),
-              h("p",{class:"codewarn",text:"🔐 Энэ кодыг сайн хадгалаарай! Апп-д утасны дугаар + энэ кодоороо нэвтэрнэ. Код анх оруулсан утасны дугаарт түгжигдэх тул бусдад бүү өгөөрэй. Screenshot авах эсвэл тэмдэглэлдээ бичиж аваарай."})) : null,
+              h("p",{class:"codewarn",text:"Код анх оруулсан утасны дугаарт түгжигдэх тул бусдад бүү өгөөрэй."})) : null,
         ok ? h("div",{class:"dstep"}, h("h3",null,h("i",{text:"✓"}),"Дараа нь юу болох вэ"),
               h("p",{text:"Бид таны төлбөрийг шалгаж баталгаажуулна. Санаа зоволтгүй, маргааш нь буюу 24 цагийн дотор манай хүргэлтийн ажилтан номыг тань хаягаар чинь хүргэж өгнө. Хүргэлтийн ажилтан залгахад утсаа аваарай: утсаа аваагүй эсвэл хаяг буруу байвал дахин хүргэхэд хүргэлтийн төлбөрийг дахин авна."}),
               /Захиалгаар хэвлэх ном орсон/.test(order.text)? h("p",{class:"prenote",text:"Таны захиалгад зөвхөн захиалгаар хэвлэгдэх боть орсон. Тэр ботийг хэвлэгдмэгц бид тантай холбогдож хүргэнэ."}):null,
@@ -942,8 +984,8 @@ function go(v, anchor){
 }
 document.body.append(prodDlg, cartDlg);
 go((takeHandoff()||restoreOrder())? "done" : "home");
-/* Messenger/Instagram дотроос орвол нэг удаа автоматаар жинхэнэ браузер руу шилжүүлнэ (болохгүй бол дээд хэсгийн товч үлдэнэ) */
-try{ if(IAB && (IS_IOS||IS_ANDROID) && !sessionStorage.getItem("ug_out")){ sessionStorage.setItem("ug_out","1"); setTimeout(openOutside, 400); } }catch(_){}
+/* Messenger/Instagram дотроос орвол зааврыг нэг удаа автоматаар үзүүлнэ */
+try{ if(IAB && (IS_IOS||IS_ANDROID) && !sessionStorage.getItem("ug_guide")){ sessionStorage.setItem("ug_guide","1"); setTimeout(iabGuide, 600); } }catch(_){}
 
 /* ---------- admin (owner only) ---------- */
 (async function(){
