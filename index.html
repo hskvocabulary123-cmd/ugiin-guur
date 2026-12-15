@@ -364,6 +364,7 @@ dialog.admin:not([open]){display:none}
 .codebig-t{color:#d93025;font-size:16px;letter-spacing:.3px}
 .codebig-c{font-size:26px!important;letter-spacing:1px;background:#fff;border:2px dashed #e0a100;border-radius:10px;padding:8px}
 .codebig p{margin:0;font-size:14px;line-height:1.45;color:#3d2c00}
+.igen{color:#777;font-size:13px;margin:0}
 </style>
 </head>
 <body>
@@ -759,13 +760,13 @@ function openOutside(){
 const BR=IS_IOS?"Safari":"Chrome";
 function iabSteps(ios){
   return ios? [
-    ["1","Дэлгэцийн ", "баруун дээд", " буланд байгаа ", "⋯", " (гурван цэг) дээр дарна."],
-    ["2","Гарч ирсэн цэснээс ", "«Open in external browser»", " эсвэл «Open in Safari» / «Safari-д нээх» гэснийг дарна.","",""],
-    ["3","Сайт ", "Safari", " дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","",""]
+    ["1","Дэлгэцийн ", "баруун дээд", " буланд байгаа ", "⋯", " (гурван цэг) дээр дарна.",""],
+    ["2","Гарч ирсэн цэснээс ", "«Гадаад хөтчөөр нээх»", "", "", " гэснийг дарна.","Open in external browser"],
+    ["3","Сайт ", "Safari", " хөтөч дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","","",""]
   ] : [
-    ["1","Дэлгэцийн ", "баруун дээд", " буланд байгаа ", "⋮", " (босоо гурван цэг) дээр дарна."],
-    ["2","Гарч ирсэн цэснээс ", "«Open in Chrome»", " эсвэл «Open in external browser» / «Гадаад хөтчөөр нээх» гэснийг дарна.","",""],
-    ["3","Сайт ", "Chrome", " дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","",""]
+    ["1","Дэлгэцийн ", "баруун дээд", " буланд байгаа ", "⋮", " (босоо гурван цэг) дээр дарна.",""],
+    ["2","Гарч ирсэн цэснээс ", "«Chrome-оор нээх»", "", "", " гэснийг дарна.","Open in Chrome"],
+    ["3","Сайт ", "Chrome", " хөтөч дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","","",""]
   ];
 }
 function iabGuide(){
@@ -775,7 +776,7 @@ function iabGuide(){
   const tabs=h("div",{class:"igtabs"});
   const draw=()=>{
     list.replaceChildren(...iabSteps(ios).map(r=>h("div",{class:"igstep"}, h("span",{class:"ign",text:r[0]}),
-      h("p",null, r[1], h("b",{text:r[2]}), r[3], r[4]? h("b",{class:"igdots",text:r[4]}):"", r[5]))));
+      h("p",null, r[1], h("b",{text:r[2]}), r[6]? h("span",{class:"igen",text:" ("+r[6]+")"}):"", r[3], r[4]? h("b",{class:"igdots",text:r[4]}):"", r[5]))));
     tabs.replaceChildren(
       h("button",{type:"button",class:ios?"on":"",onclick:()=>{ios=true;draw();}},"iPhone"),
       h("button",{type:"button",class:ios?"":"on",onclick:()=>{ios=false;draw();}},"Android / Samsung"));
@@ -787,11 +788,11 @@ function iabGuide(){
     h("div",{class:"igcard"},
       h("h2",{text:"Утасныхаа хөтчөөр нээх заавар"}),
       h("p",{class:"igwarn",text:IAB_NAME+" дотор банкны апп нээгдэхгүй тул төлбөр төлөх боломжгүй. Сайтаа "+BR+" дээр нээнэ үү."}),
-      tabs, list,
+      tabs, list, h("p",{class:"igen",text:"Утасны хэл англи бол цэсэнд хаалтанд байгаа англи үгээр нь харагдана."}),
       IS_ANDROID? h("button",{class:"btn pri block",type:"button",onclick:openOutside},"Chrome-оор шууд нээж үзэх") : null,
       h("div",{class:"igalt"},
         h("b",{text:"Өөр арга: холбоосыг хуулах"}),
-        h("p",{text:"Доорх товчийг дараад "+BR+"-оо нээж, дээд талын хаягийн мөрөнд удаан дарж «Paste / Буулгах» гэнэ. Сагс тань хадгалагдана."}),
+        h("p",{text:"Доорх товчийг дараад "+BR+"-оо нээж, дээд талын хаягийн мөрөнд удаан дарж «Буулгах» (Paste) гэнэ. Сагс тань хадгалагдана."}),
         h("button",{class:"btn sec block",type:"button",onclick:()=>copy(url)},"Холбоос хуулах")),
       h("button",{class:"btn sec block",type:"button",onclick:()=>box.remove()},"Хаах")));
   box.addEventListener("click",e=>{ if(e.target===box) box.remove(); });
