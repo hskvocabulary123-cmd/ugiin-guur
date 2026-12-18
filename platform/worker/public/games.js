@@ -70,16 +70,24 @@ function wkRange(ws) {
   return f(d) + '–' + f(e);
 }
 
+// Өгүүлбэрийн pinyin тааруулж чадаагүй үед: хэсгийг толь бичгийн үгээр, эс бөгөөс ханз ханзаар нь
+function pyOfPiece(p) {
+  const dict = new Map(); for (const w of S.words.values()) if (!dict.has(w.h)) dict.set(w.h, w.p);
+  if (dict.has(p)) return dict.get(p);
+  const out = []; for (const c of p) { if (!/[㐀-鿿]/.test(c)) continue; if (!dict.has(c)) return ''; out.push(dict.get(c).split('/')[0]); }
+  return out.join(' ');
+}
+
 // ---------- Асуулт бэлтгэх ----------
 function choiceQ(kind, w, rnd) {
   const ds = distractors(w);
   if (kind === 'mc') {
-    if (rnd() < 0.5) return { kind, w, prompt: `<div class="fh zh">${esc(w.h)}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(meanings(o, 1)), ok: o.id === w.id, cls: 'txt' })) };
-    return { kind, w, prompt: `<div class="fm">${esc(meanings(w, 2))}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(o.h), ok: o.id === w.id, cls: 'zh' })) };
+    if (rnd() < 0.5) return { kind, w, prompt: `<div class="fh zh">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(meanings(o, 1)), ok: o.id === w.id, cls: 'txt' })) };
+    return { kind, w, prompt: `<div class="fm">${esc(meanings(w, 2))}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: pzH(o.h, o.p), ok: o.id === w.id, cls: 'zh' })) };
   }
-  if (kind === 'listen') return { kind, w, audio: true, prompt: `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(o.h), ok: o.id === w.id, cls: 'zh' })) };
+  if (kind === 'listen') return { kind, w, audio: true, prompt: `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: pzH(o.h, o.p), ok: o.id === w.id, cls: 'zh' })) };
   const s = exampleWith(w);
-  return { kind, w, prompt: `<div class="fs zh">${esc(s.z).replace(esc(w.h), '<u>　？　</u>')}</div><div class="small">${esc(s.zm)}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(o.h), ok: o.id === w.id, cls: 'zh' })) };
+  return { kind, w, s, prompt: blankHtml(w, s), opts: shuffle([w, ...ds]).map((o) => ({ html: pzH(o.h, o.p), ok: o.id === w.id, cls: 'zh' })) };
 }
 // Өгүүлбэрийг хэсэглэх: мэдэгдэх үгсээр урт тааруулах, бусдыг 2 ханзаар
 function chunks(z) {
@@ -104,7 +112,10 @@ function puzzleQ(w) {
   if (!s) return null;
   const { parts, end } = chunks(s.z);
   if (parts.length < 3) return null;
-  return { kind: 'puzzle', w, s, parts, end };
+  const py = pyParts(s.z, s.zp, end ? [...parts, end] : parts) || parts.map((p) => pyOfPiece(p));
+  // өгүүлбэрийн эхний том үсэг эхний хэсгийг илчлэхгүйн тулд жижиг үсгээр
+  if (py[0]) py[0] = py[0][0].toLowerCase() + py[0].slice(1);
+  return { kind: 'puzzle', w, s, parts, end, py };
 }
 
 async function startGame(type) {
@@ -163,7 +174,7 @@ function answer(k) {
     showQ();
   };
   if (G.type === 'timed') { setTimeout(next, ok ? 350 : 900); return; }
-  $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Буруу'}</div><div class="small"><span class="zh" style="font-size:20px">${esc(q.w.h)}</span> ${esc(q.w.p)} — ${esc(meanings(q.w, 2))}</div>`;
+  $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Буруу'}</div><div class="small"><span class="zh" style="font-size:20px">${esc(q.w.h)}</span> ${esc(q.w.p)} — ${esc(meanings(q.w, 2))}</div>${q.s ? `<div class="ex"><div class="z zh">${esc(q.s.z)}</div><div class="zp">${esc(q.s.zp)}</div></div>` : ''}`;
   $('#acts').innerHTML = '<button class="btn" id="nx">Дараах →</button>';
   $('#nx').onclick = next;
 }
@@ -175,7 +186,7 @@ function showMatch() {
   const left = shuffle(r.slice()), right = shuffle(r.slice());
   const st = { sel: null, missed: new Set(), done: new Set() };
   app().innerHTML = `${gbar()}<div class="card"><div class="small" style="text-align:center">Ханзыг утгатай нь холбо (${G.i + 1}/2)</div>
-    <div class="match"><div>${left.map((w) => `<button class="mt zh" data-ml="${w.id}">${esc(w.h)}</button>`).join('')}</div>
+    <div class="match"><div>${left.map((w) => `<button class="mt zh" data-ml="${w.id}">${pzH(w.h, w.p)}</button>`).join('')}</div>
     <div>${right.map((w) => `<button class="mt txt" data-mr="${w.id}">${esc(meanings(w, 1))}</button>`).join('')}</div></div></div>`;
   document.querySelectorAll('[data-ml]').forEach((b) => (b.onclick = () => {
     if (st.done.has(+b.dataset.ml)) return;
@@ -201,11 +212,11 @@ function showPuzzle(q) {
   if (order.every((v, i) => v === i) && order.length > 1) order.reverse();
   const picked = [];
   const draw = () => {
-    $('#built').innerHTML = picked.length ? picked.map((i) => `<span class="pc zh">${esc(q.parts[i])}</span>`).join('') + (picked.length === q.parts.length ? esc(q.end) : '') : '<span class="small">Доорх хэсгүүдийг дарж өгүүлбэр угсар</span>';
+    $('#built').innerHTML = picked.length ? picked.map((i) => `<span class="pc zh">${pzH(q.parts[i], q.py[i])}</span>`).join('') + (picked.length === q.parts.length ? esc(q.end) : '') : '<span class="small">Доорх хэсгүүдийг дарж өгүүлбэр угсар</span>';
     document.querySelectorAll('[data-pc]').forEach((b) => (b.disabled = picked.includes(+b.dataset.pc)));
   };
   app().innerHTML = `${gbar()}<div class="card fc"><div class="small">🧱 Өгүүлбэр угсрах</div><p class="fm" style="font-size:18px">${esc(q.s.zm)}</p>
-    <div id="built" class="built"></div><div class="pieces">${order.map((i) => `<button class="pc zh" data-pc="${i}">${esc(q.parts[i])}</button>`).join('')}</div>
+    <div id="built" class="built"></div><div class="pieces">${order.map((i) => `<button class="pc zh" data-pc="${i}">${pzH(q.parts[i], q.py[i])}</button>`).join('')}</div>
     <div id="back"></div></div><div id="acts"><div class="row"><button class="btn ghost" id="undo">↩ Буцаах</button><button class="btn" id="chk">Шалгах</button></div></div>`;
   draw();
   document.querySelectorAll('[data-pc]').forEach((b) => (b.onclick = () => { picked.push(+b.dataset.pc); draw(); }));

@@ -165,3 +165,10 @@ select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px 
 .inst-ic{display:inline-block;background:#ffd400;color:#000;border-radius:6px;padding:0 5px;font-weight:700}
 .inst-warn{background:#fdecea;border:2px solid #d93025;color:#5f1410;border-radius:12px;padding:10px;display:grid;gap:8px;font-size:14px;font-weight:600}
 .inst-en{color:#777;font-size:13px;font-weight:400}
+
+/* pinyin: тоглоом, картын ханзын дээр */
+.pz{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
+.pz .py{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;font-weight:400;color:var(--mut);line-height:1.2;margin-bottom:2px;white-space:nowrap}
+.opt .pz .py{font-size:15px}.mt .pz .py{font-size:12px}.pc .pz .py{font-size:12px}
+.fhp{font-size:22px;color:var(--mut);margin:-2px 0 6px}
+.fsp{font-size:15px;color:var(--mut);line-height:1.5;margin:2px 0 6px}.fsp u{text-decoration:none;background:#fff1a8;border-radius:6px;padding:0 4px}
