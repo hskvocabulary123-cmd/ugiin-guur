@@ -394,6 +394,8 @@ const preNote = b => soldOut(b)? SOLD_NOTE() : PRE_NOTE;
 const preTag = b => soldOut(b)? "Түр дууссан · урьдчилан захиалбал хамгийн түрүүнд хүргэнэ"+(PRE_DAYS()?" ("+PRE_DAYS()+" хоногт)":"") : "Захиалгаар"+(PRE_DAYS()?" · "+PRE_DAYS()+" хоногийн дотор хүргэнэ":"");
 const buyTxt = b => soldOut(b)? "Урьдчилан захиалах" : b.preorder? "Захиалах" : "Сагсанд нэмэх";
 const BANKS = () => ((S.banks&&S.banks.length)? S.banks : [S.bank]).filter(b=>b&&b.account);
+// 2026-12-18 (эзэн): QPay ажиллахгүй үед данс руу шилжүүлэх сонголт ГАРГАХГҮЙ. Буцааж асаах бол settings.bankFallback = true.
+const BANK_FB = () => S.bankFallback===true && BANKS().length>0;
 const bankNames = () => BANKS().map(b=>b.name).join(", ");
 const CITIES = ["Улаанбаатар","Налайх","Багануур","Архангай","Баян-Өлгий","Баянхонгор","Булган","Говь-Алтай","Говьсүмбэр","Дархан-Уул","Дорноговь","Дорнод","Дундговь","Завхан","Орхон","Өвөрхангай","Өмнөговь","Сүхбаатар","Сэлэнгэ","Төв","Увс","Ховд","Хөвсгөл","Хэнтий"];
 const app = document.getElementById("app");
@@ -901,7 +903,7 @@ async function qpayStart(btn, msg){
   if(!j.ok && j.error==="dup_id"){ const nid=orderId(); order.text=order.text.replace(order.id,nid); order.f.id=nid; order.id=nid; j = await qpost({action:"qpay_create", id:order.id, cart:order.cart, f:Object.assign({},order.f,{text:order.text})}); }
   if(j.ok && j.qr){ order.qp={qr:j.qr, urls:j.urls||[], total:j.total}; if(j.total) order.total=j.total; go("done"); qpayPoll(); return; }
   btn.disabled=false; btn.textContent="QPay-ээр төлөх";
-  qpFails=(qpFails||0)+1; msg.textContent="QPay одоогоор холбогдсонгүй. Хэдэн секунд хүлээгээд дахин дарна уу."+(BANKS().length?" Эсвэл доорх данс руу шилжүүлж болно.":" Болохгүй бол Facebook дээрх "+S.facebook+" руу бичээрэй."); if(BANKS().length && !order.bankFallback){ order.bankFallback=true; go("done"); }
+  qpFails=(qpFails||0)+1; msg.textContent="QPay одоогоор холбогдсонгүй. Хэдэн секунд хүлээгээд дахин дарна уу."+(BANK_FB()?" Эсвэл доорх данс руу шилжүүлж болно.":" Болохгүй бол хэдэн минутын дараа дахин оролдох эсвэл Facebook дээрх "+S.facebook+" руу бичээрэй."); if(BANK_FB() && !order.bankFallback){ order.bankFallback=true; go("done"); }
 }
 async function confirmPaid(payer){
   order.payer = payer;
