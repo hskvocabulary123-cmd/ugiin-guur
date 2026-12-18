@@ -82,7 +82,7 @@ function pyOfPiece(p) {
 function choiceQ(kind, w, rnd) {
   const ds = distractors(w);
   if (kind === 'mc') {
-    if (rnd() < 0.5) return { kind, w, prompt: `<div class="fh zh">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(meanings(o, 1)), ok: o.id === w.id, cls: 'txt' })) };
+    if (rnd() < 0.5) return { kind, w, prompt: `<div class="fh zh${zLen(w.h)}">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: esc(meanings(o, 1)), ok: o.id === w.id, cls: 'txt' })) };
     return { kind, w, prompt: `<div class="fm">${esc(meanings(w, 2))}</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: pzH(o.h, o.p), ok: o.id === w.id, cls: 'zh' })) };
   }
   if (kind === 'listen') return { kind, w, audio: true, prompt: `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`, opts: shuffle([w, ...ds]).map((o) => ({ html: pzH(o.h, o.p), ok: o.id === w.id, cls: 'zh' })) };

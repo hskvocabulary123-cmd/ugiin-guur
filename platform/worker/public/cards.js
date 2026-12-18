@@ -131,14 +131,14 @@ function showCard() {
   FC.card = { it, w }; FC.flipped = false; FC.picked = null;
   const tag = `<span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span>${it.isNew ? ' <span class="pill on">Шинэ</span>' : ''}`;
   let front = '', opts = null;
-  if (it.type === 'A') front = `<div class="fh zh">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button>`;
+  if (it.type === 'A') front = `<div class="fh zh${zLen(w.h)}">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button>`;
   else if (it.type === 'B') front = `<div class="fm">${esc(meanings(w))}</div><div class="small">${esc(w.s.map((s) => POS[s.pos] || s.pos).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</div>`;
   else if (it.type === 'C') { front = `<div class="fp">${esc(w.p)}</div><div class="small">Аль ханз вэ?</div>`; opts = shuffle([w, ...distractors(w)]); }
   else if (it.type === 'D') { front = `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`; opts = shuffle([w, ...distractors(w)]); }
   else if (it.type === 'E') { const s = exampleWith(w); front = blankHtml(w, s); opts = shuffle([w, ...distractors(w)]); }
   FC.opts = opts;
   app().innerHTML = `${progressBar()}<div class="card fc">${tag}<div class="front">${front}</div>
-    ${opts ? `<div class="opts">${opts.map((o, k) => `<button class="opt zh" data-opt="${k}">${it.type === 'C' ? `<span class="pz"><span class="py" data-pyr="${esc(o.p)}">&nbsp;</span>${esc(o.h)}</span>` : pzH(o.h, o.p)}</button>`).join('')}</div>` : ''}
+    ${opts ? `<div class="opts">${opts.map((o, k) => `<button class="opt zh" data-opt="${k}">${it.type === 'C' ? `<span class="pz${zLen(o.h)}"><span class="py" data-pyr="${esc(o.p)}">&nbsp;</span><span class="hz">${esc(o.h)}</span></span>` : pzH(o.h, o.p)}</button>`).join('')}</div>` : ''}
     <div id="back"></div></div><div id="acts">${opts ? '' : '<button class="btn" id="flip">Хариултыг харах</button>'}</div>`;
   prefetchAudio(w.id);
   if (FC.q[FC.i + 1]) prefetchAudio(FC.q[FC.i + 1].id);

@@ -101,7 +101,9 @@ function pyMask(z, zp, h) {
 
 // ---------- Дэлгэцэнд ----------
 // Товч/хавтан доторх ханз: дээр нь жижиг pinyin
-const pzH = (h, p) => `<span class="pz"><span class="py">${esc(p || '')}</span>${esc(h)}</span>`;
+// Урт нэр томьёонд (超高性能混凝土 гэх мэт) үсгийг жижигрүүлнэ
+const zLen = (h) => { const n = [...(h || '')].length; return n >= 7 ? ' l7' : n >= 5 ? ' l5' : n >= 3 ? ' l3' : ''; };
+const pzH = (h, p) => `<span class="pz${zLen(h)}"><span class="py">${esc(p || '')}</span><span class="hz">${esc(h)}</span></span>`;
 // Хоосон нөхөх өгүүлбэр: ханз + (үгийн хэсгийг нуусан) pinyin + монгол орчуулга
 function blankHtml(w, s) {
   const m = pyMask(s.z, s.zp, w.h);

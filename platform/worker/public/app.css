@@ -168,7 +168,16 @@ select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px 
 
 /* pinyin: тоглоом, картын ханзын дээр */
 .pz{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
-.pz .py{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;font-weight:400;color:var(--mut);line-height:1.2;margin-bottom:2px;white-space:nowrap}
+.pz .py{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;font-weight:400;color:var(--mut);line-height:1.2;margin-bottom:2px;white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%}
 .opt .pz .py{font-size:15px}.mt .pz .py{font-size:12px}.pc .pz .py{font-size:12px}
 .fhp{font-size:22px;color:var(--mut);margin:-2px 0 6px}
 .fsp{font-size:15px;color:var(--mut);line-height:1.5;margin:2px 0 6px}.fsp u{text-decoration:none;background:#fff1a8;border-radius:6px;padding:0 4px}
+/* урт үг дэлгэцнээс хальхгүй */
+.opts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.opts.one{grid-template-columns:minmax(0,1fr)}
+.match{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.opt,.mt,.pc{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.pz{max-width:100%}.pz .hz{max-width:100%;overflow-wrap:anywhere}
+.opt .pz.l3 .hz{font-size:26px}.opt .pz.l5 .hz{font-size:21px}.opt .pz.l7 .hz{font-size:17px}
+.mt .pz.l5 .hz{font-size:19px}.mt .pz.l7 .hz{font-size:16px}
+.opt .pz.l5 .py,.opt .pz.l7 .py{font-size:12px}
+.fh.l3{font-size:60px}.fh.l5{font-size:42px}.fh.l7{font-size:30px}
