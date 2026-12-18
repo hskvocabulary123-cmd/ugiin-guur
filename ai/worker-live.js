@@ -364,7 +364,9 @@ const META = {
   MAX_EVENTS: 5,              // нэг webhook дуудлагад боловсруулах мессежийн дээд тоо
   MAX_REPLY_CHARS: 1900,      // нэг мессежийн дээд урт (урт бол 2 хэсэгт хуваана)
   MAX_BODY_BYTES: 200000,
-  HUMAN_PAUSE_SEC: 10 * 60,   // админ бичих бүрт тухайн хүнд бот 10 минут чимээгүй (сүүлийн мессежээс тоолно)
+  HUMAN_PAUSE_SEC: 10 * 60,
+  // Business Suite-ийн автомат хариуны echo-г админ гэж тооцохгүй (жижиг үсгээр, эхлэлээр нь)
+  AUTOMATION_PREFIXES: ["сайн байна уу! 😊 «үгийн гүүр» hsk 3.0", "сайн байна уу? 😊🎄", "сайн байна уу! 😊 сэтгэгдэл"],   // админ бичих бүрт тухайн хүнд бот 10 минут чимээгүй (сүүлийн мессежээс тоолно)
   BOT_MID_TTL_SEC: 3600,      // ботын илгээсэн мессежийн id-г echo-оос ялгахад хадгалах хугацаа
   ECHO_WAIT_MS: 2500,         // echo ирэхэд ботын mid хадгалагдаж амжаагүй байж болох тул хүлээх
   RESUME_WORDS: ["#bot", "#бот"], // админ эдгээрийг бичвэл ботыг шууд дахин асаана
@@ -523,7 +525,11 @@ async function handleEcho(env, ev, msg, channel) {
     console.log(JSON.stringify({ evt: "dm_bot_resumed", channel }));
     return;
   }
-  if (msg.app_id && String(msg.app_id) === META.APP_ID) return;        // манай бот (Messenger)
+  if (msg.app_id && String(msg.app_id) === META.APP_ID) return;
+  if ((META.AUTOMATION_PREFIXES || []).some((p) => text.startsWith(p))) {
+    console.log(JSON.stringify({ evt: "dm_automation_echo_ignored", channel }));
+    return;
+  }        // манай бот (Messenger)
   if (await isBotEcho(env, user, msg)) return;
   await new Promise((r) => setTimeout(r, META.ECHO_WAIT_MS));          // Send API хариу хадгалагдаж амжаагүй байж болно
   if (await isBotEcho(env, user, msg)) return;
