@@ -239,16 +239,30 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function installCard() {
   if (isStandalone() || localStorage.ug_installed) return '';
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (installEvt) return `<div class="card inst"><b>📲 Утсандаа апп болгон суулгах</b><p class="small" style="margin:4px 0 0">Нүүр дэлгэцэд «Үгийн гүүр» дүрс гарч, апп шиг шууд нээгдэнэ.</p><button class="btn" onclick="installEvt&&installEvt.prompt()">Суулгах</button></div>`;
-  if (ios) return `<div class="card inst"><b>📲 iPhone-д апп болгон суулгах</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">
-    <li>Safari-гийн доод талын <b>«Хуваалцах»</b> товч <span style="font-size:20px">⬆️</span> (дөрвөлжин дээрээ сумтай) дээр дарна</li>
-    <li>Доош гүйлгээд <b>«Add to Home Screen»</b> <span style="font-size:18px">➕</span> гэснийг сонгоно</li>
-    <li>Баруун дээд буланд <b>«Add»</b> дарна</li></ol></div>`;
-  return `<div class="card inst"><b>📲 Утсандаа апп болгон суулгах</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">
-    <li>Chrome-ийн баруун дээд буланд байгаа <b>⋮</b> (гурван цэг) дээр дарна</li>
-    <li><b>«Add to Home screen»</b> эсвэл <b>«Install app»</b> гэснийг сонгоно</li>
-    <li><b>«Install / Add»</b> дарна</li></ol></div>`;
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const os = ios ? 'ios' : 'and';
+  const st = (n, t) => `<div class="inst-step"><span class="inst-n">${n}</span><p>${t}</p></div>`;
+  const en = (t) => ` <span class="inst-en">(${t})</span>`;
+  const iosSteps = st(1, 'Энэ хуудсыг <b>Safari</b> хөтчөөр нээнэ. Messenger, Instagram дотроос суулгах боломжгүй.')
+    + st(2, 'Дэлгэцийн доод талд байгаа <b>«Хуваалцах»</b> товч <span class="inst-ic">⬆️</span> (дөрвөлжин дээрээ сумтай) дээр дарна.')
+    + st(3, 'Гарч ирсэн цэсийг доош гүйлгээд <span class="inst-ic">➕</span> <b>«Нүүр дэлгэцэд нэмэх»</b>' + en('Add to Home Screen') + ' гэснийг дарна.')
+    + st(4, 'Баруун дээд буланд байгаа <b>«Нэмэх»</b>' + en('Add') + ' товчийг дарна.')
+    + st(5, 'Утасныхаа нүүр дэлгэц дээр гарч ирсэн <b>«Үгийн гүүр»</b> дүрсээр апп-аа нээнэ.')
+    + '<p class="small" style="margin:4px 0 0">Утасны хэл англи бол цэсэнд хаалтанд байгаа англи үгээр нь харагдана.</p>';
+  const andSteps = st(1, 'Энэ хуудсыг <b>Chrome</b> хөтчөөр нээнэ. Messenger, Instagram дотроос суулгах боломжгүй.')
+    + st(2, 'Баруун дээд буланд байгаа <span class="inst-ic">⋮</span> (босоо гурван цэг) дээр дарна.')
+    + st(3, '<b>«Апп суулгах»</b>' + en('Install app') + ' эсвэл <b>«Нүүр дэлгэцэд нэмэх»</b>' + en('Add to Home screen') + ' гэснийг дарна.')
+    + st(4, '<b>«Суулгах»</b>' + en('Install') + ' товчийг дарна.')
+    + st(5, 'Утасныхаа нүүр дэлгэц дээр гарч ирсэн <b>«Үгийн гүүр»</b> дүрсээр апп-аа нээнэ.')
+    + '<p class="small" style="margin:4px 0 0">Samsung-ийн өөрийн хөтөч (Samsung Internet) ашиглаж байвал: доод талын <b>☰</b> цэс → <b>«Хуудас нэмэх»</b>' + en('Add page to') + ' → <b>«Нүүр дэлгэц»</b>' + en('Home screen') + '.</p>'
+    + '<p class="small" style="margin:4px 0 0">Утасны хэл англи бол цэсэнд хаалтанд байгаа англи үгээр нь харагдана.</p>';
+  const inapp = !!window.UG_IAB;
+  return `<div class="card inst" data-os="${os}"><b style="font-size:17px">📲 Апп-ыг утсандаа суулгах заавар</b>
+    <p class="small" style="margin:4px 0 0">Суулгавал нүүр дэлгэцэд «Үгийн гүүр» дүрс гарч, жинхэнэ апп шиг шууд нээгдэнэ.</p>
+    ${inapp ? `<div class="inst-warn">⚠️ Та одоо Messenger/Instagram дотор байна. Эндээс апп суулгах боломжгүй. Эхлээд утасныхаа хөтчөөр (${ios ? 'Safari' : 'Chrome'}) нээнэ үү.<button class="btn" type="button" onclick="window.UG_IAB_GUIDE&&UG_IAB_GUIDE()">Хөтчөөр нээх заавар</button></div>` : ''}
+    ${installEvt && !inapp ? '<button class="btn" style="font-size:16px" onclick="installEvt&&installEvt.prompt()">📲 Шууд суулгах</button><p class="small" style="margin:0">Товч ажиллахгүй бол доорх алхмуудыг дагана уу.</p>' : ''}
+    <div class="inst-tabs"><button type="button" class="t-ios" onclick="this.closest('.inst').dataset.os='ios'">iPhone</button><button type="button" class="t-and" onclick="this.closest('.inst').dataset.os='and'">Android / Samsung</button></div>
+    <div class="inst-ios">${iosSteps}</div><div class="inst-and">${andSteps}</div></div>`;
 }
 
 function viewHome() {
@@ -272,7 +286,7 @@ function viewHome() {
     <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Флэш карт</b><small>Өдөр бүр давтах</small></a>
     <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small></a>
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small></a>
-    <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Streak, шагнал</small></a>
+    <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Тасралтгүй өдөр, шагнал</small></a>
     <a class="feat" href="#/library"><div class="ico">📚</div><b>Номууд</b><small>Танилцуулга, худалдаж авах</small></a>
   </div>${installCard()}${isAdm() ? '<a class="btn ghost" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}`;
 }
@@ -408,12 +422,27 @@ function viewAuth() {
   <div class="card"><b id="aT">Нэвтрэх</b>
   <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12">
     <div id="cRow"><label>Номын код</label><input id="cd" class="mono" placeholder="UG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="14" value="${esc(c)}">
-      <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код. Дараа нь ч энэ дугаар, кодоороо нэвтэрнэ.</p></div>
+      <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код. Дараа нь ч энэ дугаар, кодоороо нэвтэрнэ.</p>
+      <div class="codewarn-big">🔐 <b>Энэ код бол таны апп-д нэвтрэх код!</b> Утас солих, апп-аас гарах үед дахин хэрэг болно. Screenshot авах эсвэл тэмдэглэлдээ бичиж <b>заавал хадгалаарай</b>. Бусдад бүү өгөөрэй.</div></div>
     <div id="pRow" class="hide"><label>Нууц үг</label><input id="pw" type="password" autocomplete="current-password"></div>
     <button class="btn" id="bA">Нэвтрэх</button><div id="mA" class="msg"></div></form>
   <p class="small" style="margin:10px 0 0"><a href="#" id="tP">Нууц үгээр нэвтрэх</a></p></div>
   <a class="btn ghost" href="#/words" style="text-align:center;text-decoration:none">👀 50 үгийн үзүүлэн үзэх</a>
   <p class="small" style="margin-top:16px">Апп нь «Үгийн гүүр»-ийн ном худалдаж авсан хүнд зориулагдсан. Код байхгүй бол <a href="${SHOP}" target="_blank" rel="noopener">дэлгүүрээс</a> ном аваарай. Нэвтэрснээр <a href="/privacy.html">нууцлалын бодлого, нөхцөл</a>-ийг зөвшөөрнө.</p>`;
+}
+// Кодоор нэвтэрсний дараа кодоо хадгалахыг тод сануулах цонх
+function saveCodeDlg(phone, code) {
+  const w = document.createElement('div'); w.className = 'savecode';
+  w.innerHTML = `<div class="savecode-card"><div style="font-size:40px;line-height:1">🔐</div>
+    <h2>Нэвтрэх кодоо хадгалаарай!</h2>
+    <p>Дараа дахин нэвтрэхэд (утас солих, апп-аас гарах үед) яг энэ <b>утасны дугаар + код</b> хэрэг болно.</p>
+    <div class="savecode-box"><span>Утас</span><b>${esc(phone)}</b><span>Код</span><b class="mono">${esc(code)}</b></div>
+    <p class="small">📸 Одоо дэлгэцийн зураг (screenshot) аваарай, эсвэл тэмдэглэлдээ бичиж аваарай. Бусдад бүү өгөөрэй.</p>
+    <button class="btn ghost" id="scCopy" type="button">Кодыг хуулах</button>
+    <button class="btn" id="scOk" type="button">Хадгалсан ✓</button></div>`;
+  document.body.appendChild(w);
+  w.querySelector('#scCopy').onclick = () => { try { navigator.clipboard.writeText(code).then(() => toast('Хуулагдлаа')); } catch (_) {} };
+  w.querySelector('#scOk').onclick = () => w.remove();
 }
 function bindAuth() {
   let pw = false;
@@ -425,9 +454,11 @@ function bindAuth() {
     try {
       const r = pw ? await api('/api/auth/login', { phone: $('#ph').value, password: $('#pw').value, device_id: DEV })
         : await api('/api/auth/code', { phone: $('#ph').value, code: $('#cd').value, device_id: DEV });
-      if (!pw) { delete localStorage.ug_code; toast('🔐 Кодоо сайн хадгалаарай! Дараа нь энэ дугаар, кодоороо нэвтэрнэ.'); }
+      const usedCode = pw ? '' : $('#cd').value.trim().toUpperCase(), usedPhone = $('#ph').value.trim();
+      if (!pw) delete localStorage.ug_code;
       if (r.devices_signed_out) toast('Нэг аккаунтаар 2 төхөөрөмж орно. Хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
       await loadMe(); location.hash = '#/'; render();
+      if (usedCode) saveCodeDlg(usedPhone, usedCode);
     } catch (x) { const m = $('#mA'); m.textContent = tmsg(x); m.className = 'msg e'; $('#bA').disabled = false; }
   };
 }
