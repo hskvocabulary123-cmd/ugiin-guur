@@ -181,3 +181,11 @@ select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px 
 .mt .pz.l5 .hz{font-size:19px}.mt .pz.l7 .hz{font-size:16px}
 .opt .pz.l5 .py,.opt .pz.l7 .py{font-size:12px}
 .fh.l3{font-size:60px}.fh.l5{font-size:42px}.fh.l7{font-size:30px}
+/* Ханзны зурлагын дараалал */
+.sk-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.sk-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}.sk-tabs .chip{font-size:20px;padding:4px 12px}.sk-tabs .chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.sk-box{position:relative;width:220px;height:220px;margin:0 auto}.sk-box>.sk-grid,.sk-box>#sk-w{position:absolute;inset:0}
+.sk-msg{text-align:center;min-height:18px;margin-top:6px}
+.sk-acts{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.sk-steps{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+.sk-step{position:relative;width:52px;height:66px;text-align:center}.sk-step svg{position:absolute;left:0;top:0}.sk-step small{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--mut)}
