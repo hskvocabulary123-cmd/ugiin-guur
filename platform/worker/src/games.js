@@ -87,15 +87,45 @@ const LB_SQL = `SELECT l.id, l.nickname, l.avatar, ph.v AS photo_v, SUM(p.points
    LEFT JOIN learner_photos ph ON ph.learner_id = l.id
   WHERE p.date >= ?1 AND p.date < ?2 AND u.disabled_at IS NULL
   GROUP BY l.id HAVING SUM(p.points) > 0 ORDER BY points DESC, MIN(p.date) LIMIT ?3`;
-export async function leaderboard(request, env, user) {
-  const lid = +new URL(request.url).searchParams.get('learner_id') || 0;
-  const ws = weekStart(), pws = weekStart(Date.now() - 7 * 86400e3);
+// Чансааг хэрэглэгч бүрд дахин тооцвол бүх суралцагчийн оноог уншина (D1-ийн өдрийн унших хязгаар).
+// Тиймээс 5 минутад нэг л удаа тооцоод meta('lb_cache')-д хадгална (+ isolate-ийн санах ой).
+// Нээсэн хүний өөрийн оноо, байрыг үргэлж шууд (≤7 мөр уншиж) харуулна.
+const LB_TTL = 5 * 60e3;
+let lbMem = null;
+async function lbData(env) {
+  const now = Date.now(), ws = weekStart();
+  const fresh = (c) => c && c.ws === ws && now - c.at < LB_TTL;
+  if (fresh(lbMem)) return lbMem;
+  const m = await env.DB.prepare("SELECT v FROM meta WHERE k = 'lb_cache'").first();
+  if (m) { try { const c = JSON.parse(m.v); if (fresh(c)) return (lbMem = c); } catch {} }
+  const pws = weekStart(now - 7 * 86400e3);
   const [cur, prev] = await env.DB.batch([
-    env.DB.prepare(LB_SQL).bind(ws, '9999-12-31', 20),
+    env.DB.prepare(LB_SQL).bind(ws, '9999-12-31', 21),
     env.DB.prepare(LB_SQL).bind(pws, ws, 3),
   ]);
+  const pick = (x) => ({ id: x.id, nickname: x.nickname, avatar: x.avatar, photo_v: x.photo_v, points: x.points });
+  lbMem = { at: now, ws, pws, cur: cur.results.map(pick), prev: prev.results.map(pick) };
+  await env.DB.prepare("INSERT INTO meta(k, v) VALUES('lb_cache', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(lbMem)).run();
+  return lbMem;
+}
+export async function leaderboard(request, env, user) {
+  const lid = +new URL(request.url).searchParams.get('learner_id') || 0;
+  const c = await lbData(env);
+  let cur = c.cur.map((x) => ({ ...x }));
+  const own = lid && (await ownLearner(env, user, lid));
+  if (own) {
+    const t = await env.DB.prepare('SELECT COALESCE(SUM(points), 0) AS p FROM learning_progress WHERE learner_id = ?1 AND date >= ?2').bind(lid, c.ws).first();
+    const mine = cur.find((x) => x.id === lid);
+    if (mine) mine.points = t.p;
+    else if (t.p > 0) {
+      const ph = await env.DB.prepare('SELECT v FROM learner_photos WHERE learner_id = ?1').bind(lid).first();
+      cur.push({ id: lid, nickname: own.nickname, avatar: own.avatar, photo_v: ph ? ph.v : null, points: t.p });
+    }
+    cur = cur.filter((x) => x.points > 0).sort((a, b) => b.points - a.points);
+  }
+  cur = cur.slice(0, 20);
   const first = (s) => String(s || '').trim().split(/\s+/)[0].slice(0, 12);
   const adm = user.role === 'admin';
   const row = (x, i) => ({ rank: i + 1, nickname: first(x.nickname), avatar: x.avatar || '🐼', photo: x.photo_v ? `/api/photo/${x.id}?v=${x.photo_v}` : null, points: x.points, me: x.id === lid, ...(adm ? { lid: x.id } : {}) });
-  return json({ week_start: ws, top: cur.results.map(row), prev: { week_start: pws, top: prev.results.map(row) } });
+  return json({ week_start: c.ws, top: cur.map(row), prev: { week_start: c.pws, top: c.prev.map(row) } });
 }
