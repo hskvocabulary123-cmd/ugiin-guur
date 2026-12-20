@@ -137,7 +137,7 @@ function showCard() {
   else if (it.type === 'D') { front = `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`; opts = shuffle([w, ...distractors(w)]); }
   else if (it.type === 'E') { const s = exampleWith(w); front = blankHtml(w, s); opts = shuffle([w, ...distractors(w)]); }
   FC.opts = opts;
-  app().innerHTML = `${progressBar()}<div class="card fc">${tag}<div class="front">${front}</div>
+  app().innerHTML = `${progressBar()}<div class="pyrow">${pyBtn()}</div><div class="card fc">${tag}<div class="front">${front}</div>
     ${opts ? `<div class="opts">${opts.map((o, k) => `<button class="opt zh" data-opt="${k}">${it.type === 'C' ? `<span class="pz${zLen(o.h)}"><span class="py" data-pyr="${esc(o.p)}">&nbsp;</span><span class="hz">${esc(o.h)}</span></span>` : pzH(o.h, o.p)}</button>`).join('')}</div>` : ''}
     <div id="back"></div></div><div id="acts">${opts ? '' : '<button class="btn" id="flip">Хариултыг харах</button>'}</div>`;
   prefetchAudio(w.id);

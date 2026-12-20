@@ -112,4 +112,18 @@ function blankHtml(w, s) {
     + `<div class="small">${esc(s.zm)}</div>`;
 }
 
+// Пиньинь нуух/харуулах (тоглоом, флэш картын асуултад). Хариулсны дараах тайлбарт үргэлж харагдана.
+const pyOn = () => (typeof localStorage === 'undefined' || localStorage.ug_py !== '0');
+const pyBtn = () => `<button type="button" class="pytog${pyOn() ? '' : ' off'}" data-pytog>${pyOn() ? '拼 Пиньинь харагдана' : '拼 Пиньинь нуусан'}</button>`;
+if (typeof document !== 'undefined') {
+  document.documentElement.classList.toggle('nopy', !pyOn());
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-pytog]')) return;
+    e.preventDefault();
+    localStorage.ug_py = pyOn() ? '0' : '1';
+    document.documentElement.classList.toggle('nopy', !pyOn());
+    document.querySelectorAll('[data-pytog]').forEach((b) => { b.outerHTML = pyBtn(); });
+  });
+}
+
 if (typeof module !== 'undefined') module.exports = { pySplit, pyAlign, pyParts, pyMask };

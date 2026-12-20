@@ -126,7 +126,7 @@ async function startGame(type) {
   try { await loadLevel(lv); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
   const rnd = type === 'daily' ? seeded(ubDateClient(Date.now()) + '|' + lv) : Math.random;
   const pool = poolOf(lv);
-  Object.assign(G, { type, lv, i: 0, score: 0, max: 0, t0: Date.now(), qs: [], done: false });
+  Object.assign(G, { type, lv, i: 0, score: 0, max: 0, t0: Date.now(), qs: [], done: false, missed: new Set() });
   if (type === 'match') { G.rounds = [pickN(pool, 5, rnd), pickN(pool, 5, rnd)]; G.max = 10; return showMatch(); }
   if (type === 'puzzle') { G.qs = pickN(pool.filter((w) => w.s.some((x) => x.z)), 30, rnd).map(puzzleQ).filter(Boolean).slice(0, 5); G.max = G.qs.length;
     if (!G.max) { app().innerHTML = '<div class="empty">Энэ толинд жишээ өгүүлбэр байхгүй тул өгүүлбэр угсрах тоглоом тоглох боломжгүй. Өөр тоглоом сонгоно уу.<br><a class="more" href="#/games">Буцах</a></div>'; return; }
@@ -145,8 +145,8 @@ function startTimer() { stopTimer(); G.timer = setInterval(() => { G.left--; con
 function stopTimer() { if (G.timer) clearInterval(G.timer); G.timer = null; }
 
 function gbar() {
-  if (G.type === 'timed') return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/games" style="flex:none;margin:0">✕</a><div class="timer">⏱️ <b id="tleft">${G.left}</b> с</div><span class="small" style="flex:none">✔ ${G.score}</span></div>`;
-  return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/games" style="flex:none;margin:0">✕</a><div class="bar" style="margin:0"><i style="width:${Math.round((G.i / G.max) * 100)}%"></i></div><span class="small" style="flex:none">${G.i}/${G.max}</span></div>`;
+  if (G.type === 'timed') return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/games" style="flex:none;margin:0">✕</a><div class="timer">⏱️ <b id="tleft">${G.left}</b> с</div><span class="small" style="flex:none">✔ ${G.score}</span></div><div class="pyrow">${pyBtn()}</div>`;
+  return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/games" style="flex:none;margin:0">✕</a><div class="bar" style="margin:0"><i style="width:${Math.round((G.i / G.max) * 100)}%"></i></div><span class="small" style="flex:none">${G.i}/${G.max}</span></div><div class="pyrow">${pyBtn()}</div>`;
 }
 
 function showQ() {
@@ -164,7 +164,7 @@ function answer(k) {
   const q = G.qs[G.i];
   if (q.answered) return; q.answered = true;
   const ok = q.opts[k].ok;
-  if (ok) G.score++;
+  if (ok) G.score++; else G.missed.add(q.w.id);
   if (G.type === 'timed') G.max++;
   document.querySelectorAll('[data-qo]').forEach((b) => { const o = q.opts[+b.dataset.qo]; if (o.ok) b.classList.add('ok'); else if (+b.dataset.qo === k) b.classList.add('bad'); b.disabled = true; });
   if (!q.audio) play(q.w.id, 0, q.w.h);
@@ -201,7 +201,7 @@ function showMatch() {
       document.querySelector(`[data-ml="${id}"]`).className = 'mt zh ok'; b.className = 'mt txt ok'; st.sel = null;
       if (st.done.size === r.length) { G.i++; setTimeout(showMatch, 600); }
     } else {
-      st.missed.add(st.sel); b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 500);
+      st.missed.add(st.sel); G.missed.add(st.sel); b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 500);
     }
   }));
 }
@@ -225,7 +225,7 @@ function showPuzzle(q) {
     if (picked.length !== q.parts.length) return toast('Бүх хэсгийг байрлуулна уу');
     const built = picked.map((i) => q.parts[i]).join('');
     const ok = built === q.parts.join('');
-    if (ok) G.score++;
+    if (ok) G.score++; else G.missed.add(q.w.id);
     $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Зөв хариулт:'}</div><div class="ex"><div class="z zh">${esc(q.s.z)}</div><div class="zp">${esc(q.s.zp)}</div></div>`;
     play(q.w.id, q.s.o, q.s.z);
     $('#acts').innerHTML = '<button class="btn" id="nx">Дараах →</button>';
@@ -243,12 +243,17 @@ async function finishGame() {
   try { r = await api('/api/quiz/result', { learner_id: S.learner.id, quiz_type: G.type, level: G.lv, score: Math.min(G.score, max), max_score: Math.min(max, 100), duration_s: dur }); }
   catch (e) { errMsg = e.message === 'daily_done' ? 'Өнөөдрийн сорилыг аль хэдийн хийсэн байна.' : tmsg(e); }
   const stars = r ? r.stars : (G.score / max >= 0.9 ? 3 : G.score / max >= 0.7 ? 2 : G.score / max >= 0.4 ? 1 : 0);
+  // Алдсан үгсийг карт давталтад нэмнэ (оноо, өдрийн зорилгод нөлөөлөхгүй)
+  let missedN = 0;
+  const missed = [...G.missed].filter((id) => Number.isInteger(id)).slice(0, 50);
+  if (missed.length) { try { missedN = (await api('/api/cards/missed', { learner_id: S.learner.id, ids: missed })).added; } catch {} }
   const fresh = r && S.qs ? r.achievements.filter((a) => a.got && !before.has(a.id)) : [];
   if (r) S.qs = null;
   app().innerHTML = `<div class="card hero done"><div style="font-size:54px">${starStr(stars)}</div>
     <h1>${stars === 3 ? 'Гайхалтай!' : stars === 2 ? 'Сайн байна!' : stars === 1 ? 'Болж байна!' : 'Дахин оролдоорой!'}</h1>
     <p class="sub">${gname(G.type)} · ${G.score}/${max} зөв${G.type === 'timed' ? ' · 60 секундэд' : ''}</p>
     ${r ? `<p><b>+${r.points} оноо</b></p>` : `<p class="msg e">${esc(errMsg)}</p>`}
+    ${missedN ? `<p class="small">🔁 Алдсан ${missedN} үгийг <a href="#/cards">флэш карт</a>-ын давталтад нэмлээ.</p>` : ''}
     ${fresh.length ? `<div class="newach">🎉 Шинэ шагнал: ${fresh.map((a) => `<span class="pill on">${a.icon} ${esc(a.name)}</span>`).join(' ')}</div>` : ''}
     ${G.type === 'daily' ? '' : `<button class="btn" id="again">🔁 Дахин тоглох</button>`}<a class="btn ghost" href="#/games" style="text-decoration:none">🎮 Тоглоомууд</a></div>`;
   const ag = $('#again'); if (ag) ag.onclick = () => startGame(G.type);

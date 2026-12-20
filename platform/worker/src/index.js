@@ -9,7 +9,7 @@ import { json, err, timingSafeEqual, readJson } from './util.js';
 import { currentUser, accessOf, register, login, codeLogin, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword, setPhoto, getPhoto } from './auth.js';
 import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
-import { cardsState, cardsReview } from './cards.js';
+import { cardsState, cardsReview, cardsMissed } from './cards.js';
 import { quizResult, quizSummary, leaderboard } from './games.js';
 
 const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9', 'mine', 'build', 'biz'];
@@ -207,11 +207,12 @@ export default {
         if (m === 'GET' && path === '/api/leaderboard') return leaderboard(request, env, user);
       }
       if (m === 'GET' || m === 'POST') {
-        if (path === '/api/cards/state' || path === '/api/cards/review') {
+        if (path === '/api/cards/state' || path === '/api/cards/review' || path === '/api/cards/missed') {
           // Флэш карт зөвхөн апп нээгдсэн (эсвэл админ) хэрэглэгчид
           if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
           if (m === 'GET' && path === '/api/cards/state') return cardsState(request, env, user);
           if (m === 'POST' && path === '/api/cards/review') return cardsReview(env, user, body);
+          if (m === 'POST' && path === '/api/cards/missed') return cardsMissed(env, user, body);
         }
       }
       const ph = path.match(/^\/api\/learners\/(\d+)\/photo$/);

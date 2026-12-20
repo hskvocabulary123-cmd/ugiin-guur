@@ -189,3 +189,9 @@ select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px 
 .sk-acts{display:flex;gap:8px;justify-content:center;margin-top:8px}
 .sk-steps{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
 .sk-step{position:relative;width:52px;height:66px;text-align:center}.sk-step svg{position:absolute;left:0;top:0}.sk-step small{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--mut)}
+.pyrow{display:flex;justify-content:flex-end;margin:-4px 0 8px}
+.pytog{font:inherit;font-size:13px;border:1px solid var(--line,#ddd);background:#fff;color:var(--g,#2f7d5b);border-radius:999px;padding:4px 12px;cursor:pointer}
+.pytog.off{background:#f3f3f3;color:var(--mut,#777)}
+/* Пиньинь нуусан үед: асуулт, сонголт, хэсгүүдийн пиньинь харагдахгүй (хариулсны дараах тайлбарт харагдана) */
+.nopy .front .fhp,.nopy .front .fsp,.nopy .opts .pz .py,.nopy .pieces .pz .py,.nopy .built .pz .py,.nopy .match .pz .py{visibility:hidden}
+.nopy .opt.ok .pz .py,.nopy .opt.bad .pz .py,.nopy .mt.ok .pz .py{visibility:visible}

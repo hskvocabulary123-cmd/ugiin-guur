@@ -108,3 +108,18 @@ export async function cardsReview(env, user, body) {
   const t = await env.DB.prepare('SELECT date, new_words, reviews, learned, points, goal_met FROM learning_progress WHERE learner_id = ?1 AND date = ?2').bind(l.id, today).first();
   return json({ ok: true, today: t, added_points: points, streak: await streakOf(env, l.id) });
 }
+
+// POST /api/cards/missed {learner_id, ids:[vocab_id]} — тоглоомд алдсан үгсийг өнөөдрийн давталтад оруулна.
+// Шинэ үг бол карт үүсгэнэ; үзсэн үг бол зөвхөн давтах цагийг одоо болгоно (зай, оноо, өдрийн ахиц өөрчлөгдөхгүй).
+export async function cardsMissed(env, user, body) {
+  const l = await ownLearner(env, user, body.learner_id);
+  if (!l) return err('learner', 404);
+  const ids = [...new Set(Array.isArray(body.ids) ? body.ids : [])];
+  if (!ids.length || ids.length > 50 || !ids.every((id) => Number.isInteger(id) && id >= 1 && id <= 30000)) return err('ids');
+  const now = sqlTime(Date.now());
+  await env.DB.batch(ids.map((id) => env.DB.prepare(
+    `INSERT INTO flashcard_progress(learner_id, vocab_id, card_type, due_at) VALUES(?1,?2,?3,?4)
+     ON CONFLICT(learner_id, vocab_id, card_type) DO UPDATE SET due_at = MIN(due_at, ?4)`
+  ).bind(l.id, id, CT, now)));
+  return json({ ok: true, added: ids.length });
+}

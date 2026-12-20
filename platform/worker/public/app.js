@@ -87,7 +87,9 @@ const hasApp = () => !!(S.me && (S.me.access.app || S.me.user.role === 'admin'))
 async function loadMe() {
   // Зөвхөн сервер «нэвтрээгүй» гэвэл нэвтрэх хуудас руу. Серверийн түр алдаанд хэрэглэгчийг гаргахгүй.
   try { S.me = await api('/api/me'); } catch (e) { if (e.message !== 'unauthorized') throw e; S.me = null; }
-  if (!S.me) return;
+  // Өмнө нь нэвтэрсэн төхөөрөмж гэнэт гарсан бол (өөр төхөөрөмжөөс нэвтэрсэн, хугацаа дууссан) шалтгааныг нь харуулна
+  if (!S.me) { if (localStorage.ug_in === '1') { S.signedOut = true; delete localStorage.ug_in; } return; }
+  localStorage.ug_in = '1'; S.signedOut = false;
   const ls = S.me.learners;
   const saved = +localStorage.ug_learner;
   S.learner = ls.find((l) => l.id === saved) || ls[0] || null;
@@ -421,9 +423,13 @@ async function renderLibrary() {
 
 function viewAuth() {
   const c = localStorage.ug_code || '';
+  const lp = localStorage.ug_phone || '';
   return `<h1 style="margin-top:20px">Үгийн гүүр</h1><p class="sub">HSK 1–9 · хятад хэл сурах апп</p>
+  ${S.signedOut ? `<div class="card" style="background:#fff8e1;border:1px solid #f0c36d"><b>ℹ️ Энэ төхөөрөмжөөс гарсан байна</b>
+    <p class="small" style="margin:6px 0 0">Нэг аккаунтаар зэрэг <b>2 төхөөрөмж</b> ашиглаж болно. Өөр (3 дахь) төхөөрөмжөөс нэвтрэхэд хамгийн удаан ашиглаагүй төхөөрөмж автоматаар гардаг, эсвэл нэвтрэлтийн хугацаа дууссан байж болно.</p>
+    <p class="small" style="margin:6px 0 0">Таны явц, оноо бүгд хадгалагдсан. Утасны дугаар, номын кодоороо дахин нэвтэрнэ үү.</p></div>` : ''}
   <div class="card"><b id="aT">Нэвтрэх</b>
-  <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12">
+  <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12" value="${esc(lp)}">
     <div id="cRow"><label>Номын код</label><input id="cd" class="mono" placeholder="UG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="14" value="${esc(c)}">
       <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код. Дараа нь ч энэ дугаар, кодоороо нэвтэрнэ.</p>
       <div class="codewarn-big">🔐 <b>Энэ код бол таны апп-д нэвтрэх код!</b> Утас солих, апп-аас гарах үед дахин хэрэг болно. Screenshot авах эсвэл тэмдэглэлдээ бичиж <b>заавал хадгалаарай</b>. Бусдад бүү өгөөрэй.</div></div>
@@ -459,6 +465,7 @@ function bindAuth() {
         : await api('/api/auth/code', { phone: $('#ph').value, code: $('#cd').value, device_id: DEV });
       const usedCode = pw ? '' : $('#cd').value.trim().toUpperCase(), usedPhone = $('#ph').value.trim();
       if (!pw) delete localStorage.ug_code;
+      localStorage.ug_phone = usedPhone;
       if (r.devices_signed_out) toast('Нэг аккаунтаар 2 төхөөрөмж орно. Хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
       await loadMe(); location.hash = '#/'; render();
       if (usedCode) saveCodeDlg(usedPhone, usedCode);
@@ -535,7 +542,7 @@ function bindMe() {
     try { await api('/api/auth/password', { old_password: $('#pOld').value, new_password: $('#pNew').value }); m.textContent = 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гаргалаа.'; m.className = 'msg ok'; $('#pOld').value = $('#pNew').value = ''; }
     catch (x) { m.textContent = x.message === 'credentials' ? 'Одоогийн нууц үг буруу байна.' : tmsg(x); m.className = 'msg e'; }
   };
-  $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.edits = null; S.words.clear(); location.hash = '#/'; render(); };
+  $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} delete localStorage.ug_in; S.signedOut = false; S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.edits = null; S.words.clear(); location.hash = '#/'; render(); };
 }
 
 // ---------- Router ----------
