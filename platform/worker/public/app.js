@@ -85,7 +85,8 @@ const accKey = () => (isAdm() ? 'adm' : ((S.me && S.me.access.levels) || []).joi
 const hasApp = () => !!(S.me && (S.me.access.app || S.me.user.role === 'admin'));
 
 async function loadMe() {
-  try { S.me = await api('/api/me'); } catch (e) { if (e.message === 'offline') throw e; S.me = null; }
+  // Зөвхөн сервер «нэвтрээгүй» гэвэл нэвтрэх хуудас руу. Серверийн түр алдаанд хэрэглэгчийг гаргахгүй.
+  try { S.me = await api('/api/me'); } catch (e) { if (e.message !== 'unauthorized') throw e; S.me = null; }
   if (!S.me) return;
   const ls = S.me.learners;
   const saved = +localStorage.ug_learner;
@@ -590,6 +591,11 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
 (async () => {
-  try { await loadMe(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+  try { await loadMe(); } catch (e) {
+    const msg = e.message === 'offline' ? T.offline : 'Апп түр засвартай байна. Таны мэдээлэл хадгалагдсан, хэсэг хугацааны дараа дахин оролдоно уу.';
+    app().innerHTML = `<div class="empty">${esc(msg)}<br><br><button class="btn" id="retry">Дахин оролдох</button></div>`;
+    $('#retry').onclick = () => location.reload();
+    return;
+  }
   render();
 })();
