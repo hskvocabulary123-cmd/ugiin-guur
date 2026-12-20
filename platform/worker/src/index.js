@@ -64,6 +64,10 @@ function isAdmin(request, env) {
 }
 
 // Админ бөөнөөр оруулах: {table, rows:[{...}], replace?:bool, meta?:{k:v}}. Зөвхөн зөвшөөрсөн хүснэгт, багана.
+// INSERT OR REPLACE-ийг бүү хэрэглэ: SQLite-д REPLACE = мөрийг УСТГААД дахин оруулна, тэгэхээр
+// ON DELETE CASCADE-ээр суралцагчийн flashcard_progress / favorites устаж, хүүхэд хүснэгтүүдийг бүтнээр
+// уншина (2026-12-20: импорт 48 сая мөр уншиж D1-ийн өдрийн 5 саяын хязгаарыг дүүргэсэн). Тиймээс upsert.
+const IMPORT_KEY = { hsk_levels: ['id'], products: ['id'], vocabulary: ['id'], vocab_senses: ['id'], example_sentences: ['id'], level_json: ['level', 'part'] };
 const IMPORT = {
   hsk_levels: ['id', 'name', 'ord', 'word_count'],
   products: ['id', 'title', 'unlocks_app', 'book_levels'],
@@ -78,13 +82,15 @@ async function adminImport(request, env) {
   try { body = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const stmts = [];
   if (typeof body.delete_level === 'string') stmts.push(env.DB.prepare('DELETE FROM level_json WHERE level = ?1').bind(body.delete_level));
-  if (body.meta) for (const [k, v] of Object.entries(body.meta)) stmts.push(env.DB.prepare('INSERT OR REPLACE INTO meta(k,v) VALUES(?1,?2)').bind(k, String(v)));
+  if (body.meta) for (const [k, v] of Object.entries(body.meta)) stmts.push(env.DB.prepare('INSERT INTO meta(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, String(v)));
   const cols = IMPORT[body.table];
   if (body.table && !cols) return json({ error: 'table' }, 400);
   const rows = Array.isArray(body.rows) ? body.rows : [];
   if (rows.length > 2000) return json({ error: 'too_many_rows' }, 400);
   if (cols) {
-    const sql = `INSERT OR REPLACE INTO ${body.table}(${cols.join(',')}) VALUES(${cols.map((_, i) => '?' + (i + 1)).join(',')})`;
+    const key = IMPORT_KEY[body.table], upd = cols.filter((c) => !key.includes(c));
+    const sql = `INSERT INTO ${body.table}(${cols.join(',')}) VALUES(${cols.map((_, i) => '?' + (i + 1)).join(',')})
+      ON CONFLICT(${key.join(',')}) DO ${upd.length ? 'UPDATE SET ' + upd.map((c) => `${c} = excluded.${c}`).join(', ') : 'NOTHING'}`;
     for (const r of rows) stmts.push(env.DB.prepare(sql).bind(...cols.map((c) => (r[c] === undefined ? null : r[c]))));
   }
   if (!stmts.length) return json({ ok: true, written: 0 });

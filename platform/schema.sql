@@ -209,3 +209,9 @@ CREATE TABLE IF NOT EXISTS access_log (
   at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS log_user ON access_log(user_id, at);
+-- vocab_id-аар хайх индексүүд: үг устгах/шинэчлэхэд FK шалгалт хүснэгтийг бүтнээр уншихгүй
+CREATE INDEX IF NOT EXISTS fc_vocab ON flashcard_progress(vocab_id);
+CREATE INDEX IF NOT EXISTS fav_vocab ON favorites(vocab_id);
+CREATE INDEX IF NOT EXISTS qq_vocab ON quiz_questions(vocab_id);
+CREATE INDEX IF NOT EXISTS va_vocab ON vocabulary_audio(vocab_id);
+CREATE INDEX IF NOT EXISTS va_sentence ON vocabulary_audio(sentence_id);
