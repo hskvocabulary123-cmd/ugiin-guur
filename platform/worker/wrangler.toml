@@ -19,3 +19,10 @@ run_worker_first = ["/audio/*"]
 
 # Нууц: HOOK_SECRET (Apps Script-тэй ижил, 32+ тэмдэгт). Тохируулаагүй бол hook хаалттай.
 
+# Өдөр бүрийн нөөц (src/backup.js): 19:00 UTC = УБ 03:00. R2 bucket: wrangler r2 bucket create ugiin-guur-backup
+[triggers]
+crons = ["0 19 * * *"]
+
+[[r2_buckets]]
+binding = "BACKUP"
+bucket_name = "ugiin-guur-backup"
