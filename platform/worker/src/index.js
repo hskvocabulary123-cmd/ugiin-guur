@@ -11,6 +11,7 @@ import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview, cardsMissed } from './cards.js';
 import { quizResult, quizSummary, leaderboard } from './games.js';
+import { runBackup, listBackups } from './backup.js';
 
 const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9', 'mine', 'build', 'biz'];
 
@@ -117,6 +118,11 @@ export default {
         if (!isAdmin(request, env)) return err('unauthorized', 401);
         await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
         return json({ ok: true, statements: SCHEMA.length });
+      }
+      // Нөөц: гараар ажиллуулах / жагсаалт (ADMIN_KEY)
+      if (path === '/api/admin/backup' && (m === 'POST' || m === 'GET')) {
+        if (!isAdmin(request, env)) return err('unauthorized', 401);
+        return json(m === 'POST' ? await runBackup(env) : await listBackups(env));
       }
       if (m === 'POST' && path === '/api/admin/import') {
         if (!isAdmin(request, env)) return err('unauthorized', 401);
@@ -227,5 +233,9 @@ export default {
       console.error(e);
       return err('server', 500);
     }
+  },
+  // Cron (wrangler.toml [triggers]): өдөр бүр нөөцлөнө
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runBackup(env).then((r) => console.log('backup', JSON.stringify(r))).catch((e) => console.error('backup failed', e)));
   },
 };
