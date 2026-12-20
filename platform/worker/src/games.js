@@ -47,10 +47,11 @@ export async function achievementsOf(env, lid) {
   const [q, lp, lr] = await env.DB.batch([
     env.DB.prepare("SELECT COUNT(*) AS plays, COALESCE(SUM(score = max_score), 0) AS perfect, COALESCE(SUM(quiz_type = 'daily'), 0) AS daily, COUNT(DISTINCT quiz_type) AS kinds FROM quiz_results WHERE learner_id = ?1").bind(lid),
     env.DB.prepare('SELECT COALESCE(SUM(points), 0) AS points, COUNT(*) AS days, COALESCE(MAX(new_words), 0) AS best_day FROM learning_progress WHERE learner_id = ?1 AND (reviews > 0 OR points > 0)').bind(lid),
-    env.DB.prepare("SELECT COUNT(*) AS learned, COUNT(*) AS seen FROM flashcard_progress WHERE learner_id = ?1 AND interval_days >= 7").bind(lid),
+    // Үзсэн, сурсан хоёрыг нэг уншилтаар (өмнө нь хоёр удаа бүтэн тоолдог байсан). Бодит мөрөөс тоолох тул зөрөхгүй.
+    env.DB.prepare('SELECT COUNT(*) AS seen, COALESCE(SUM(interval_days >= 7), 0) AS learned FROM flashcard_progress WHERE learner_id = ?1').bind(lid),
   ]);
   const Q = q.results[0], P = lp.results[0], L = lr.results[0];
-  const seen = (await env.DB.prepare('SELECT COUNT(*) AS n FROM flashcard_progress WHERE learner_id = ?1').bind(lid).first()).n;
+  const seen = L.seen;
   const A = [
     ['first_quiz', '🎯', 'Анхны тест', Q.plays >= 1],
     ['quiz10', '🏅', '10 тест', Q.plays >= 10],
