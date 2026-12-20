@@ -1,4 +1,4 @@
-// Ханзны зурлагын дараалал (зөвхөн HSK 1–9 үгэнд). Hanzi Writer (MIT) + hanzi-writer-data (Arphic PL, jsdelivr-ээс тэмдэгт бүрээр).
+// Ханзны зурлагын дараалал (HSK 1–9 ба мэргэжлийн толь бүх үгэнд). Hanzi Writer (MIT) + hanzi-writer-data (Arphic PL, jsdelivr-ээс тэмдэгт бүрээр).
 'use strict';
 (function () {
   const LIB = '/hanzi-writer.min.js?v=1';

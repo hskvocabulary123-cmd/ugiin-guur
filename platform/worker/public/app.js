@@ -371,7 +371,7 @@ async function viewWord(id) {
     <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">${w.g ? esc(w.g) : '№' + w.id}</span></div>
     <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
     ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div></div>
-  ${!l.term && window.strokeBlock ? strokeBlock(w.h) : ''}
+  ${window.strokeBlock ? strokeBlock(w.h) : ''}
   <div class="card">${w.s.map((s) => `<div class="sense">
       ${s.pos ? `<span class="pos"><span class="zh">${esc(s.pos)}</span> · ${esc(POS[s.pos] || '')}</span>` : ''}${s.sl !== w.lv ? ` <span class="badge b${lvCls(s.sl)}">${lvName(s.sl)}</span>` : ''}
       <div class="mn">${esc(s.mn)}</div>${s.en ? `<div class="small" style="margin:2px 0 4px">🇬🇧 ${esc(s.en)}</div>` : ''}${s.e ? `<div>${esc(s.e)}</div>` : ''}
@@ -380,7 +380,7 @@ async function viewWord(id) {
       ${s.n ? `<div class="note">ℹ️ ${esc(s.n)}</div>` : ''}
       ${isAdm() ? `<div class="adm-ed" id="ed-${w.id}-${s.o}"><button class="btn sm ghost" data-edsense="${w.id}:${s.o}">✎ Засах</button>${s.ed ? ' <span class="pill">✎ засварласан</span>' : ''}</div>` : ''}</div>`).join('')}</div>
   `;
-  if (!l.term && window.mountStrokes) mountStrokes();
+  if (window.mountStrokes) mountStrokes();
 }
 
 function viewSoon() {
