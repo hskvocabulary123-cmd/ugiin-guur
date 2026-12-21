@@ -21,10 +21,10 @@
   };
   const grid = (sz) => `<svg class="sk-grid" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100" stroke="#e9c9c4" stroke-width=".6" stroke-dasharray="2 2" fill="none"/><rect x=".5" y=".5" width="99" height="99" fill="none" stroke="#d9a59d" stroke-width="1"/></svg>`;
 
-  // Алхам бүрийн жижиг зураг: өмнөх зурлагууд хар, шинэ зурлага улаан
+  // Алхам бүрийн жижиг зураг: өмнөх зурлагууд цэнхэр, шинэ зурлага улаан (харанхуй горимд ч харагдана)
   function steps(d) {
     const T = 'translate(0,900) scale(1,-1)';
-    return d.strokes.map((_, i) => `<div class="sk-step">${grid(52)}<svg viewBox="0 0 1024 1024" width="52" height="52"><g transform="${T}">${d.strokes.map((p, j) => `<path d="${p}" fill="${j < i ? '#333' : j === i ? '#e5484d' : '#e6e6e6'}"/>`).join('')}</g></svg><small>${i + 1}</small></div>`).join('');
+    return d.strokes.map((_, i) => `<div class="sk-step">${grid(52)}<svg viewBox="0 0 1024 1024" width="52" height="52"><g transform="${T}">${d.strokes.map((p, j) => `<path d="${p}" fill="${j < i ? '#2f6fe0' : j === i ? '#e5484d' : '#d6d6d6'}"/>`).join('')}</g></svg><small>${i + 1}</small></div>`).join('');
   }
 
   window.strokeBlock = (word) => {
@@ -58,7 +58,7 @@
     document.getElementById('sk-steps').innerHTML = steps(d);
     cur.writer = HW.create(wEl, ch, {
       width: 220, height: 220, padding: 12, showOutline: true,
-      strokeColor: '#1d2b26', outlineColor: '#e3e3e3', highlightColor: '#e5484d', drawingColor: '#2f7d5b',
+      strokeColor: '#2f6fe0', outlineColor: '#d6d6d6', highlightColor: '#e5484d', drawingColor: '#1f9d66',
       strokeAnimationSpeed: 1, delayBetweenStrokes: 260,
       charDataLoader: (c, ok, no) => charData(c).then(ok, no),
     });

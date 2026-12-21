@@ -295,6 +295,10 @@ function viewHome() {
 }
 
 const W = { lv: '1', q: '', shown: 50 };
+// Үзсэн үгсийн түүх: зөвхөн энэ утсанд (localStorage), сервер, AI ашиглахгүй
+const HIST_MAX = 300;
+function histGet() { try { const a = JSON.parse(localStorage.ug_hist || '[]'); return Array.isArray(a) ? a.filter((x) => Number.isInteger(x)) : []; } catch (e) { return []; } }
+function histAdd(id) { try { localStorage.ug_hist = JSON.stringify([id, ...histGet().filter((x) => x !== id)].slice(0, HIST_MAX)); } catch (e) { /* дүүрсэн бол алгасна */ } }
 function wordRow(w, q, extraLv) {
   const s0 = w.s[0] || {};
   const mn = w.s.map((s) => s.mn).filter(Boolean).join('; ');
@@ -308,10 +312,10 @@ function wordRow(w, q, extraLv) {
 
 async function viewWords(qs) {
   if (qs.has('lv')) W.lv = qs.get('lv');
-  if (!hasApp() && W.lv !== 'fav') W.lv = 'demo';
-  if (hasApp() && !['all', 'fav'].includes(W.lv) && !lvOpen(W.lv)) W.lv = openLevels().length > 1 ? 'all' : openLevels()[0];
+  if (!hasApp() && W.lv !== 'fav' && W.lv !== 'hist') W.lv = 'demo';
+  if (hasApp() && !['all', 'fav', 'hist'].includes(W.lv) && !lvOpen(W.lv)) W.lv = openLevels().length > 1 ? 'all' : openLevels()[0];
   const ol = LEVELS.filter((l) => lvOpen(l.id));
-  const chips = (hasApp() ? [...(ol.length > 1 ? [['all', 'Бүгд']] : []), ...ol.map((l) => [l.id, l.name])] : [['demo', 'Үзүүлэн (50)']]).concat(S.learner ? [['fav', '❤ Дуртай']] : []);
+  const chips = (hasApp() ? [...(ol.length > 1 ? [['all', 'Бүгд']] : []), ...ol.map((l) => [l.id, l.name])] : [['demo', 'Үзүүлэн (50)']]).concat(S.learner ? [['fav', '❤ Дуртай']] : []).concat([['hist', '🕘 Үзсэн']]);
   app().innerHTML = `${hasApp() ? '' : lockBanner()}<div class="search">
     <input id="q" type="search" placeholder="Хайх: 你好 · nihao · nǐhǎo · сайн байна уу" value="${esc(W.q)}" autocomplete="off" enterkeyhint="search">
     <div class="chips">${chips.map(([k, n]) => `<button class="chip ${W.lv === k ? 'on' : ''}" data-lv="${k}">${n}</button>`).join('')}</div></div>
@@ -326,8 +330,10 @@ async function fillWords() {
   const seq = ++fillSeq, res = $('#res');
   if (!res) return;
   let want;
-  if (W.lv === 'all' || W.lv === 'fav') want = levelsAvail();
+  if (W.lv === 'all' || W.lv === 'fav' || W.lv === 'hist') want = levelsAvail();
   else want = [W.lv];
+  if (W.lv === 'hist' && !W.q) want = [...new Set(histGet().map((id) => (lvOfId(id) || {}).id).filter((x) => x && (lvOpen(x) || !hasApp())))].map((x) => (hasApp() ? x : 'demo'));
+  if (W.lv === 'hist' && !hasApp()) want = ['demo'];
   if (W.lv === 'fav' && !W.q && hasApp()) want = [...new Set([...S.favs].map((id) => (lvOfId(id) || {}).id).filter((x) => x && lvOpen(x)))];
   const pending = want.filter((l) => !S.byLevel[l]);
   if (pending.length) {
@@ -340,21 +346,23 @@ async function fillWords() {
   let rows = [];
   const seen = new Set();
   for (const l of want) for (const { id, x } of S.byLevel[l] || []) {
-    if (W.lv === 'all' || W.lv === 'fav') { if (seen.has(id)) continue; seen.add(id); rows.push({ id, ex: null }); }
+    if (W.lv === 'all' || W.lv === 'fav' || W.lv === 'hist') { if (seen.has(id)) continue; seen.add(id); rows.push({ id, ex: null }); }
     else rows.push({ id, ex: x ? l : null });
   }
   if (W.lv === 'fav') { const order = [...S.favs]; rows = order.filter((id) => S.words.has(id)).map((id) => ({ id, ex: null })); }
+  if (W.lv === 'hist') rows = histGet().filter((id) => S.words.has(id)).map((id) => ({ id, ex: null }));
   const m = matcher(W.q);
   if (m) {
     rows = rows.map((r) => ({ ...r, sc: m(S.words.get(r.id)) })).filter((r) => r.sc > 0);
     rows.sort((a, b) => b.sc - a.sc || a.id - b.id);
   }
   const total = rows.length;
-  const head = `<div class="count">${W.q ? `«${esc(W.q)}» — ` : ''}${total.toLocaleString('en')} үг</div>`;
-  if (!total) { res.innerHTML = head + `<div class="empty">${W.lv === 'fav' && !W.q ? 'Дуртай үг алга. Үгийн хажуугийн ♡ товчийг дараарай.' : 'Үг олдсонгүй.'}</div>`; return; }
+  const head = `<div class="count">${W.q ? `«${esc(W.q)}» — ` : ''}${total.toLocaleString('en')} үг${W.lv === 'hist' && total ? ' · <button class="linkbtn" id="hclr">Түүх цэвэрлэх</button>' : ''}</div>`;
+  if (!total) { res.innerHTML = head + `<div class="empty">${W.lv === 'fav' && !W.q ? 'Дуртай үг алга. Үгийн хажуугийн ♡ товчийг дараарай.' : W.lv === 'hist' && !W.q ? 'Одоохондоо үзсэн үг алга. Үг дээр дарж үзэхэд энд хадгалагдана.' : 'Үг олдсонгүй.'}</div>`; return; }
   res.innerHTML = head + rows.slice(0, W.shown).map((r) => wordRow(S.words.get(r.id), W.q, r.ex)).join('') +
     (total > W.shown ? `<button class="more" id="more">Дахиад харах (${(total - W.shown).toLocaleString('en')})</button>` : '');
   const mb = $('#more'); if (mb) mb.onclick = () => { W.shown += 100; fillWords(); };
+  const hc = $('#hclr'); if (hc) hc.onclick = () => { if (confirm('Үзсэн үгсийн түүхийг цэвэрлэх үү?')) { localStorage.removeItem('ug_hist'); fillWords(); } };
 }
 
 async function viewWord(id) {
@@ -368,6 +376,7 @@ async function viewWord(id) {
   const w = S.words.get(id);
   if (!w) { app().innerHTML = `${lockBanner()}<div class="empty">🔒 Энэ үг таны авсан номонд ороогүй байна (${esc(l.name)}).<br><a class="more" href="#/library">Ном үзэх →</a></div>`; return; }
   const fav = S.favs.has(id);
+  histAdd(id);
   prefetchAudio(id);
   app().innerHTML = `<a class="back" href="javascript:history.back()">← Буцах</a>
   <div class="card hero"><div class="h zh">${esc(w.h)}</div><div class="p">${esc(w.p)}</div>
@@ -596,7 +605,7 @@ document.addEventListener('click', (e) => {
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); return toggleFav(+f.dataset.fav); }
   const c = e.target.closest('[data-lv]'); if (c) { W.lv = c.dataset.lv; W.shown = 50; document.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === c)); fillWords(); }
 });
-window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
+window.addEventListener('hashchange', () => { const a = document.getElementById('app'); if (a) a.scrollTop = 0; window.scrollTo(0, 0); render(); });
 (async () => {
   try { await loadMe(); } catch (e) {
     const msg = e.message === 'offline' ? T.offline : 'Апп түр засвартай байна. Таны мэдээлэл хадгалагдсан, хэсэг хугацааны дараа дахин оролдоно уу.';
