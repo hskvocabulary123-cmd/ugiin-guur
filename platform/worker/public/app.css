@@ -200,3 +200,34 @@ select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px 
 .nopy .opt.ok .pz .py,.nopy .opt.bad .pz .py,.nopy .mt.ok .pz .py{visibility:visible}
 
 .linkbtn{border:0;background:none;padding:0;color:var(--g);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+
+/* Харанхуй горим: утас харанхуй горимд байхад апп өөрөө харанхуй болно (хөтөч албадан харлуулахгүй) */
+@media (prefers-color-scheme:dark){
+:root{--g:#5cc794;--g2:#1d3b2e;--ink:#e9f0ed;--mut:#a3b3ac;--bg:#0f1513;--card:#1a2321;--line:#2e3a36;--red:#ff6b6f}
+.card,.stat,.feat,.word{box-shadow:none}
+.btn,.tabs button.on,.sk-tabs .chip.on,.inst-n,.inst[data-os=ios] .t-ios,.inst[data-os=and] .t-and{background:#2f7d5b;color:#fff}
+.btn.ghost,.tabs button,.pill,.more,.bar,.ibtn,.ex{background:#25302d;color:var(--ink)}
+.ibtn.big{background:var(--g2)}
+.pill.on{background:var(--g2);color:var(--g)}
+input,select,textarea,.chip,.opt,.mt,.pc,.ach,.pytog,.inst-tabs button{background:#1a2321;color:var(--ink);border-color:var(--line)}
+.inst-tabs button{border-color:#2f7d5b;color:var(--g)}
+.pytog.off{background:#25302d;color:var(--mut)}
+.chip.on{background:var(--ink);color:#0f1513;border-color:var(--ink)}
+.nav{background:#141b19}
+.toast{background:#e9f0ed;color:#0f1513}
+.pos{background:#3a2e14;color:#f5c97a}
+.soon,.banner{background:#3a2e14;color:#f5dca8}.banner a{color:#ffd27a}
+mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
+.today .streak{background:#3a2610;color:#ffae6b}
+.opt.ok,.mt.ok{background:#173a26;border-color:#2f9e5b}.opt.bad,.mt.bad{background:#3d1a1b;border-color:var(--red)}
+.verdict.ok{color:#4fd08a}
+.mt.sel{background:#16303d;border-color:var(--l5)}.built .pc{background:#16303d;border-color:#2b5a73}
+.daily{background:linear-gradient(135deg,#2e2614,#3a2a14)}
+.note-buy{background:#17291f;border-color:#2b4a37}
+.avatar,.av-img,.pd-av{background:#3a2e14}
+.codewarn-big,.inst-warn{background:#3d1a1b;color:#ffd6d3}
+.inst-en{color:#a3b3ac}
+.lv.l3,.b3{color:#3b3204}
+[style*="background:#fff8e1"]{background:#3a2e14!important;color:var(--ink)}
+[style*="background:#f6faf8"]{background:#25302d!important}
+}
