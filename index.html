@@ -835,6 +835,13 @@ function iabSteps(ios){
     ["3","Сайт ", "Chrome", " хөтөч дээр нээгдэнэ. Тэндээс захиалгаа хийж, төлбөрөө төлнө.","","",""]
   ];
 }
+function appLink(u){
+  /* Android-ийн in-app браузерт bank:// холбоос ажилладаггүй тул intent:// хэлбэрт хувиргана */
+  if(!(IAB && IS_ANDROID)) return u;
+  const m=/^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(u||"");
+  if(!m || /^(https?|intent)$/i.test(m[1])) return u;
+  return "intent://"+m[2]+"#Intent;scheme="+m[1]+";end";
+}
 function iabGuide(){
   if(document.querySelector(".iabguide")) return;
   let ios=IS_IOS || !IS_ANDROID;
