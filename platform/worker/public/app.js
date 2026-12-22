@@ -441,9 +441,17 @@ async function loadBooks() {
   if (!BOOKS) BOOKS = await fetch('/books/books.json?v=2').then((r) => r.json());
   return BOOKS;
 }
+// HSK 3.0-ийн үнэгүй материал: зөвхөн шалгалт зохион байгуулагчийн (chinesetest.cn) албан ёсны холбоос
+const FREE_HSK = [
+  ['📘', 'Шалгалтын хөтөлбөр', 'Бүх түвшний үг, ханз, дүрмийн жагсаалт · PDF, хятад хэлээр', 'https://hsk.cn-bj.ufileos.com/3.0/%E6%96%B0%E7%89%88HSK%E8%80%83%E8%AF%95%E5%A4%A7%E7%BA%B21219.pdf'],
+  ['📝', 'Жишиг даалгавар', 'Шинэ шалгалтын жишээ асуултууд · ZIP файл', 'https://hsk-sample-1409982902.cos.ap-beijing.myqcloud.com/HSK3.0.zip'],
+  ['💻', 'Шалгалтыг онлайнаар туршиж үзэх', 'Албан ёсны туршилтын хуудас', 'https://hsk3demo-intl.chinesetest.cn/'],
+];
+const freeHsk = () => `<div class="card free"><b class="bkt">🎁 HSK 3.0 үнэгүй татах</b><div class="small">HSK шалгалтын албан ёсны сайт chinesetest.cn-ийн материал</div>
+  ${FREE_HSK.map(([i, t, d, u]) => `<a class="frow" href="${u}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${i}</span><span class="ft"><b>${t}</b><small>${d}</small></span><span class="arr" aria-hidden="true">›</span></a>`).join('')}</div>`;
 function viewLibrary() {
   setTimeout(renderLibrary, 0);
-  return `<h1>Номууд</h1><p class="sub">«Үгийн гүүр» хэвлэмэл номууд</p><div id="bkList"><div class="card small">Ачаалж байна…</div></div>`;
+  return `<h1>Номууд</h1><p class="sub">«Үгийн гүүр» хэвлэмэл номууд</p><div id="bkList"><div class="card small">Ачаалж байна…</div></div>${freeHsk()}`;
 }
 async function renderLibrary() {
   const el = $('#bkList'); if (!el) return;
