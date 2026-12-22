@@ -1,95 +1,122 @@
-// Messenger / Instagram / Facebook доторх браузерээс орвол утасны хөтөч (Safari/Chrome)-өөр нээх заавар үзүүлнэ.
-// iOS дээр эдгээр апп Safari руу автоматаар шилжүүлэхийг хаадаг тул улаан мөр + «Заавар» цонх л найдвартай.
+// Messenger / Instagram / Facebook доторх цонхноос утасны жинхэнэ хөтөч (Safari/Chrome) руу гаргах туслах.
+//  Android: intent:// — нэг товчоор Chrome нээгдэнэ.
+//  iPhone + Meta-гийн апп: Safari руу автоматаар шилжихийг Meta хаадаг (x-safari-https ч ажиллахгүй),
+//    тиймээс «Холбоос хуулах» → Safari-д буулгах, эсвэл ⋯ цэс.
+//  iPhone + бусад апп (Viber, Telegram …): x-safari-https:// оролдоод, болохгүй бол заавар.
+// Холбоост номын код, утасны дугаар (мэдэгдэж байвал) хамт явна: шинэ хөтөч дээр дахин бичих шаардлагагүй.
 (function () {
   var UA = navigator.userAgent || '';
   var android = /Android/i.test(UA);
   var ios = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
-  var iab = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|LightSpeed|Instagram|Line\/|KAKAOTALK|musical_ly|TikTok|BytedanceWebview/i.test(UA)
+  var meta = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|LightSpeed|Instagram|Barcelona/i.test(UA);
+  var iab = meta || /Line\/|KAKAOTALK|Viber|musical_ly|TikTok|BytedanceWebview/i.test(UA)
     || (ios && !navigator.standalone && !/Safari\//.test(UA))
     || (android && /; wv\)/.test(UA));
+
+  // Код, утсыг агуулсан холбоос (app.js мөн ашиглана)
+  function handoff() {
+    var L = localStorage, code = '', ph = '';
+    try { code = L.ug_code || (window.UG_MYCODE && window.UG_MYCODE()) || ''; ph = L.ug_phone || ''; } catch (_) {}
+    var base = location.origin + '/#/';
+    return code ? base + '?code=' + encodeURIComponent(code) + (ph ? '&ph=' + encodeURIComponent(ph) : '') : base;
+  }
+  window.UG_HANDOFF = handoff;
   if (!iab) return;
   window.UG_IAB = true;
-  var name = /Instagram/i.test(UA) ? 'Instagram' : /Messenger|LightSpeed|FB_IAB\/MESSENGER/i.test(UA) ? 'Messenger' : /FBAN|FBAV|FB_IAB|FB4A/i.test(UA) ? 'Facebook' : 'Энэ апп';
-  var BR = ios || !android ? 'Safari' : 'Chrome';
+  var name = /Instagram/i.test(UA) ? 'Instagram' : /Messenger|LightSpeed|FB_IAB\/(MESSENGER|Orca)/i.test(UA) ? 'Messenger' : meta ? 'Facebook' : /Viber/i.test(UA) ? 'Viber' : 'Энэ апп';
+  var BR = android ? 'Chrome' : 'Safari', BY = android ? 'Chrome-оор' : 'Safari-аар';
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function toast(m) { var t = el('div', 'ig-toast', m); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2000); }
-  function copy(t, inp) {
-    var fb = function () { inp.hidden = false; inp.value = t; inp.focus(); inp.select(); toast('Холбоосыг сонгоод хуулна уу'); };
-    try { navigator.clipboard.writeText(t).then(function () { toast('Хуулагдлаа'); }, fb); } catch (_) { fb(); }
+  function btn(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+  function para(parts) { var p = el('p'); parts.forEach(function (x) { p.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); }); return p; }
+  function step(n, parts) { var r = el('div', 'ig-step'); r.appendChild(el('span', 'ig-n', n)); r.appendChild(para(parts)); return r; }
+
+  // ⋯ цэсээр нээхэд ч код хамт явахын тулд хаягийн мөрийг бэлдэнэ
+  function primeUrl() { try { history.replaceState(null, '', handoff().slice(location.origin.length)); } catch (_) {} }
+
+  function intentUrl(url) { return 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end'; }
+  // Гарах оролдлого. Хуудас 2 секундийн дараа ч нээлттэй байвал onStay дуудна.
+  function leave(href, onStay) {
+    var left = false, mark = function () { left = true; };
+    var vis = function () { if (document.hidden) mark(); };
+    document.addEventListener('visibilitychange', vis); window.addEventListener('pagehide', mark, { once: true });
+    location.href = href;
+    setTimeout(function () { document.removeEventListener('visibilitychange', vis); if (!left) onStay(); }, 2000);
   }
-  function steps(isIos) {
-    var b = isIos ? 'Safari' : 'Chrome';
-    return [
-      ['Дэлгэцийн ', 'баруун дээд', ' буланд байгаа ', isIos ? '⋯' : '⋮', isIos ? ' (гурван цэг) дээр дарна.' : ' (босоо гурван цэг) дээр дарна.', ''],
-      ['Гарч ирсэн цэснээс ', isIos ? '«Гадаад хөтчөөр нээх»' : '«Chrome-оор нээх»', '', '', '', isIos ? 'Open in external browser' : 'Open in Chrome'],
-      ['Апп ', b, ' хөтөч дээр нээгдэж, бүрэн ажиллана.', '', '', '']
-    ];
-  }
+
   function guide() {
     if (document.querySelector('.ig-wrap')) return;
-    var isIos = ios || !android, url = location.href;
-    var wrap = el('div', 'ig-wrap'); wrap.setAttribute('role', 'dialog');
-    wrap.appendChild(el('div', 'ig-arrow', '↑ Энд дарна'));
+    primeUrl();
+    var url = handoff();
+    var wrap = el('div', 'ig-wrap'); wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
     var card = el('div', 'ig-card'); wrap.appendChild(card);
-    card.appendChild(el('h2', '', 'Утасныхаа хөтчөөр нээх заавар'));
-    card.appendChild(el('p', 'ig-warn', name + ' дотор апп бүрэн ажиллахгүй, утсандаа суулгах ч боломжгүй. ' + BR + ' дээр нээнэ үү.'));
-    var tabs = el('div', 'ig-tabs'), list = el('div', 'ig-steps');
-    var t1 = el('button', '', 'iPhone'), t2 = el('button', '', 'Android / Samsung');
-    t1.type = t2.type = 'button'; tabs.appendChild(t1); tabs.appendChild(t2);
-    function draw() {
-      t1.className = isIos ? 'on' : ''; t2.className = isIos ? '' : 'on';
-      list.textContent = '';
-      steps(isIos).forEach(function (r, i) {
-        var row = el('div', 'ig-step'); row.appendChild(el('span', 'ig-n', String(i + 1)));
-        var p = el('p'); p.appendChild(document.createTextNode(r[0])); p.appendChild(el('b', '', r[1])); p.appendChild(document.createTextNode(r[2]));
-        if (r[3]) p.appendChild(el('b', 'ig-dots', r[3])); if (r[4]) p.appendChild(document.createTextNode(r[4]));
-        if (r[5]) { p.appendChild(el('span', 'ig-en', ' (' + r[5] + ')')); p.appendChild(document.createTextNode(' гэснийг дарна. Утасны хэл англи бол хаалтанд байгаа үгээр харагдана.')); }
-        row.appendChild(p); list.appendChild(row);
-      });
+    var close = function () { wrap.remove(); };
+    card.appendChild(el('div', 'ig-logo', '词'));
+    card.appendChild(el('h2', '', 'Апп-аа ' + BY + ' нээгээрэй'));
+    card.appendChild(el('p', 'ig-lead', BR + ' дээр нээвэл утсандаа суулгаж, дараа нь нүүр дэлгэцээсээ шууд орно.'));
+
+    var box = el('div', 'ig-steps'), manual = el('div', 'ig-steps ig-menu');
+    // Арга: цэсээр нээх
+    var dots = el('b', 'ig-dots', android ? '⋮' : '⋯');
+    manual.appendChild(step('1', ['Дэлгэцийн буланд байгаа ', dots, ' товчийг дарна.']));
+    manual.appendChild(step('2', [el('b', '', android ? '«Chrome-оор нээх»' : '«Гадаад хөтчөөр нээх»'), el('span', 'ig-en', android ? ' (Open in Chrome)' : ' (Open in external browser)'), ' гэснийг сонгоно.']));
+
+    // Арга: хуулах
+    var copied = el('div', 'ig-steps ig-copied'); copied.hidden = true;
+    copied.appendChild(el('p', 'ig-ok', '✓ Холбоос хуулагдлаа. Одоо:'));
+    copied.appendChild(step('1', [el('b', '', BR), '-оо нээнэ.']));
+    copied.appendChild(step('2', ['Хаягийн мөрөнд удаан дарж ', el('b', '', '«Буулгах»'), el('span', 'ig-en', ' (Paste)'), ' гэнэ.']));
+    var inp = el('input'); inp.readOnly = true; inp.hidden = true; inp.setAttribute('aria-label', 'Апп-ын холбоос');
+    var copy = function () {
+      var ok = function () { copied.hidden = false; copied.scrollIntoView({ block: 'nearest' }); };
+      var fb = function () {
+        inp.hidden = false; inp.value = url; inp.focus(); inp.select(); inp.setSelectionRange(0, url.length);
+        var done = false; try { done = document.execCommand('copy'); } catch (_) {}
+        if (done) { inp.hidden = true; ok(); } else copied.hidden = true;
+      };
+      try { navigator.clipboard.writeText(url).then(ok, fb); } catch (_) { fb(); }
+    };
+
+    var showManual = function () { more.open = true; more.scrollIntoView({ block: 'nearest' }); };
+    var more = el('details', 'ig-more');
+    if (android || !meta) {
+      box.appendChild(btn('ig-pri', BY + ' нээх', function () { leave(android ? intentUrl(url) : url.replace(/^https:/, 'x-safari-https:'), showManual); }));
+      more.appendChild(el('summary', '', 'Нээгдэхгүй байна уу?'));
+      more.appendChild(manual); more.appendChild(btn('ig-sec', 'Холбоос хуулах', copy)); more.appendChild(inp); more.appendChild(copied);
+      card.appendChild(box); card.appendChild(more);
+    } else {
+      box.appendChild(btn('ig-pri', 'Холбоос хуулах', copy)); box.appendChild(inp);
+      card.appendChild(box); card.appendChild(copied);
+      more.open = true; more.appendChild(el('summary', '', 'Эсвэл цэсээр нээх')); more.appendChild(manual); card.appendChild(more);
     }
-    t1.onclick = function () { isIos = true; draw(); }; t2.onclick = function () { isIos = false; draw(); };
-    draw(); card.appendChild(tabs); card.appendChild(list);
-    if (android) {
-      var go = el('button', 'ig-pri', 'Chrome-оор шууд нээж үзэх'); go.type = 'button';
-      go.onclick = function () { location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end'; };
-      card.appendChild(go);
-    }
-    var alt = el('div', 'ig-alt');
-    alt.appendChild(el('b', '', 'Өөр арга: холбоосыг хуулах'));
-    alt.appendChild(el('p', '', 'Доорх товчийг дараад ' + BR + '-оо нээж, дээд талын хаягийн мөрөнд удаан дарж «Буулгах» (Paste) гэнэ.'));
-    var inp = el('input'); inp.readOnly = true; inp.hidden = true; alt.appendChild(inp);
-    var c = el('button', 'ig-sec', 'Холбоос хуулах'); c.type = 'button'; c.onclick = function () { copy(url, inp); }; alt.appendChild(c);
-    card.appendChild(alt);
-    var x = el('button', 'ig-sec', 'Хаах'); x.type = 'button'; x.onclick = function () { wrap.remove(); }; card.appendChild(x);
-    wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
+    card.appendChild(btn('ig-skip', 'Одоохондоо энд үзэх', close));
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
     document.body.appendChild(wrap);
   }
   window.UG_IAB_GUIDE = guide;
+
   var css = el('style');
-  css.textContent = '.ig-bar{position:sticky;top:0;z-index:999;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:#d93025;color:#fff;font:13px/1.35 -apple-system,system-ui,sans-serif}'
-    + '.ig-bar div{flex:1;display:grid;gap:2px}.ig-bar b{font-size:14px}'
-    + '.ig-bar button{flex:none;border:0;border-radius:999px;padding:10px 18px;background:#fff;color:#d93025;font-weight:800;font-size:15px;animation:igp 1.6s ease-in-out infinite}'
-    + '@keyframes igp{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}'
-    + '.ig-wrap{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);overflow:auto;padding:56px 12px 24px;font:15px/1.45 -apple-system,system-ui,sans-serif}'
-    + '.ig-arrow{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));right:10px;background:#ffd400;color:#000;font-weight:800;font-size:16px;padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:igb 1s ease-in-out infinite}'
-    + '@keyframes igb{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}'
-    + '.ig-card{background:#fff;color:#111;border-radius:16px;padding:16px;display:grid;gap:12px;max-width:480px;margin:0 auto}.ig-card h2{margin:0;font-size:20px}'
-    + '.ig-warn{margin:0;background:#fdecea;color:#5f1410;border-left:4px solid #d93025;padding:10px;border-radius:8px;font-weight:600}'
-    + '.ig-tabs{display:flex;gap:6px}.ig-tabs button{flex:1;border:1.5px solid #2f7d5b;background:#fff;color:#2f7d5b;border-radius:999px;padding:8px;font-weight:700;font-size:14px}.ig-tabs button.on{background:#2f7d5b;color:#fff}'
-    + '.ig-steps{display:grid;gap:10px}.ig-step{display:flex;gap:10px;align-items:flex-start}.ig-step p{margin:0;font-size:16px;line-height:1.5}'
-    + '.ig-n{flex:none;width:30px;height:30px;border-radius:50%;background:#2f7d5b;color:#fff;display:grid;place-items:center;font-weight:800}'
-    + '.ig-dots{display:inline-block;background:#ffd400;color:#000;border-radius:6px;padding:0 6px;font-size:18px;line-height:1.3}'
-    + '.ig-alt{display:grid;gap:6px;border-top:1px dashed #ccc;padding-top:10px}.ig-alt p{margin:0;font-size:14px;color:#444}.ig-alt input{width:100%;padding:8px;font-size:13px;box-sizing:border-box}'
-    + '.ig-pri{border:0;border-radius:12px;padding:13px;background:#2f7d5b;color:#fff;font-weight:700;font-size:15px}'
-    + '.ig-sec{border:1px solid #ccc;border-radius:12px;padding:12px;background:#fff;color:#111;font-size:15px}'
-    + '.ig-en{color:#777;font-size:14px}.ig-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:999px;z-index:10001;font:13px system-ui,sans-serif}';
+  css.textContent = '.ig-bar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:9px 14px;padding-top:calc(9px + env(safe-area-inset-top,0px));background:#d93025;color:#fff;font:600 14px/1.35 -apple-system,system-ui,sans-serif}'
+    + '.ig-bar span{flex:1}.ig-bar button{flex:none;border:0;border-radius:999px;min-height:40px;padding:0 18px;background:#fff;color:#b3261e;font-weight:800;font-size:15px}'
+    + '.ig-wrap{position:fixed;inset:0;z-index:10000;background:rgba(10,25,18,.6);overflow:auto;display:flex;align-items:flex-end;justify-content:center;font:16px/1.5 -apple-system,system-ui,sans-serif}'
+    + '.ig-card{background:#fff;color:#14231d;border-radius:24px 24px 0 0;padding:22px 20px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:14px;width:100%;max-width:480px}'
+    + '@media(min-width:560px){.ig-wrap{align-items:center}.ig-card{border-radius:24px}}'
+    + '.ig-logo{width:52px;height:52px;border-radius:14px;background:#2f7d5b;color:#fff;display:grid;place-items:center;font:700 30px "Songti SC","Noto Serif SC",serif}'
+    + '.ig-card h2{margin:0;font-size:23px;line-height:1.25}.ig-lead{margin:-6px 0 0;color:#52625b}'
+    + '.ig-steps{display:grid;gap:10px}.ig-steps[hidden]{display:none}.ig-step{display:flex;gap:12px;align-items:flex-start}.ig-step p{margin:0;padding-top:2px}'
+    + '.ig-n{flex:none;width:28px;height:28px;border-radius:50%;background:#e4f3ec;color:#1f6b49;display:grid;place-items:center;font-weight:800;font-size:15px}'
+    + '.ig-dots{display:inline-block;background:#14231d;color:#fff;border-radius:8px;padding:0 9px;line-height:1.45}'
+    + '.ig-pri{border:0;border-radius:14px;min-height:54px;background:#2f7d5b;color:#fff;font-weight:700;font-size:18px;width:100%}'
+    + '.ig-sec{border:1.5px solid #cfdcd5;border-radius:14px;min-height:48px;background:#fff;color:#14231d;font-weight:600;font-size:16px;width:100%}'
+    + '.ig-skip{border:0;background:none;color:#52625b;font-size:15px;min-height:44px;text-decoration:underline}'
+    + '.ig-more{border-top:1px solid #dfe8e3;padding-top:12px}.ig-more summary{font-weight:700;cursor:pointer;min-height:28px}.ig-more[open]>*+*{margin-top:12px}'
+    + '.ig-copied{background:#e4f3ec;border-radius:14px;padding:14px}.ig-copied .ig-n{background:#fff}.ig-ok{margin:0;font-weight:700;color:#1f6b49}'
+    + '.ig-card input{width:100%;padding:10px;font-size:14px;box-sizing:border-box;border:1px solid #cfdcd5;border-radius:10px;background:#fff;color:#14231d}'
+    + '.ig-en{color:#66756e;font-size:14px}';
   function start() {
     document.head.appendChild(css);
-    var bar = el('div', 'ig-bar'), d = el('div');
-    d.appendChild(el('b', '', '⚠️ ' + name + ' дотор нээгдсэн байна'));
-    d.appendChild(el('span', '', 'Утасныхаа хөтөч (' + BR + ')-өөр нээхгүй бол апп утсанд татагдахгүй.'));
-    bar.appendChild(d);
-    var btn = el('button', '', 'Заавар'); btn.type = 'button'; btn.onclick = guide; bar.appendChild(btn);
+    var bar = el('div', 'ig-bar');
+    bar.appendChild(el('span', '', name + ' дотор нээгдсэн байна. Суулгахын тулд ' + BY + ' нээнэ үү.'));
+    bar.appendChild(btn('', 'Нээх', guide));
     document.body.insertBefore(bar, document.body.firstChild);
     try { if (!sessionStorage.getItem('ug_guide')) { sessionStorage.setItem('ug_guide', '1'); setTimeout(guide, 600); } } catch (_) {}
   }

@@ -236,62 +236,95 @@ function lockBanner() {
 
 // ---------- Утсанд суулгах ----------
 let installEvt = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.querySelectorAll('.inst').forEach((x) => (x.outerHTML = installCard())); });
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
 window.addEventListener('appinstalled', () => { localStorage.ug_installed = '1'; document.querySelectorAll('.inst').forEach((x) => x.remove()); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IS_AND = /android/i.test(navigator.userAgent);
+const shareIc = '<svg class="inst-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M7 11H5v9h14v-9h-2"/></svg>';
+// Нүүр хуудасны богино санал: дарахад алхмууд нээгдэнэ. Android (Chrome) дээр боломжтой бол шууд суулгана.
 function installCard() {
   if (isStandalone() || localStorage.ug_installed) return '';
-  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const os = ios ? 'ios' : 'and';
+  return `<button type="button" class="inst" data-install><span class="inst-app zh">词</span><span class="inst-t"><b>Утсандаа суулгах</b><small>Нүүр дэлгэцээсээ нэг даралтаар ороорой</small></span><span class="inst-go">Суулгах</span></button>`;
+}
+function installSteps(os) {
   const st = (n, t) => `<div class="inst-step"><span class="inst-n">${n}</span><p>${t}</p></div>`;
   const en = (t) => ` <span class="inst-en">(${t})</span>`;
-  const iosSteps = st(1, 'Энэ хуудсыг <b>Safari</b> хөтчөөр нээнэ. Messenger, Instagram дотроос суулгах боломжгүй.')
-    + st(2, 'Дэлгэцийн доод талд байгаа <b>«Хуваалцах»</b> товч <span class="inst-ic">⬆️</span> (дөрвөлжин дээрээ сумтай) дээр дарна.')
-    + st(3, 'Гарч ирсэн цэсийг доош гүйлгээд <span class="inst-ic">➕</span> <b>«Нүүр дэлгэцэд нэмэх»</b>' + en('Add to Home Screen') + ' гэснийг дарна.')
-    + st(4, 'Баруун дээд буланд байгаа <b>«Нэмэх»</b>' + en('Add') + ' товчийг дарна.')
-    + st(5, 'Утасныхаа нүүр дэлгэц дээр гарч ирсэн <b>«Үгийн гүүр»</b> дүрсээр апп-аа нээнэ.')
-    + '<p class="small" style="margin:4px 0 0">Утасны хэл англи бол цэсэнд хаалтанд байгаа англи үгээр нь харагдана.</p>';
-  const andSteps = st(1, 'Энэ хуудсыг <b>Chrome</b> хөтчөөр нээнэ. Messenger, Instagram дотроос суулгах боломжгүй.')
-    + st(2, 'Баруун дээд буланд байгаа <span class="inst-ic">⋮</span> (босоо гурван цэг) дээр дарна.')
-    + st(3, '<b>«Апп суулгах»</b>' + en('Install app') + ' эсвэл <b>«Нүүр дэлгэцэд нэмэх»</b>' + en('Add to Home screen') + ' гэснийг дарна.')
-    + st(4, '<b>«Суулгах»</b>' + en('Install') + ' товчийг дарна.')
-    + st(5, 'Утасныхаа нүүр дэлгэц дээр гарч ирсэн <b>«Үгийн гүүр»</b> дүрсээр апп-аа нээнэ.')
-    + '<p class="small" style="margin:4px 0 0">Samsung-ийн өөрийн хөтөч (Samsung Internet) ашиглаж байвал: доод талын <b>☰</b> цэс → <b>«Хуудас нэмэх»</b>' + en('Add page to') + ' → <b>«Нүүр дэлгэц»</b>' + en('Home screen') + '.</p>'
-    + '<p class="small" style="margin:4px 0 0">Утасны хэл англи бол цэсэнд хаалтанд байгаа англи үгээр нь харагдана.</p>';
-  const inapp = !!window.UG_IAB;
-  return `<div class="card inst" data-os="${os}"><b style="font-size:17px">📲 Апп-ыг утсандаа суулгах заавар</b>
-    <p class="small" style="margin:4px 0 0">Суулгавал нүүр дэлгэцэд «Үгийн гүүр» дүрс гарч, жинхэнэ апп шиг шууд нээгдэнэ.</p>
-    ${inapp ? `<div class="inst-warn">⚠️ Та одоо Messenger/Instagram дотор байна. Эндээс апп суулгах боломжгүй. Эхлээд утасныхаа хөтчөөр (${ios ? 'Safari' : 'Chrome'}) нээнэ үү.<button class="btn" type="button" onclick="window.UG_IAB_GUIDE&&UG_IAB_GUIDE()">Хөтчөөр нээх заавар</button></div>` : ''}
-    ${installEvt && !inapp ? '<button class="btn" style="font-size:16px" onclick="installEvt&&installEvt.prompt()">📲 Шууд суулгах</button><p class="small" style="margin:0">Товч ажиллахгүй бол доорх алхмуудыг дагана уу.</p>' : ''}
-    <div class="inst-tabs"><button type="button" class="t-ios" onclick="this.closest('.inst').dataset.os='ios'">iPhone</button><button type="button" class="t-and" onclick="this.closest('.inst').dataset.os='and'">Android / Samsung</button></div>
-    <div class="inst-ios">${iosSteps}</div><div class="inst-and">${andSteps}</div></div>`;
+  if (os === 'ios') return st(1, 'Safari-ийн доод талын <b class="inst-ic">⋯</b> товчийг дараад ' + shareIc + ' <b>«Хуваалцах»</b>' + en('Share') + ' гэнэ. ⋯ байхгүй бол ' + shareIc + ' товчийг шууд дарна.')
+    + st(2, 'Цэсийг доош гүйлгээд <b>«Нүүр дэлгэцэд нэмэх»</b>' + en('Add to Home Screen') + ' гэснийг дарна.')
+    + st(3, 'Баруун дээд буланд <b>«Нэмэх»</b>' + en('Add') + ' дарна. Болоо!');
+  return st(1, 'Chrome-ын баруун дээд буланд байгаа <b class="inst-ic">⋮</b> товчийг дарна.')
+    + st(2, '<b>«Нүүр дэлгэцэд нэмэх»</b>' + en('Add to Home screen') + ' эсвэл <b>«Апп суулгах»</b>' + en('Install app') + ' гэснийг дарна.')
+    + st(3, '<b>«Суулгах»</b>' + en('Install') + ' дарна. Болоо!')
+    + '<p class="small" style="margin:0">Samsung Internet ашиглаж байвал: доод талын <b>☰</b> → «Хуудас нэмэх»' + en('Add page to') + ' → «Нүүр дэлгэц»' + en('Home screen') + '.</p>';
+}
+function installDlg() {
+  if (window.UG_IAB) return window.UG_IAB_GUIDE();
+  const pc = !IS_IOS && !IS_AND;
+  const w = document.createElement('div'); w.className = 'sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  w.innerHTML = `<div class="sheet-card"><h2>Утсандаа суулгах</h2>
+    ${pc ? '<p class="small" style="margin:0">Апп-аа утсаараа нээгээд доорх алхмыг хийнэ.</p><div class="chips" style="padding:0"><button type="button" class="chip on" data-os="ios">iPhone</button><button type="button" class="chip" data-os="and">Android / Samsung</button></div>' : ''}
+    <div class="inst-steps">${installSteps(IS_AND ? 'and' : 'ios')}</div>
+    <button type="button" class="btn" data-close>Ойлголоо</button></div>`;
+  w.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-os]');
+    if (o) { w.querySelectorAll('[data-os]').forEach((x) => x.classList.toggle('on', x === o)); w.querySelector('.inst-steps').innerHTML = installSteps(o.dataset.os); }
+    if (e.target === w || e.target.closest('[data-close]')) w.remove();
+  });
+  document.body.appendChild(w);
+}
+async function installApp() {
+  if (!installEvt || window.UG_IAB) return installDlg();
+  const ev = installEvt; installEvt = null; // prompt() нэг л удаа ажиллана
+  try { await ev.prompt(); } catch { installDlg(); }
 }
 
+const lvCount = (l) => (l.id === '7-9' && !isAdm() && S.me && (S.me.access.r79 || []).length === 1 ? 2800 : l.n);
+// Нээлттэй түвшний хавтан: хэдэн үгийг нь картаар үзсэнийг харуулна
+function levelTiles() {
+  const seen = S.cs && S.learner && S.cs.learner === S.learner.id ? S.cs.seen : null;
+  const on = LEVELS.filter((l) => lvOpen(l.id) || (!hasApp() && l.id === '1'));
+  return on.map((l) => {
+    const n = lvCount(l), k = seen ? seen.filter((id) => id >= l.from && id <= l.to).length : 0;
+    return `<a class="lv ${l.c}" href="#/words?lv=${l.id}"><b>${l.term ? l.term + ' ' : ''}${l.name}</b>
+      <span>${k ? `${k.toLocaleString('en')} / ${n.toLocaleString('en')} үг үзсэн` : n.toLocaleString('en') + ' үг'}</span><i class="lvbar"><i style="width:${k ? Math.max(3, Math.round((k / n) * 100)) : 0}%"></i></i></a>`;
+  }).join('');
+}
+function lockedRow() {
+  const off = LEVELS.filter((l) => !lvOpen(l.id) && (hasApp() || l.id !== '1'));
+  if (!off.length) return '';
+  return `<a class="card locked" href="#/library"><div><b>🔒 Дараагийн түвшнээ нээх</b><div class="lockchips">${off.map((l) => `<span class="pill">${l.name}</span>`).join('')}</div></div><span class="arr">›</span></a>`;
+}
+// Өдрийн үг: сурч буй түвшнээс өдөр бүр нэг үг. 7–9 түвшний том файлыг зөвхөн үүний тулд татахгүй.
+async function wordOfDay() {
+  const box = $('#wod'); if (!box) return;
+  const lv = hasApp() ? fcLv() : 'demo';
+  if (lv === '7-9' && !S.byLevel[lv]) return;
+  let list; try { list = await loadLevel(lv); } catch { return; }
+  if (!box.isConnected) return;
+  const ids = list.filter((r) => !r.x).map((r) => r.id); if (!ids.length) return;
+  const day = Math.floor((Date.now() + 8 * 3600e3) / 864e5);
+  const w = S.words.get(ids[(day * 37) % ids.length]), s = w.s[0];
+  box.innerHTML = `<div class="card wod"><div class="wod-l"><small>Өдрийн үг</small><a href="#/word/${w.id}"><span class="zh wod-h">${esc(w.h)}</span><span class="wod-p">${esc(w.p)}</span></a></div>
+    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
+    <div class="wod-m"><b>${esc(s.mn)}</b>${s.z ? `<div class="zh">${esc(s.z)}</div><div class="small">${esc(s.zm)}</div>` : ''}</div></div>`;
+}
 function viewHome() {
-  const g = (S.learner && S.learner.daily_goal) || 10;
   const open = hasApp();
   return `${header()}${lockBanner()}
-  ${open && S.learner ? homeToday() : `<div class="stats">
-    <div class="stat"><b>${S.favs.size}</b><span>❤ Дуртай үг</span></div>
-    <div class="stat"><b>${open ? '11,000' : '50'}</b><span>📖 Нээлттэй үг</span></div>
-    <div class="stat"><b>${g}</b><span>🎯 Өдрийн зорилго</span></div>
-  </div>`}
-  <h2>Түвшнээ сонго</h2>
-  <div class="levels">${LEVELS.filter((l) => !l.term).map((l) => { const on = lvOpen(l.id) || (!open && l.id === '1'); return `<a class="lv ${l.c} ${on ? '' : 'lock'}" href="${on ? '#/words?lv=' + l.id : '#/library'}">
-      <b>${l.name}</b><span>${on ? (l.id === '7-9' && !isAdm() && S.me && (S.me.access.r79 || []).length === 1 ? '2,800' : l.n.toLocaleString('en')) + ' үг' : '🔒 Ном авах'}</span></a>`; }).join('')}</div>
-  <h2>Мэргэжлийн толь</h2>
-  <div class="levels">${LEVELS.filter((l) => l.term).map((l) => { const on = lvOpen(l.id); return `<a class="lv ${l.c} ${on ? '' : 'lock'}" href="${on ? '#/words?lv=' + l.id : '#/library'}">
-      <b>${l.term} ${l.name}</b><span>${on ? (l.id === '7-9' && !isAdm() && S.me && (S.me.access.r79 || []).length === 1 ? '2,800' : l.n.toLocaleString('en')) + ' үг' : '🔒 Ном авах'}</span></a>`; }).join('')}</div>
-  <h2>Сурах</h2>
-  <div class="feats">
-    <a class="feat" href="#/words"><div class="ico">📖</div><b>Үгийн сан</b><small>Хайх, сонсох, хадгалах</small></a>
-    <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Флэш карт</b><small>Өдөр бүр давтах</small></a>
-    <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тест, тоглоом</b><small>Оноо, од цуглуул</small></a>
-    <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b><small>Сонсоод таа</small></a>
-    <a class="feat" href="#/progress"><div class="ico">📈</div><b>Миний ахиц</b><small>Тасралтгүй өдөр, шагнал</small></a>
-    <a class="feat" href="#/library"><div class="ico">📚</div><b>Номууд</b><small>Танилцуулга, худалдаж авах</small></a>
-  </div>${installCard()}${isAdm() ? '<a class="btn ghost" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}`;
+  ${open && S.learner ? homeToday() : ''}
+  ${installCard()}
+  <div class="feats four">
+    <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Карт</b></a>
+    <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тоглоом</b></a>
+    <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b></a>
+    <a class="feat" href="#/progress"><div class="ico">📈</div><b>Ахиц</b></a>
+  </div>
+  <div id="wod"></div>
+  <h2>Миний үгийн сан</h2>
+  <div class="levels" id="lvls">${levelTiles()}</div>
+  ${lockedRow()}${isAdm() ? '<a class="btn ghost" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}`;
 }
 
 const W = { lv: '1', q: '', shown: 50 };
@@ -304,7 +337,7 @@ function wordRow(w, q, extraLv) {
   const mn = w.s.map((s) => s.mn).filter(Boolean).join('; ');
   const fav = S.favs.has(w.id);
   return `<div class="word"><a class="h zh" href="#/word/${w.id}" style="text-decoration:none;color:inherit">${esc(w.h)}</a>
-    <a class="m" href="#/word/${w.id}" style="text-decoration:none;color:inherit"><div><span class="p">${esc(w.p)}</span><span class="badge b${lvCls(w.lv)}">${lvName(w.lv)}</span>${extraLv ? `<span class="lvtag">+ ${lvName(extraLv)} утга</span>` : ''}</div>
+    <a class="m" href="#/word/${w.id}" style="text-decoration:none;color:inherit"><div><span class="p">${esc(w.p)}</span>${w.lv === W.lv ? '' : `<span class="badge b${lvCls(w.lv)}">${lvName(w.lv)}</span>`}${extraLv ? `<span class="lvtag">+ ${lvName(extraLv)} утга</span>` : ''}</div>
     <div class="t">${esc(mn || s0.mn)}</div></a>
     <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
     ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${w.id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div>`;
@@ -433,19 +466,21 @@ async function renderLibrary() {
 function viewAuth() {
   const c = localStorage.ug_code || '';
   const lp = localStorage.ug_phone || '';
-  return `<h1 style="margin-top:20px">Үгийн гүүр</h1><p class="sub">HSK 1–9 · хятад хэл сурах апп</p>
+  const both = c && lp; // дэлгүүрийн холбоосоор ирсэн: хоёулаа бөглөгдсөн
+  return `<div class="welcome"><span class="wl-zh zh" aria-hidden="true">学</span><h1>Үгийн гүүр</h1><p>Номоо уншаад, утсаараа давтаарай.</p>
+    <ul><li>Хятад дуудлага, зурлагын дараалал</li><li>Мартах үеийг тань мэдэж давтуулдаг карт</li><li>Тоглоом, өдрийн сорил, оноо</li></ul></div>
   ${S.signedOut ? `<div class="card" style="background:#fff8e1;border:1px solid #f0c36d"><b>ℹ️ Энэ төхөөрөмжөөс гарсан байна</b>
     <p class="small" style="margin:6px 0 0">Нэг аккаунтаар зэрэг <b>2 төхөөрөмж</b> ашиглаж болно. Өөр (3 дахь) төхөөрөмжөөс нэвтрэхэд хамгийн удаан ашиглаагүй төхөөрөмж автоматаар гардаг, эсвэл нэвтрэлтийн хугацаа дууссан байж болно.</p>
     <p class="small" style="margin:6px 0 0">Таны явц, оноо бүгд хадгалагдсан. Утасны дугаар, номын кодоороо дахин нэвтэрнэ үү.</p></div>` : ''}
-  <div class="card"><b id="aT">Нэвтрэх</b>
+  <div class="card"><b id="aT" style="font-size:18px">${both ? 'Бэлэн боллоо. «Нэвтрэх» дарна уу' : 'Нэвтрэх'}</b>
   <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12" value="${esc(lp)}">
     <div id="cRow"><label>Номын код</label><input id="cd" class="mono" placeholder="UG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="14" value="${esc(c)}">
-      <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код. Дараа нь ч энэ дугаар, кодоороо нэвтэрнэ.</p>
-      <div class="codewarn-big">🔐 <b>Энэ код бол таны апп-д нэвтрэх код!</b> Утас солих, апп-аас гарах үед дахин хэрэг болно. Screenshot авах эсвэл тэмдэглэлдээ бичиж <b>заавал хадгалаарай</b>. Бусдад бүү өгөөрэй.</div></div>
+      <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код.</p>
+      <div class="codewarn-big">🔐 <b>Кодоо заавал хадгалаарай.</b> Утас солиход дахин хэрэг болно. Бусдад бүү өгөөрэй.</div></div>
     <div id="pRow" class="hide"><label>Нууц үг</label><input id="pw" type="password" autocomplete="current-password"></div>
     <button class="btn" id="bA">Нэвтрэх</button><div id="mA" class="msg"></div></form>
   <p class="small" style="margin:10px 0 0"><a href="#" id="tP">Нууц үгээр нэвтрэх</a></p></div>
-  <a class="btn ghost" href="#/words" style="text-align:center;text-decoration:none">👀 50 үгийн үзүүлэн үзэх</a>
+  <a class="btn ghost" href="#/words" style="text-align:center;text-decoration:none">Кодгүй юу? 50 үгийг үнэгүй үзэх</a>
   <p class="small" style="margin-top:16px">Апп нь «Үгийн гүүр»-ийн ном худалдаж авсан хүнд зориулагдсан. Код байхгүй бол <a href="${SHOP}" target="_blank" rel="noopener">дэлгүүрээс</a> ном аваарай. Нэвтэрснээр <a href="/privacy.html">нууцлалын бодлого, нөхцөл</a>-ийг зөвшөөрнө.</p>`;
 }
 // Кодоор нэвтэрсний дараа кодоо хадгалахыг тод сануулах цонх
@@ -507,7 +542,7 @@ function viewMe() {
     <label>Шинэ нууц үг <small>(8+ тэмдэгт)</small></label><input id="pNew" type="password" autocomplete="new-password" minlength="8">
     <button class="btn ghost">Солих</button><div id="mP" class="msg"></div></form></div>` : `<div class="card small">🔑 Та <b>${esc(d.user.phone)}</b> дугаар, номын кодоороо нэвтэрнэ${[...new Set(a.entitlements.filter((e) => e.source === 'code' && e.ref).map((e) => e.ref))].map((c) => ` <b class="mono" style="user-select:all">${esc(c)}</b>`).join(',')}. Кодоо хадгалж аваарай. Нэг аккаунтаар 2 төхөөрөмж орно.</div>`}
   ${isAdm() ? '<a class="btn" href="#/admin" style="text-align:center;text-decoration:none">⚙️ Админ самбар</a>' : ''}
-  ${installCard()}<p class="small"><a href="/privacy.html">Нууцлалын бодлого</a></p>
+  ${installCard()}<button class="btn ghost" type="button" data-applink>🔗 Өөр төхөөрөмж дээр нээх холбоос хуулах</button><p class="small">Холбоост таны код, дугаар багтсан тул зөвхөн өөртөө ашиглаарай.</p><p class="small"><a href="/privacy.html">Нууцлалын бодлого</a></p>
   <button class="btn ghost" id="bO">Гарах</button>`;
 }
 function bindMe() {
@@ -573,7 +608,13 @@ async function pendingCode() {
 async function render() {
   const { parts, qs } = route();
   const qc = qs.get('code');
-  if (qc && /^UG-?[0-9A-Z]{4}-?[0-9A-Z]{4}$/i.test(qc.trim())) { localStorage.ug_code = qc.trim().toUpperCase(); history.replaceState(null, '', location.pathname + '#/' + parts.join('/')); }
+  if (qc && /^UG-?[0-9A-Z]{4}-?[0-9A-Z]{4}$/i.test(qc.trim())) {
+    const qp = (qs.get('ph') || '').replace(/\D/g, '').slice(-8);
+    localStorage.ug_code = qc.trim().toUpperCase();
+    if (qp.length === 8 && !S.me) localStorage.ug_phone = qp;
+    // Messenger дотор нэвтрээгүй байхад хаягт нь үлдээнэ: ⋯ цэсээр Safari-д нээхэд код хамт явна
+    if (!(window.UG_IAB && !S.me)) history.replaceState(null, '', location.pathname + '#/' + parts.join('/'));
+  }
   if (S.me && localStorage.ug_code && !S.codeBusy) { pendingCode(); }
   const r = parts[0] || 'home';
   const nav = $('#nav');
@@ -597,10 +638,15 @@ async function render() {
   if (r === 'me') { app().innerHTML = viewMe(); bindMe(); return; }
   app().innerHTML = viewHome();
   if (hasApp() && S.learner) refreshToday();
+  wordOfDay();
   const ls = $('#lsel'); if (ls) ls.onchange = () => setLearner(+ls.value);
 }
 
+// Апп-ын холбоост хавсаргах өөрийн код (iab.js → UG_HANDOFF)
+window.UG_MYCODE = () => { const e = S.me && S.me.access.entitlements.find((x) => x.source === 'code' && x.ref); return e ? e.ref : ''; };
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-install]')) return installApp();
+  if (e.target.closest('[data-applink]')) { const u = window.UG_HANDOFF(); try { navigator.clipboard.writeText(u).then(() => toast('Холбоос хуулагдлаа. Зөвхөн өөртөө ашиглаарай.'), () => toast(T.server)); } catch { toast(T.server); } return; }
   const s = e.target.closest('[data-say]'); if (s) { e.preventDefault(); return s.dataset.aid ? play(+s.dataset.aid, +s.dataset.ao || 0, s.dataset.say) : say(s.dataset.say); }
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); return toggleFav(+f.dataset.fav); }
   const c = e.target.closest('[data-lv]'); if (c) { W.lv = c.dataset.lv; W.shown = 50; document.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === c)); fillWords(); }

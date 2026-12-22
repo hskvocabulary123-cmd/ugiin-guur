@@ -22,25 +22,21 @@ function homeToday() {
   const g = (c && c.goal) || S.learner.daily_goal || 10;
   const nw = c ? c.today.new_words : 0;
   const pct = Math.min(100, Math.round((nw / g) * 100));
-  return `<div class="card today">
-    <div class="row" style="align-items:flex-start"><div><b style="font-size:18px">Өнөөдрийн хичээл</b>
-      <div class="small">${c ? (nw >= g ? '🎉 Өдрийн зорилго биеллээ!' : `Шинэ үг ${nw}/${g} · давтах ${c.due_count}`) : 'Ачаалж байна…'}</div></div>
-      <div class="streak" title="Дараалсан өдөр">🔥 ${c ? c.streak : '–'}</div></div>
-    <div class="bar"><i style="width:${pct}%"></i></div>
-    <a class="btn" href="#/cards" style="text-align:center;text-decoration:none">${c && c.due_count + Math.max(0, g - nw) === 0 ? '➕ Нэмэлт үг давтах' : '▶ Эхлэх'}</a></div>
-  <div class="stats">
-    <div class="stat"><b>${c ? c.learned_total : '–'}</b><span>✅ Сурсан үг</span></div>
-    <div class="stat"><b>${c ? c.seen.length : '–'}</b><span>🃏 Үзсэн үг</span></div>
-    <div class="stat"><b>${c ? c.points_total : '–'}</b><span>⭐ Оноо</span></div>
-  </div>`;
+  const done = c && c.due_count + Math.max(0, g - nw) === 0;
+  return `<div class="today">
+    <div class="td-top"><div class="ring" style="--p:${pct}"><b>${nw}</b><small>/ ${g}</small></div>
+      <div class="td-t"><b>${c && nw >= g ? 'Өнөөдрийн зорилго биеллээ!' : 'Өнөөдрийн хичээл'}</b>
+      <span>${c ? (c.due_count ? `Давтах ${c.due_count} үг хүлээж байна` : nw >= g ? 'Маргааш үргэлжлүүлээрэй' : `Шинэ ${g - nw} үг үлдлээ`) : 'Ачаалж байна…'}</span></div></div>
+    <a class="td-go" href="#/cards">${done ? 'Нэмэлт үг давтах' : 'Эхлэх'}</a>
+    <div class="td-st"><span><b>🔥 ${c ? c.streak : '–'}</b>өдөр дараалан</span><span><b>${c ? c.learned_total : '–'}</b>сурсан үг</span><span><b>${c ? c.points_total : '–'}</b>оноо</span></div></div>`;
 }
 async function refreshToday() {
   try { await loadState(); } catch { return; }
   const el = document.querySelector('.today');
   if (!el || route().parts[0]) return;
   const tmp = document.createElement('div'); tmp.innerHTML = homeToday();
-  el.nextElementSibling && el.nextElementSibling.classList.contains('stats') && el.nextElementSibling.remove();
   el.replaceWith(...tmp.children);
+  const lv = document.getElementById('lvls'); if (lv) lv.innerHTML = levelTiles();
 }
 
 // ---------- Эхлэх дэлгэц ----------
