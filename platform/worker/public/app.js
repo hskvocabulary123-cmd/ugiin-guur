@@ -344,7 +344,8 @@ function wordRow(w, q, extraLv) {
 }
 
 async function viewWords(qs) {
-  if (qs.has('lv')) W.lv = qs.get('lv');
+  // Буцаж ирсэн бол тэр үеийн түвшин, хайлт, нээсэн мөрийн тоог сэргээнэ
+  if (NAV.back) { Object.assign(W, NAV.back.w); NAV.back = null; } else if (qs.has('lv')) W.lv = qs.get('lv');
   if (!hasApp() && W.lv !== 'fav' && W.lv !== 'hist') W.lv = 'demo';
   if (hasApp() && !['all', 'fav', 'hist'].includes(W.lv) && !lvOpen(W.lv)) W.lv = openLevels().length > 1 ? 'all' : openLevels()[0];
   const ol = LEVELS.filter((l) => lvOpen(l.id));
@@ -354,7 +355,7 @@ async function viewWords(qs) {
     <div class="chips">${chips.map(([k, n]) => `<button class="chip ${W.lv === k ? 'on' : ''}" data-lv="${k}">${n}</button>`).join('')}</div></div>
     <div id="res"><div class="empty">Ачаалж байна…</div></div>`;
   $('#q').oninput = debounce(() => { W.q = $('#q').value; W.shown = 50; fillWords(); }, 200);
-  fillWords();
+  await fillWords();
 }
 function debounce(f, ms) { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; }
 
@@ -613,7 +614,7 @@ async function render() {
     localStorage.ug_code = qc.trim().toUpperCase();
     if (qp.length === 8 && !S.me) localStorage.ug_phone = qp;
     // Messenger дотор нэвтрээгүй байхад хаягт нь үлдээнэ: ⋯ цэсээр Safari-д нээхэд код хамт явна
-    if (!(window.UG_IAB && !S.me)) history.replaceState(null, '', location.pathname + '#/' + parts.join('/'));
+    if (!(window.UG_IAB && !S.me)) history.replaceState(history.state, '', location.pathname + '#/' + parts.join('/'));
   }
   if (S.me && localStorage.ug_code && !S.codeBusy) { pendingCode(); }
   const r = parts[0] || 'home';
@@ -651,7 +652,30 @@ document.addEventListener('click', (e) => {
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); return toggleFav(+f.dataset.fav); }
   const c = e.target.closest('[data-lv]'); if (c) { W.lv = c.dataset.lv; W.shown = 50; document.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === c)); fillWords(); }
 });
-window.addEventListener('hashchange', () => { const a = document.getElementById('app'); if (a) a.scrollTop = 0; window.scrollTo(0, 0); render(); });
+// Буцах (товч, утасны шудрах хөдөлгөөн) үед өмнөх хуудсаа орхисон байрлалд нь нээнэ; шинэ холбоос дээрээс нь эхэлнэ.
+// Түүхийн бичлэг бүр history.state.k түлхүүртэй: түлхүүртэй бичлэгт ирвэл буцсан, түлхүүргүй бол шинээр орсон гэсэн үг.
+const NAV_MAX = 60;
+const NAV = { key: null, back: null, pos: new Map() };
+try { NAV.pos = new Map(JSON.parse(sessionStorage.ug_nav || '[]')); } catch { /* эвдэрсэн бол хоосноос эхэлнэ */ }
+function navKey() {
+  let k = history.state && history.state.k;
+  if (!k) { k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); history.replaceState({ ...history.state, k }, ''); }
+  return k;
+}
+function navSave() {
+  NAV.pos.delete(NAV.key); NAV.pos.set(NAV.key, { top: app().scrollTop, w: { ...W } });
+  while (NAV.pos.size > NAV_MAX) NAV.pos.delete(NAV.pos.keys().next().value);
+  try { sessionStorage.ug_nav = JSON.stringify([...NAV.pos]); } catch { /* санах ой дүүрсэн бол зөвхөн энэ нээлтэд ажиллана */ }
+}
+NAV.key = navKey();
+window.addEventListener('hashchange', async () => {
+  navSave();
+  const key = NAV.key = navKey(), back = NAV.back = NAV.pos.get(key) || null;
+  app().scrollTop = 0; window.scrollTo(0, 0);
+  await render();
+  // Ачаалах хооронд өөр хуудас руу орсон эсвэл өөрөө гүйлгэсэн бол хөндөхгүй
+  if (NAV.key === key) { NAV.back = null; if (back && !app().scrollTop) app().scrollTop = back.top; }
+});
 (async () => {
   try { await loadMe(); } catch (e) {
     const msg = e.message === 'offline' ? T.offline : 'Апп түр засвартай байна. Таны мэдээлэл хадгалагдсан, хэсэг хугацааны дараа дахин оролдоно уу.';

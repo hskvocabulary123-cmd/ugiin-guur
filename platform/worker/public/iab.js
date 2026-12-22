@@ -31,7 +31,7 @@
   function step(n, parts) { var r = el('div', 'ig-step'); r.appendChild(el('span', 'ig-n', n)); r.appendChild(para(parts)); return r; }
 
   // ⋯ цэсээр нээхэд ч код хамт явахын тулд хаягийн мөрийг бэлдэнэ
-  function primeUrl() { try { history.replaceState(null, '', handoff().slice(location.origin.length)); } catch (_) {} }
+  function primeUrl() { try { history.replaceState(history.state, '', handoff().slice(location.origin.length)); } catch (_) {} }
 
   function intentUrl(url) { return 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end'; }
   // Гарах оролдлого. Хуудас 2 секундийн дараа ч нээлттэй байвал onStay дуудна.

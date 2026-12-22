@@ -1,0 +1,66 @@
+// Локал шалгалт: ханзнаас буцахад жагсаалтын байрлал, түвшин, хайлт хадгалагдана.
+// API-г дуурайлгана (сервер, өгөгдлийн сан хэрэггүй): node platform/tests/scroll_back_e2e.mjs
+import { createRequire } from 'module';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const { chromium, webkit } = createRequire(import.meta.url)('playwright');
+const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../worker/public');
+const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const FROM = { 1: [1, 300], 2: [301, 200], 3: [501, 500] };
+const words = (lv, n) => { const [a, c] = FROM[lv]; return Array.from({ length: Math.min(n, c) }, (_, i) => ({ id: a + i, h: '字', p: 'zì', q: 'zi', k: '', lv, g: '', s: [{ o: 0, pos: '名', mn: 'үсэг ' + (a + i) + (i % 7 ? '' : ' урт орчуулгатай мөр '.repeat(4)) }] })); };
+let loggedIn = true;
+const srv = http.createServer((q, s) => {
+  const u = new URL(q.url, 'http://x'), json = (o, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
+  if (u.pathname === '/api/me') return loggedIn ? json({ user: { id: 1, role: 'user', phone: '99000000', name: 'Т' }, learners: [{ id: 1, nickname: 'Тест', avatar: '🐼', daily_goal: 10 }], access: { app: true, levels: ['1', '2', '3'], r79: [], books: ['b1'], entitlements: [] }, data_version: '1', edits_version: '0' }) : json({ error: 'unauthorized' }, 401);
+  if (u.pathname === '/api/favorites') return json({ ids: [] });
+  if (u.pathname === '/api/vocab-edits') return json({ edits: [] });
+  if (u.pathname === '/api/demo') return json({ items: words('1', 50) });
+  const v = u.pathname.match(/^\/api\/vocab\/(\w+)$/); if (v) return json({ items: words(v[1], 9999) });
+  if (u.pathname.startsWith('/api/')) return json({ error: 'server' }, 500);
+  const f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname);
+  if (!f.startsWith(PUB) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); }
+  s.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
+}).listen(0);
+const B = 'http://localhost:' + srv.address().port;
+let ok = 0, bad = 0;
+const check = (n, c, x = '') => { c ? ok++ : bad++; console.log(c ? 'PASS' : 'FAIL', n, x); };
+const br = await (process.env.WEBKIT ? webkit : chromium).launch();
+const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+const top = () => p.evaluate(() => document.getElementById('app').scrollTop);
+const row = (id) => p.locator(`.word a.m[href="#/word/${id}"]`);
+const y = async (id) => Math.round((await row(id).boundingBox()).y);
+const openWord = async (id) => { await row(id).scrollIntoViewIfNeeded(); const at = await y(id); await row(id).click(); await p.waitForSelector('.hero'); return at; };
+const back = async () => { await p.click('a.back'); await p.waitForSelector('.word'); await p.waitForTimeout(100); };
+await p.goto(B + '/#/'); await p.waitForSelector('#lvls');
+
+await p.click('#lvls a[href="#/words?lv=1"]'); await p.waitForSelector('.word');
+let at = await openWord(45); check('word page opens at top', (await top()) === 0);
+await back(); check('HSK 1: back to same row', (await y(45)) === at && at > 0, `${at}`);
+await p.click('#more'); await p.waitForSelector('.word >> nth=60');
+at = await openWord(140); await back(); check('after «Дахиад харах»: same row', (await y(140)) === at);
+at = await openWord(143); await p.goBack(); await p.waitForSelector('.word'); await p.waitForTimeout(100);
+check('phone back gesture: same row', (await y(143)) === at);
+await p.click('[data-lv="3"]'); await p.waitForFunction(() => document.querySelector('.word a')?.hash === '#/word/501');
+at = await openWord(540); await back();
+check('level changed by chip is kept', (await p.locator('.chip.on').getAttribute('data-lv')) === '3' && (await y(540)) === at);
+await p.fill('#q', 'үсэг'); await p.waitForFunction(() => (document.querySelector('.count')||document.body).textContent.includes('үсэг'));
+await p.waitForTimeout(100); at = await openWord(545); await back();
+check('search kept', (await p.inputValue('#q')) === 'үсэг' && (await y(545)) === at);
+at = await openWord(546); await p.reload(); await p.waitForSelector('.hero'); await back();
+check('kept after page reload', (await y(546)) === at);
+await openWord(546); await p.click('#nav a[data-r="words"]'); await p.waitForSelector('.word'); await p.waitForTimeout(100);
+check('bottom menu «Үгс» starts at top', (await top()) === 0);
+await p.fill('#q', ''); await p.waitForTimeout(400);
+await p.click('[data-lv="hist"]'); await p.waitForFunction(() => document.querySelectorAll('.word').length < 20); await p.waitForTimeout(100);
+await p.locator('.word a.m').nth(2).click(); await p.waitForSelector('.hero'); await back();
+check('«Үзсэн» list kept', (await p.locator('.chip.on').getAttribute('data-lv')) === 'hist');
+loggedIn = false; const c2 = await br.newContext({ viewport: { width: 390, height: 844 } }); const g = await c2.newPage();
+await g.goto(B + '/#/words'); await g.waitForSelector('.word');
+await g.locator('a.m[href="#/word/40"]').scrollIntoViewIfNeeded(); const gy = (await g.locator('a.m[href="#/word/40"]').boundingBox()).y;
+await g.click('a.m[href="#/word/40"]'); await g.waitForSelector('.hero'); await g.click('a.back'); await g.waitForSelector('.word'); await g.waitForTimeout(100);
+check('demo list without login', Math.abs((await g.locator('a.m[href="#/word/40"]').boundingBox()).y - gy) < 2);
+console.log(errs.length ? 'PAGE ERRORS: ' + errs.join(' | ') : 'no page errors'); console.log(`${ok} PASS, ${bad} FAIL`);
+await br.close(); srv.close(); process.exit(bad || errs.length ? 1 : 0);
