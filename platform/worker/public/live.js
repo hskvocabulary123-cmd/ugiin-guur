@@ -95,7 +95,7 @@ function liveJoin(pin, error) {
 }
 
 // ---------- Багш: тохиргоо ----------
-const liveCfg = () => ({ kind: 'mix', n: 10, limit: 20, py: true, ...lsGet('ug_live_cfg') });
+const liveCfg = () => ({ kind: 'mix', n: 10, limit: 20, py: true, auto: true, ...lsGet('ug_live_cfg') });
 function liveSetup(again) {
   document.body.classList.remove('live-on', 'live-host');
   const c = liveCfg();
@@ -106,6 +106,7 @@ function liveSetup(again) {
     <b class="lh">Асуултын тоо</b>${chips('n', [5, 10, 15, 20, 30].map((x) => [x, x]), c.n)}
     <b class="lh">Нэг асуултын хугацаа</b>${chips('limit', [10, 15, 20, 30].map((x) => [x, x + ' сек']), c.limit)}
     <b class="lh">Пиньинь</b>${chips('py', [[true, 'Харуулна'], [false, 'Нууна']], c.py)}
+    <b class="lh">Дараагийн асуулт руу</b>${chips('auto', [[true, 'Автоматаар'], [false, 'Би өөрөө дарна']], c.auto)}
     <button class="btn" id="bH">${again ? 'Дахин тоглох' : 'Тэмцээн нээх'}</button><div id="mH" class="msg e" role="alert"></div></div>`;
   document.querySelectorAll('[data-lc]').forEach((b) => (b.onclick = () => {
     const k = b.dataset.lc, v = b.dataset.v;
@@ -162,7 +163,7 @@ function liveGame(lv, c) {
     const q = liveQ(k, w, pool, c.py) || (c.kind === 'mix' ? liveQ('h2m', w, pool, c.py) : null);
     if (q) qs.push(q);
   }
-  return { title: lvName(lv), limit: c.limit, qs };
+  return { title: lvName(lv), limit: c.limit, auto: c.auto, qs };
 }
 
 // ---------- Дэлгэц ----------
@@ -170,7 +171,8 @@ function liveMsg(d) {
   liveNet(false);
   if (d.t === 'players') { if (L.d && L.d.t === 'lobby') { L.d.players = d.players; livePlayers(); } return; }
   if (d.t === 'got') { if (L.d) Object.assign(L.d, d, { t: L.d.t }); const e = $('#lgot'); if (e) e.textContent = `${d.got}/${d.of}`; return; }
-  if (d.t === 'ack') { if (L.d && L.d.i === d.i) { L.d.picked = d.k; livePicked(); } return; }
+  if (d.t === 'auto') { if (L.d && $('#lau')) { clearInterval(L.tick); Object.assign(L.d, { auto: d.auto, next: d.next }); $('.lact').outerHTML = hostBtn(L.btn); liveBind(); } return; }
+  if (d.t === 'cut') { if (L.d && L.d.t === 'q' && L.d.i === d.i) L.end = performance.now() + d.left; return; }
   clearInterval(L.tick); L.d = d;
   app().scrollTop = 0;
   ({ lobby: liveLobby, q: liveQuestion, rev: liveReveal, board: liveBoard, fin: liveFinal }[d.t] || (() => {}))(d);
@@ -180,9 +182,14 @@ function liveTop(d, right = '') {
   return `<div class="ltop"><button type="button" class="lx" data-lx>${L.host ? 'Дуусгах' : 'Гарах'}</button><span class="lt">${esc(d.title)}${d.i >= 0 && d.t !== 'fin' ? ` · ${d.i + 1}/${d.n}` : ''}</span><span class="lr">${right}</span></div>`;
 }
 const meBar = (d) => (d.you ? `<div class="lme"><span>${esc(d.you.av)}</span><b>${esc(d.you.name)}</b><span>${d.you.s.toLocaleString('en')} оноо</span></div>` : '');
-const hostBtn = (t, dis) => (L.host ? `<div class="lact"><button class="btn" id="lnx" ${dis ? 'disabled' : ''}>${t}</button></div>` : '');
+const hostBtn = (t, dis) => (L.btn = t, L.host ? `<div class="lact">${L.d.next != null || L.d.auto ? '<button class="btn ghost" id="lau">⏸ Зогсоох</button>' : L.d.auto === false ? '<button class="btn ghost" id="lau">▶ Автоматаар</button>' : ''}<button class="btn" id="lnx" ${dis ? 'disabled' : ''}>${t}<span id="lcd"></span></button></div>` : '');
 function liveBind() {
   const n = $('#lnx'); if (n) n.onclick = liveNext;
+  const au = $('#lau'); if (au) au.onclick = () => liveSend({ t: 'auto', on: !L.d.auto });
+  if (L.d.next != null) { // автомат шилжилт хүртэл үлдсэн секунд
+    const at = performance.now() + L.d.next, f = () => { const e = $('#lcd'); if (e) e.textContent = ' · ' + Math.ceil(Math.max(0, at - performance.now()) / 1000); };
+    f(); clearInterval(L.tick); L.tick = setInterval(f, 200);
+  }
   const x = $('[data-lx]'); if (!x) return;
   x.onclick = () => {
     if (x.dataset.armed !== '1') { const t = x.textContent; x.dataset.armed = '1'; x.textContent = L.host ? 'Дуусгах уу?' : 'Гарах уу?'; x.classList.add('arm'); setTimeout(() => { if (x.isConnected) { x.dataset.armed = ''; x.textContent = t; x.classList.remove('arm'); } }, 3000); return; }
@@ -230,12 +237,12 @@ function liveOpts(d, cls = () => '', extra = () => '') {
   return `<div class="lopts ${d.k === 'h2m' ? 'txt' : ''}">${d.o.map((o, i) => `<button type="button" class="lo o${i} ${cls(i)}" data-la="${i}" ${L.host || d.t !== 'q' ? 'disabled' : ''}><i>${LV_ABC[i]}</i><span>${o.p ? `<small>${esc(o.p)}</small>` : ''}<b class="${d.k === 'h2m' ? '' : 'zh'}">${esc(o.t)}</b></span>${extra(i)}</button>`).join('')}</div>`;
 }
 function liveQuestion(d) {
-  const t0 = performance.now() + d.wait, end = t0 + d.left;
+  const t0 = performance.now() + d.wait; L.end = t0 + d.left;
   const draw = () => {
     app().innerHTML = `${liveTop(d, L.host ? `Хариулсан: <b id="lgot">${d.got}/${d.of}</b>` : '')}<div class="ltime"><i id="lbar"></i></div><div class="lsec" id="lsec" role="timer"></div>
       <div class="lq"><div class="small">${LV_KN[d.k]}</div>${livePrompt(d)}</div>${liveOpts(d)}<div id="lnote" class="lnote"></div>${meBar(d)}${hostBtn('Хариуг харах')}`;
     liveBind();
-    document.querySelectorAll('[data-la]').forEach((b) => (b.onclick = () => { if (d.picked == null) { d.picked = +b.dataset.la; liveSend({ t: 'a', i: d.i, k: d.picked }); livePicked(); } }));
+    document.querySelectorAll('[data-la]').forEach((b) => (b.onclick = () => { const k = +b.dataset.la; if (k !== d.picked && performance.now() < L.end) { d.picked = k; liveSend({ t: 'a', i: d.i, k }); livePicked(); } }));
     if (d.picked != null) livePicked();
     if (d.say) { const say = () => play(d.id, 0, d.say); $('#lsay').onclick = say; say(); }
   };
@@ -244,17 +251,17 @@ function liveQuestion(d) {
     const now = performance.now();
     if (now < t0) { const s = Math.ceil((t0 - now) / 1000); if ($('#lrdy')) $('#lrdy').textContent = s; return; }
     if (!on) { on = true; draw(); }
-    const left = Math.max(0, end - now), b = $('#lbar'); if (!b) return;
+    const left = Math.max(0, L.end - now), b = $('#lbar'); if (!b) return;
     b.style.width = (left / (d.limit * 1000)) * 100 + '%';
     $('#lsec').textContent = Math.ceil(left / 1000); $('#lsec').classList.toggle('hot', left < 5000);
-    if (!left && d.picked == null && !L.host) { $('#lnote').textContent = 'Хугацаа дууслаа'; document.querySelectorAll('[data-la]').forEach((x) => (x.disabled = true)); }
+    if (!left && !L.host) { $('#lnote').textContent = 'Хугацаа дууслаа'; document.querySelectorAll('[data-la]').forEach((x) => (x.disabled = true)); }
   };
   app().innerHTML = `${liveTop(d)}<div class="lready"><p>${d.i + 1}-р асуулт</p><b id="lrdy"></b><p>${LV_KN[d.k]}</p></div>${meBar(d)}`;
   liveBind(); tick(); L.tick = setInterval(tick, 100);
 }
 function livePicked() {
-  document.querySelectorAll('[data-la]').forEach((b) => { b.disabled = true; b.classList.toggle('dim', +b.dataset.la !== L.d.picked); });
-  const n = $('#lnote'); if (n) n.textContent = 'Хариулт илгээгдлээ. Бусдыгаа хүлээгээрэй.';
+  document.querySelectorAll('[data-la]').forEach((b) => { const on = +b.dataset.la === L.d.picked; b.classList.toggle('dim', !on); b.classList.toggle('pick', on); });
+  const n = $('#lnote'); if (n) n.textContent = 'Хариулт илгээгдлээ. Хугацаа дуустал өөр хариулт дарж сольж болно.';
 }
 
 // Хариу

@@ -44,7 +44,7 @@ check('create refused when signed out', (await fetch(B + '/api/live/create', { m
 // ---- багш өрөө нээнэ
 const h = await page('host', { width: 1366, height: 768 }); await login(h, '99000001');
 await h.goto(B + '/#/games'); await h.click('a[href="#/live/host"]'); await h.waitForSelector('#bH');
-await h.click('[data-lc="lv"][data-v="1"]'); await h.click('[data-lc="n"][data-v="5"]'); await h.click('[data-lc="limit"][data-v="10"]');
+await h.click('[data-lc="lv"][data-v="1"]'); await h.click('[data-lc="n"][data-v="5"]'); await h.click('[data-lc="limit"][data-v="10"]'); await h.click('[data-lc="auto"][data-v="false"]');
 await shot(h, '1-setup');
 h.on('request', (r) => { if (r.url().endsWith('/api/live/create')) key = JSON.parse(r.postData()).qs.map((q) => q.ok); });
 await h.click('#bH'); await h.waitForSelector('.lcode');
@@ -80,9 +80,10 @@ await until(async () => (await h.textContent('#lcnt')) === '16', '16'); await sh
 await h.click('#lnx'); await s.waitForSelector('.lready'); await s.waitForSelector('[data-la]:not([disabled])', { timeout: 6000 });
 check('answer not sent to students during the question', bots[0].last.t === 'q' && !('ok' in bots[0].last) && !('w' in bots[0].last) && !JSON.stringify(bots[0].last).includes('"ok"'));
 await shot(h, '4-question-host'); await shot(s, '5-question-student');
-await s.click(`[data-la="${key[0]}"]`); await s.waitForFunction(() => document.querySelector('#lnote')?.textContent.includes('илгээгдлээ'));
+await s.click(`[data-la="${(key[0] + 1) % 4}"]`); await s.waitForTimeout(200); await s.click(`[data-la="${key[0]}"]`); // буруугаа зөв болгож солино
+await s.waitForFunction(() => document.querySelector('#lnote')?.textContent.includes('илгээгдлээ'));
 await h.waitForSelector('.lo.yes', { timeout: 8000 }); // бүгд хариулмагц хугацаа дуусахыг хүлээхгүй
-await s.waitForSelector('.lres.ok'); check('student sees correct + points', /\+\d/.test(await s.textContent('.lres')));
+await s.waitForSelector('.lres.ok'); check('changed answer counts, student sees points', /\+\d/.test(await s.textContent('.lres')));
 await shot(h, '6-reveal-host'); await shot(s, '7-reveal-student');
 check('counts add up to 16', (await h.locator('.lo em').allTextContents()).reduce((a, x) => a + +x, 0) === 16);
 await h.click('#lnx'); await h.waitForSelector('.lbd'); await s.waitForSelector('.lbd');
@@ -120,8 +121,17 @@ check('teacher sees everyone', (await h.locator('.lb li').count()) === 14); chec
 check('student sees own missed words', (await s.locator('.lhz').count()) >= 1);
 
 // ---- ижил ангитай дахин
-await h.click('#lag'); await h.waitForSelector('#bH'); await h.click('#bH'); await h.waitForSelector('.lcode'); await s.waitForSelector('.lbig');
+await h.click('#lag'); await h.waitForSelector('#bH'); await h.click('[data-lc="auto"][data-v="true"]'); await h.click('#bH'); await h.waitForSelector('.lcode'); await s.waitForSelector('.lbig');
 check('replay keeps players, resets scores', (await h.textContent('#lcnt')) === '17' && bots[0].last.t === 'lobby' && bots[0].last.you.s === 0);
+// ---- автомат горим: багш зөвхөн эхлүүлнэ
+await h.click('#lnx'); const t0 = Date.now();
+await s.waitForSelector('.lres', { timeout: 16000 }); await h.waitForSelector('#lau'); await h.waitForTimeout(300); await shot(h, '15-auto'); check('auto: button shows countdown', /· \d/.test(await h.textContent('#lnx')));
+await s.waitForSelector('.lbd', { timeout: 9000 }); await s.waitForSelector('.lready', { timeout: 7000 }); check('auto: next question without the teacher', (await s.textContent('.lready')).includes('2-р асуулт'), Date.now() - t0);
+await h.waitForSelector('#lgot', { timeout: 6000 }); await h.click('#lnx'); await h.waitForSelector('#lau'); await h.click('#lau'); await h.waitForFunction(() => document.querySelector('#lau')?.textContent.includes('Автоматаар'));
+await h.waitForTimeout(8000); check('pause holds the answer screen', (await h.locator('.lo.yes').count()) === 1);
+await h.click('#lau'); await s.waitForSelector('.lbd', { timeout: 9000 }); check('resume continues', true);
+await h.click('[data-lx]'); await h.click('[data-lx]'); await h.waitForSelector('.podium'); await h.click('#lag'); await h.waitForSelector('#bH');
+key = []; await h.click('#bH'); await h.waitForSelector('.lcode');
 await h.click('[data-lx]'); await h.click('[data-lx]'); await h.waitForSelector('#bH');
 await until(() => bots[0].errors.includes('closed'), 'closed'); check('closing tells students', true);
 await s.waitForSelector('#mJ'); await s.waitForFunction(() => document.querySelector('#mJ').textContent.includes('хаасан'));

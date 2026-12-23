@@ -8,6 +8,8 @@ const MAX_PLAYERS = 100;
 const MAX_Q = 30;
 const READY_MS = 3000;           // асуулт бүрийн өмнөх 3-2-1
 const GRACE_MS = 400;            // сүлжээний хоцролтод өгөх илүү хугацаа
+const CHANGE_MS = 3000;          // бүгд хариулсны дараа бодлоо өөрчлөх хугацаа
+const AUTO_MS = { rev: 7000, board: 5000 }; // автомат горимд хариу, байрыг харуулах хугацаа
 const ROOM_TTL = 3 * 3600e3;     // багшийн сүүлийн үйлдлээс хойш өрөө устах хугацаа
 const TOP = 10;
 const KINDS = ['h2m', 'm2h', 'listen', 'blank'];
@@ -31,7 +33,7 @@ export function cleanGame(b) {
       w: { id: Number.isInteger(w.id) ? w.id : 0, h: str(w.h, 60), p: str(w.p, 200), m: str(w.m, 300), z: str(w.z, 300), zp: str(w.zp, 400), zm: str(w.zm, 300) }, // хариултын дараа харагдана
     });
   }
-  return { title: str(b.title, 60), limit, qs };
+  return { title: str(b.title, 60), limit, auto: b.auto === true, qs };
 }
 
 // POST /api/live/create {level, title, limit, qs} → {pin}
@@ -95,15 +97,19 @@ export class LiveRoom {
   // ---------- Төлөв ----------
   load(game) {
     this.qs = game.qs;
-    Object.assign(this.m, { title: game.title, limit: game.limit, phase: 'lobby', i: -1, t0: 0, st: [] });
+    Object.assign(this.m, { title: game.title, limit: game.limit, auto: game.auto, phase: 'lobby', i: -1, t0: 0, st: [] });
     for (const p of this.players.values()) Object.assign(p, { s: 0, ps: 0, streak: 0, right: 0, idx: null, pidx: null, a: null, miss: [] });
     this.ctx.storage.put('qs', this.qs);
     this.savePlayers(); this.save();
   }
-  save() { this.m.exp = Date.now() + ROOM_TTL; this.ctx.storage.put('m', this.m); this.ctx.storage.setAlarm(this.m.phase === 'q' ? this.endAt() : this.m.exp); }
+  save() { this.m.exp = Date.now() + ROOM_TTL; this.ctx.storage.put('m', this.m); this.ctx.storage.setAlarm(this.m.phase === 'q' ? this.endAt() : this.auto() ? this.m.at : this.m.exp); }
+  auto() { return !!(this.m.auto && AUTO_MS[this.m.phase]); }
+  // Хариу, байрын дэлгэц рүү шилжих; автомат бол хэзээ үргэлжлэхийг тогтооно
+  go(phase) { this.m.phase = phase; this.m.at = Date.now() + (AUTO_MS[phase] || 0); this.save(); this.all(); }
   savePlayer(p) { this.ctx.storage.put('p:' + p.id, p); }
   savePlayers() { if (this.players.size) this.ctx.storage.put(Object.fromEntries([...this.players.values()].map((p) => ['p:' + p.id, p]))); }
-  endAt() { return this.m.t0 + this.m.limit * 1000 + GRACE_MS; }
+  end() { return this.m.end || this.m.t0 + this.m.limit * 1000; }
+  endAt() { return this.end() + GRACE_MS; }
   who(ws) { return ws.deserializeAttachment() || {}; }
   sockets() { return this.ctx.getWebSockets().filter((w) => w.readyState === 1); }
   online(except) { return new Set(this.sockets().filter((w) => w !== except).map((w) => this.who(w).pid).filter(Boolean)); }
@@ -119,11 +125,12 @@ export class LiveRoom {
     if (m.phase === 'lobby') { if (host) d.players = this.roster(); return d; }
     if (m.phase === 'q') {
       const now = Date.now();
-      Object.assign(d, { k: q.k, p: q.p, o: q.o, limit: m.limit, wait: Math.max(0, m.t0 - now), left: Math.max(0, m.t0 + m.limit * 1000 - Math.max(now, m.t0)) });
+      Object.assign(d, { k: q.k, p: q.p, o: q.o, limit: m.limit, wait: Math.max(0, m.t0 - now), left: Math.max(0, this.end() - Math.max(now, m.t0)) });
       if (host) { Object.assign(d, this.count()); d.say = q.k === 'listen' ? q.w.h : ''; d.id = q.k === 'listen' ? q.w.id : 0; }
       else d.picked = me.a ? me.a.k : null;
       return d;
     }
+    if (host && AUTO_MS[m.phase]) { d.auto = m.auto; d.next = this.auto() ? Math.max(0, m.at - Date.now()) : null; }
     if (m.phase === 'rev') {
       Object.assign(d, { k: q.k, p: q.p, o: q.o, ok: q.ok, w: q.w, last: m.i === this.qs.length - 1 });
       if (host) d.cnt = m.st[m.i].cnt;
@@ -153,7 +160,8 @@ export class LiveRoom {
 
   // ---------- Явц ----------
   ask(i) {
-    Object.assign(this.m, { phase: 'q', i, t0: Date.now() + READY_MS });
+    Object.assign(this.m, { phase: 'q', i, t0: Date.now() + READY_MS, end: 0 });
+    this.m.end = this.m.t0 + this.m.limit * 1000;
     for (const p of this.players.values()) p.a = null;
     this.savePlayers(); this.save(); this.all();
   }
@@ -164,18 +172,21 @@ export class LiveRoom {
     for (const p of this.players.values()) {
       p.ps = p.s; p.pidx = before.get(p.id);
       if (p.a) cnt[p.a.k]++;
-      if (p.a && p.a.k === q.ok) { right++; p.right++; p.s += p.a.pts; } else { p.streak = 0; p.miss.push(m.i); }
+      if (p.a) p.a.pts = 0;
+      if (p.a && p.a.k === q.ok) { right++; p.right++; p.streak++; p.a.pts = pointsFor(p.a.ms, m.limit * 1000, p.streak); p.s += p.a.pts; } else { p.streak = 0; p.miss.push(m.i); }
     }
     this.sorted().forEach((p, i) => { p.nidx = i; });
     for (const p of this.players.values()) { p.idx = p.nidx; delete p.nidx; }
     m.st[m.i] = { cnt, right, of: this.players.size };
-    m.phase = 'rev';
-    this.savePlayers(); this.save(); this.all();
+    this.savePlayers(); this.go('rev');
   }
   maybeAllDone(except) {
     if (this.m.phase !== 'q') return;
     const on = this.online(except);
-    if (on.size && [...on].every((id) => this.players.get(id)?.a)) this.reveal();
+    const end = Date.now() + CHANGE_MS;
+    if (!on.size || this.end() <= end || ![...on].every((id) => this.players.get(id)?.a)) return;
+    this.m.end = end; this.save(); // бүгд хариулсан: үлдсэн хугацааг богиносгоно, энэ хооронд хариултаа сольж болно
+    for (const w of this.sockets()) this.send(w, { t: 'cut', i: this.m.i, left: CHANGE_MS });
   }
 
   async webSocketMessage(ws, raw) {
@@ -224,6 +235,7 @@ export class LiveRoom {
       for (const w of this.sockets()) if (this.who(w).pid === p.id) { w.serializeAttachment({}); this.send(w, { t: 'err', e: 'kicked' }); w.close(4001, 'kicked'); }
       this.presence(); return this.maybeAllDone();
     }
+    if (d.t === 'auto') { m.auto = d.on === true; m.at = Date.now() + (AUTO_MS[m.phase] || 0); this.save(); return this.toHost({ t: 'auto', auto: m.auto, next: this.auto() ? AUTO_MS[m.phase] : null }); } // түр зогсоох / үргэлжлүүлэх
     if (d.t === 'again' && m.phase === 'fin') { const g = cleanGame(d.game || {}); if (g) { this.load(g); this.all(); } return; }
     if (d.t === 'end' && m.phase !== 'fin') { // эхлээгүй бол өрөөг хаана, эхэлсэн бол дүнг харуулна
       if (m.phase === 'lobby') return this.destroy();
@@ -232,8 +244,12 @@ export class LiveRoom {
     // Давхар даралтаас хамгаалж, багшийн харж байсан төлөв таарсан үед л урагшилна
     if (d.t !== 'next' || d.p !== m.phase || d.i !== m.i) return;
     if (m.phase === 'lobby') { if (this.players.size) this.ask(0); }
-    else if (m.phase === 'q') this.reveal();
-    else if (m.phase === 'rev') { m.phase = m.i === this.qs.length - 1 ? 'fin' : 'board'; this.save(); this.all(); }
+    else this.advance();
+  }
+  advance() {
+    const m = this.m;
+    if (m.phase === 'q') this.reveal();
+    else if (m.phase === 'rev') this.go(m.i === this.qs.length - 1 ? 'fin' : 'board');
     else if (m.phase === 'board') this.ask(m.i + 1);
   }
 
@@ -241,12 +257,9 @@ export class LiveRoom {
     if (!p) return;
     const m = this.m, now = Date.now();
     if (d.t === 'leave') { this.players.delete(p.id); this.ctx.storage.delete('p:' + p.id); ws.serializeAttachment({}); ws.close(1000, 'left'); this.presence(ws); return this.maybeAllDone(ws); }
-    if (d.t !== 'a' || m.phase !== 'q' || d.i !== m.i || p.a || !Number.isInteger(d.k) || d.k < 0 || d.k > 3 || now < m.t0 || now > this.endAt()) return;
-    const ok = d.k === this.qs[m.i].ok;
-    if (ok) p.streak++;
-    p.a = { k: d.k, pts: ok ? pointsFor(now - m.t0, m.limit * 1000, p.streak) : 0 };
+    if (d.t !== 'a' || m.phase !== 'q' || d.i !== m.i || (p.a && p.a.k === d.k) || !Number.isInteger(d.k) || d.k < 0 || d.k > 3 || now < m.t0 || now > this.endAt()) return;
+    p.a = { k: d.k, ms: now - m.t0 }; // хугацаа дуустал сольж болно: сүүлийн хариулт, түүний хугацаагаар оноо өгнө
     this.savePlayer(p);
-    this.send(ws, { t: 'ack', i: m.i, k: d.k });
     this.presence(); this.maybeAllDone();
   }
 
@@ -260,6 +273,7 @@ export class LiveRoom {
   async alarm() {
     const m = this.m; if (!m) return this.ctx.storage.deleteAll();
     if (m.phase === 'q') return Date.now() >= this.endAt() ? this.reveal() : this.ctx.storage.setAlarm(this.endAt());
+    if (this.auto()) return Date.now() >= m.at ? this.advance() : this.ctx.storage.setAlarm(m.at);
     if (Date.now() >= m.exp) return this.destroy();
     return this.ctx.storage.setAlarm(m.exp);
   }
