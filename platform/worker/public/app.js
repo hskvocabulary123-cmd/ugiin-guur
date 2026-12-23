@@ -473,7 +473,7 @@ function viewAuth() {
   ${S.signedOut ? `<div class="card" style="background:#fff8e1;border:1px solid #f0c36d"><b>ℹ️ Энэ төхөөрөмжөөс гарсан байна</b>
     <p class="small" style="margin:6px 0 0">Нэг аккаунтаар зэрэг <b>2 төхөөрөмж</b> ашиглаж болно. Өөр (3 дахь) төхөөрөмжөөс нэвтрэхэд хамгийн удаан ашиглаагүй төхөөрөмж автоматаар гардаг, эсвэл нэвтрэлтийн хугацаа дууссан байж болно.</p>
     <p class="small" style="margin:6px 0 0">Таны явц, оноо бүгд хадгалагдсан. Утасны дугаар, номын кодоороо дахин нэвтэрнэ үү.</p></div>` : ''}
-  <div class="card"><b id="aT" style="font-size:18px">${both ? 'Бэлэн боллоо. «Нэвтрэх» дарна уу' : 'Нэвтрэх'}</b>${route().parts[0] === 'live' ? '<p class="small" style="margin:4px 0 0">🏆 Тэмцээнд орохын тулд эхлээд номын кодоороо нэвтэрнэ.</p>' : ''}
+  <div class="card"><b id="aT" style="font-size:18px">${both ? 'Бэлэн боллоо. «Нэвтрэх» дарна уу' : 'Нэвтрэх'}</b>${route().parts[0] === 'live' ? '<p class="small" style="margin:4px 0 0">🏆 Тэмцээнд орохын тулд эхлээд номын кодоороо нэвтэрнэ.</p>' + (isStandalone() ? '' : `<p class="small lhint">📱 <b>Утсандаа апп суулгасан уу?</b> Энд дахин нэвтрэх шаардлагагүй. Аппаа нээгээд 🎮 Тоглоом → «Кодоор орох» дарна.${/^\d{6}$/.test(route().parts[1] || '') ? ` Код: <b>${route().parts[1]}</b>` : ''}</p>`) : ''}
   <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12" value="${esc(lp)}">
     <div id="cRow"><label>Номын код</label><input id="cd" class="mono" placeholder="UG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="14" value="${esc(c)}">
       <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код.</p>

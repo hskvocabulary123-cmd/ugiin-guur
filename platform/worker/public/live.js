@@ -12,6 +12,7 @@ const lsGet = (k) => { try { return JSON.parse(localStorage[k] || 'null'); } cat
 
 // ---------- Холболт ----------
 function liveStop() {
+  scanStop();
   L.off = true; clearInterval(L.tick); clearInterval(L.beat); clearTimeout(L.rt);
   if (L.ws) { const w = L.ws; L.ws = null; w.onclose = w.onmessage = null; w.close(); }
   if (L.lock) { L.lock.release().catch(() => {}); L.lock = null; }
@@ -75,14 +76,16 @@ function liveJoin(pin, error) {
   const l = S.learner || {};
   let av = localStorage.ug_live_av || (LV_AV.includes(l.avatar) ? l.avatar : LV_AV[Math.floor(Math.random() * LV_AV.length)]);
   app().innerHTML = `<a class="back" href="#/games">← Буцах</a>
-  <div class="card ljoin"><h1>🏆 Ангийн тэмцээн</h1><p class="sub">Багшийн дэлгэц дээрх кодыг бичээд ороорой.</p>
+  <div class="card ljoin"><h1>🏆 Ангийн тэмцээн</h1><p class="sub">Багшийн дэлгэц дээрх ${canScan() ? 'QR-ыг уншуулах эсвэл кодыг бичээд' : 'кодыг бичээд'} ороорой.</p>
+  ${canScan() ? '<button type="button" class="btn ghost" id="bQ">📷 QR уншуулах</button>' : ''}
   <form id="fJ"><label for="lpin">Тэмцээний код</label><input id="lpin" class="lpin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" value="${esc(pin)}">
     <label for="lnm">Таны нэр</label><input id="lnm" maxlength="20" autocomplete="off" value="${esc(localStorage.ug_live_name || l.nickname || '')}">
     <label>Дүрс</label><div class="lavs">${LV_AV.map((a) => `<button type="button" class="${a === av ? 'on' : ''}" data-lav="${a}" aria-label="Дүрс ${a}">${a}</button>`).join('')}</div>
     <button class="btn" id="bJ">Орох</button><div id="mJ" class="msg e" role="alert">${esc(error ? T[error] || T.server : '')}</div></form></div>`;
   document.querySelectorAll('[data-lav]').forEach((b) => (b.onclick = () => { av = b.dataset.lav; document.querySelectorAll('[data-lav]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('#lpin').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); };
-  if (pin) $('#lnm').focus(); else $('#lpin').focus();
+  if (pin) $('#lnm').focus(); else if (!canScan()) $('#lpin').focus();
+  if ($('#bQ')) $('#bQ').onclick = () => scanOpen((p) => { $('#lpin').value = p; $('#mJ').textContent = ''; if ($('#lnm').value.trim()) $('#bJ').focus(); else $('#lnm').focus(); toast('Код уншигдлаа. «Орох» дарна уу.'); });
   $('#fJ').onsubmit = (e) => {
     e.preventDefault();
     const p = $('#lpin').value, name = $('#lnm').value.trim();
@@ -93,6 +96,55 @@ function liveJoin(pin, error) {
     liveConnect(p, { t: 'hello', role: 'player', name, av }, (x) => { delete localStorage.ug_live; liveJoin(p, x); });
   };
 }
+
+// ---------- QR уншуулах ----------
+// iPhone-ы камер QR-ыг үргэлж Safari-д нээдэг (суулгасан апп руу шилжүүлэх боломжгүй) тул апп дотроо уншуулна.
+let scan = null;
+const canScan = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+const scanPin = (s) => (/#\/live\/(\d{6})$/.exec(s) || /^(\d{6})$/.exec(s) || [])[1] || '';
+function scanStop() {
+  if (!scan) return;
+  clearTimeout(scan.timer); if (scan.stream) scan.stream.getTracks().forEach((t) => t.stop());
+  scan.el.remove(); scan = null;
+}
+async function scanOpen(done) {
+  scanStop();
+  const el = document.createElement('div'); el.className = 'lscan'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'QR уншуулах');
+  el.innerHTML = '<video playsinline muted autoplay></video><i></i><p role="status">Камер нээгдэж байна…</p><button type="button" class="btn">Болих</button>';
+  document.body.appendChild(el);
+  const me = scan = { el, stream: null, timer: null }, say = (t) => { el.querySelector('p').textContent = t; };
+  el.querySelector('button').onclick = scanStop;
+  const v = el.querySelector('video');
+  try {
+    const lib = window.jsQR ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/jsqr.min.js?v=1'; s.onload = ok; s.onerror = () => no(new Error('lib')); document.head.appendChild(s); });
+    if (lib) lib.catch(() => {}); // алдааг доор await дээр барина
+    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    if (scan !== me) { st.getTracks().forEach((t) => t.stop()); return; } // хооронд нь хаасан
+    me.stream = st; v.srcObject = st; await v.play(); await lib;
+  } catch (e) {
+    if (scan === me) say(e.name === 'NotAllowedError' ? 'Камерын зөвшөөрөл өгөөгүй байна. «Болих» дараад 6 оронтой кодоо бичээд ороорой.' : 'Камер нээгдсэнгүй. «Болих» дараад 6 оронтой кодоо бичээд ороорой.');
+    return;
+  }
+  if (scan !== me) return;
+  say('Багшийн дэлгэц дээрх QR-ыг хүрээнд оруулна уу');
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  let near = false;
+  const step = () => {
+    if (scan !== me) return;
+    const w = v.videoWidth, h = v.videoHeight;
+    if (w && h) {
+      // Ээлжлэн: бүтэн зураг, дараа нь голын хэсэг (хол суусан сурагчид QR жижиг харагдана)
+      const z = near ? 0.5 : 1, k = Math.min(1, 720 / (Math.max(w, h) * z)); near = !near;
+      c.width = Math.round(w * z * k); c.height = Math.round(h * z * k);
+      x.drawImage(v, w * (1 - z) / 2, h * (1 - z) / 2, w * z, h * z, 0, 0, c.width, c.height);
+      const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+      if (r && r.data) { const p = scanPin(r.data.trim()); if (p) { scanStop(); return done(p); } say('Энэ QR тэмцээнийх биш байна'); }
+    }
+    me.timer = setTimeout(step, 120);
+  };
+  step();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && scan && scan.stream) scanStop(); });
 
 // ---------- Багш: тохиргоо ----------
 const liveCfg = () => ({ kind: 'mix', n: 10, limit: 20, py: true, auto: true, ...lsGet('ug_live_cfg') });
@@ -206,7 +258,7 @@ function liveLobby(d) {
     return liveBind();
   }
   const url = location.origin + '/#/live/' + d.pin;
-  app().innerHTML = `${liveTop(d)}<div class="card llobby"><div class="lqr" id="lqr"></div><div><p class="small">Апп дотроо 🎮 Тоглоом → «Кодоор орох» дээр дарж энэ кодыг бичнэ. Эсвэл утасны камераар QR уншуулна.</p>
+  app().innerHTML = `${liveTop(d)}<div class="card llobby"><div class="lqr" id="lqr"></div><div><p class="small">Апп дотроо 🎮 Тоглоом → «Кодоор орох» → «📷 QR уншуулах» дарж уншуулна. Эсвэл энэ кодыг бичнэ. Утасны үндсэн камераар уншуулбал апп биш, вэбсайт нээгдэж магадгүй.</p>
     <div class="lcode">${d.pin.slice(0, 3)} ${d.pin.slice(3)}</div><button type="button" class="btn ghost sm" id="lcp">🔗 Холбоос хуулах</button></div></div>
     <h2>Орсон сурагчид: <span id="lcnt"></span></h2><div class="lpl" id="lpl"></div>${hostBtn('Эхлүүлэх')}`;
   liveBind(); livePlayers();
