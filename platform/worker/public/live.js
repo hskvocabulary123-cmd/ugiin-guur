@@ -106,7 +106,7 @@ function liveSetup(again) {
     <b class="lh">Асуултын тоо</b>${chips('n', [5, 10, 15, 20, 30].map((x) => [x, x]), c.n)}
     <b class="lh">Нэг асуултын хугацаа</b>${chips('limit', [10, 15, 20, 30].map((x) => [x, x + ' сек']), c.limit)}
     <b class="lh">Пиньинь</b>${chips('py', [[true, 'Харуулна'], [false, 'Нууна']], c.py)}
-    <b class="lh">Дараагийн асуулт руу</b>${chips('auto', [[true, 'Автоматаар'], [false, 'Би өөрөө дарна']], c.auto)}
+    <b class="lh">Дараагийн асуулт руу</b>${chips('auto', [[true, 'Өөрөө шилжинэ'], [false, 'Би товч дарна']], c.auto)}
     <button class="btn" id="bH">${again ? 'Дахин тоглох' : 'Тэмцээн нээх'}</button><div id="mH" class="msg e" role="alert"></div></div>`;
   document.querySelectorAll('[data-lc]').forEach((b) => (b.onclick = () => {
     const k = b.dataset.lc, v = b.dataset.v;
