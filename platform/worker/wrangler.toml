@@ -26,3 +26,12 @@ crons = ["0 19 * * *"]
 [[r2_buckets]]
 binding = "BACKUP"
 bucket_name = "ugiin-guur-backup"
+
+# Ангийн тэмцээн (src/live.js): өрөө бүр нэг Durable Object
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveRoom"]
