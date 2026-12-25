@@ -1,0 +1,10 @@
+{
+  "name": "ugiin-guur-audio",
+  "private": true,
+  "type": "module",
+  "description": "Хятад дуудлагын аудио үүсгэх (MeloTTS / sherpa-onnx, офлайн)",
+  "dependencies": {
+    "sherpa-onnx-node": "^1.12.0",
+    "@breezystack/lamejs": "^1.2.7"
+  }
+}
