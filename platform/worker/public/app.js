@@ -473,7 +473,7 @@ function viewAuth() {
   ${S.signedOut ? `<div class="card" style="background:#fff8e1;border:1px solid #f0c36d"><b>ℹ️ Энэ төхөөрөмжөөс гарсан байна</b>
     <p class="small" style="margin:6px 0 0">Нэг аккаунтаар зэрэг <b>2 төхөөрөмж</b> ашиглаж болно. Өөр (3 дахь) төхөөрөмжөөс нэвтрэхэд хамгийн удаан ашиглаагүй төхөөрөмж автоматаар гардаг, эсвэл нэвтрэлтийн хугацаа дууссан байж болно.</p>
     <p class="small" style="margin:6px 0 0">Таны явц, оноо бүгд хадгалагдсан. Утасны дугаар, номын кодоороо дахин нэвтэрнэ үү.</p></div>` : ''}
-  <div class="card"><b id="aT" style="font-size:18px">${both ? 'Бэлэн боллоо. «Нэвтрэх» дарна уу' : 'Нэвтрэх'}</b>
+  <div class="card"><b id="aT" style="font-size:18px">${both ? 'Бэлэн боллоо. «Нэвтрэх» дарна уу' : 'Нэвтрэх'}</b>${route().parts[0] === 'live' ? '<p class="small" style="margin:4px 0 0">🏆 Тэмцээнд орохын тулд эхлээд номын кодоороо нэвтэрнэ.</p>' + (isStandalone() ? '' : `<p class="small lhint">📱 <b>Утсандаа апп суулгасан уу?</b> Энд дахин нэвтрэх шаардлагагүй. Аппаа нээгээд 🎮 Тоглоом → «Кодоор орох» дарна.${/^\d{6}$/.test(route().parts[1] || '') ? ` Код: <b>${route().parts[1]}</b>` : ''}</p>`) : ''}
   <form id="fA"><label>Утасны дугаар</label><input id="ph" inputmode="numeric" autocomplete="tel" placeholder="99112233" maxlength="12" value="${esc(lp)}">
     <div id="cRow"><label>Номын код</label><input id="cd" class="mono" placeholder="UG-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="14" value="${esc(c)}">
       <p class="small" style="margin:4px 0 0">Ном худалдаж авахад ирсэн код.</p>
@@ -512,7 +512,7 @@ function bindAuth() {
       if (!pw) delete localStorage.ug_code;
       localStorage.ug_phone = usedPhone;
       if (r.devices_signed_out) toast('Нэг аккаунтаар 2 төхөөрөмж орно. Хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
-      await loadMe(); location.hash = '#/'; render();
+      await loadMe(); if (route().parts[0] !== 'live') location.hash = '#/'; render(); // тэмцээний холбоосоор ирсэн бол тэндээ үлдэнэ
       if (usedCode) saveCodeDlg(usedPhone, usedCode);
     } catch (x) { const m = $('#mA'); m.textContent = tmsg(x); m.className = 'msg e'; $('#bA').disabled = false; }
   };
@@ -619,7 +619,8 @@ async function render() {
   if (S.me && localStorage.ug_code && !S.codeBusy) { pendingCode(); }
   const r = parts[0] || 'home';
   const nav = $('#nav');
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', play: 'cards', progress: 'cards' }[r] || r)));
+  if (r !== 'live') liveStop();
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', play: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -633,6 +634,7 @@ async function render() {
   if (r === 'soon') { app().innerHTML = viewSoon(); return; }
   if (r === 'games') return viewGames();
   if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc');
+  if (r === 'live') return viewLive(parts);
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');
@@ -683,5 +685,7 @@ window.addEventListener('hashchange', async () => {
     $('#retry').onclick = () => location.reload();
     return;
   }
+  // /api/me скриптүүдээс түрүүлж ирвэл cards.js, games.js, live.js ачаалагдаж дуустал хүлээнэ
+  if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
   render();
 })();

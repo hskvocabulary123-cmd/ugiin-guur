@@ -12,6 +12,8 @@ import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview, cardsMissed } from './cards.js';
 import { quizResult, quizSummary, leaderboard } from './games.js';
 import { runBackup, listBackups } from './backup.js';
+import { liveCreate, liveSocket, LiveRoom } from './live.js';
+export { LiveRoom };
 
 const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9', 'mine', 'build', 'biz'];
 
@@ -155,6 +157,7 @@ export default {
       if (m === 'POST' && path === '/api/auth/code') return codeLogin(request, env, body);
 
       const user = await currentUser(request, env);
+      if (m === 'GET' && path === '/api/live/ws') return liveSocket(request, env, url, user);
       if (m === 'POST' && path === '/api/auth/logout') return logout(request, env, user);
 
       // Админ: нэвтэрсэн admin эрхтэй хэрэглэгч, эсвэл ADMIN_KEY
@@ -205,6 +208,7 @@ export default {
       if (m === 'POST' && path === '/api/activate') return activate(request, env, user, body);
       if (m === 'GET' && path === '/api/favorites') return favoritesGet(request, env, user);
       if (m === 'POST' && path === '/api/favorites') return favoritesSet(env, user, body);
+      if (m === 'POST' && path === '/api/live/create') return liveCreate(env, user, body);
       if (m === 'POST' && path === '/api/auth/password') return changePassword(request, env, user, body);
       if (path.startsWith('/api/quiz/') || path === '/api/leaderboard') {
         if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);

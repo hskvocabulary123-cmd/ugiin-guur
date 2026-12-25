@@ -113,6 +113,7 @@
     + '.ig-card input{width:100%;padding:10px;font-size:14px;box-sizing:border-box;border:1px solid #cfdcd5;border-radius:10px;background:#fff;color:#14231d}'
     + '.ig-en{color:#66756e;font-size:14px}';
   function start() {
+    if (/^#\/live\b/.test(location.hash)) return; // тэмцээнд орж буй сурагчид суулгах заавар саад болохгүй
     document.head.appendChild(css);
     var bar = el('div', 'ig-bar');
     bar.appendChild(el('span', '', name + ' дотор нээгдсэн байна. Суулгахын тулд ' + BY + ' нээнэ үү.'));
