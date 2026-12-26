@@ -577,7 +577,7 @@ function home(){
       h("span",{class:"eyebrow",text:"HSK 3.0 шинэ стандарт"}),
       h("h1",null,h("em",{text:"11,000"}), " хятад үг, монгол тайлбартай"),
       h("div",{class:"heroprice num"}, ...bs.filter(b=>/HSK/.test(b.title)&&!isPre(b)).map(b=>h("button",{type:"button",class:"hp",onclick:()=>openProduct(b.id)}, h("span",{text:b.title}), h("b",{text:fmt(b.price)}))),
-        h("span",{class:"hpnote",text:"Хүргэлт үнэгүй · хөдөө явах унаанд үнэгүй тавьж өгнө"})),
+        h("span",{class:"hpnote",text:"Хүргэлт үнэгүй · орон нутгийн унаанд үнэгүй тавьж өгнө"})),
       h("p",{class:"lead",text:"HSK 1–9-ийн бүх үг. Номоо уншаад, дагалдах сурах аппаараа утсан дээрээ давтана."}),
       h("div",{class:"cta"},
         h("button",{class:"btn pri",type:"button",onclick:()=>go("home","books")},"Номуудыг үзэх"),
