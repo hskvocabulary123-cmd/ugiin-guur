@@ -390,8 +390,8 @@ const META = {
   AUTOMATION_PREFIXES: ["сайн байна уу! 😊 «үгийн гүүр» hsk 3.0", "сайн байна уу? 😊🎄", "сайн байна уу! 😊 сэтгэгдэл"],   // админ бичих бүрт тухайн хүнд бот 10 минут чимээгүй (сүүлийн мессежээс тоолно)
   BOT_MID_TTL_SEC: 3600,      // ботын илгээсэн мессежийн id-г echo-оос ялгахад хадгалах хугацаа
   // Нэг хүний дараалсан мессежүүдийг цуглуулж НЭГ хариу өгнө (DmGate). env DM_BATCH="false" бол унтарна.
-  BATCH_WAIT_MS: 7000,        // сүүлийн мессежээс хойш хүлээх хугацаа
-  BATCH_MAX_WAIT_MS: 25000,   // эхний мессежээс хойш хамгийн ихдээ хүлээх хугацаа
+  BATCH_WAIT_MS: 2000,        // сүүлийн мессежээс хойш хүлээх хугацаа
+  BATCH_MAX_WAIT_MS: 12000,   // эхний мессежээс хойш хамгийн ихдээ хүлээх хугацаа
   GREETED_MS: 24 * 3600 * 1000, // энэ хугацаанд хариулсан хүнтэй дахин мэндлэхгүй; дараа нь төлөв устана
   MAX_MIDS: 50,               // давхардал шалгахад хүн бүрт хадгалах мессежийн id-ийн тоо
   ECHO_WAIT_MS: 2500,         // echo ирэхэд ботын mid хадгалагдаж амжаагүй байж болох тул хүлээх
@@ -644,7 +644,16 @@ export class DmGate extends DurableObject {
     s.pending = [];
     await this.save(s);
     try {
-      if (await answerAndSendDm(this.env, s.channel, s.sender, texts, greeted)) await this.markReplied();
+      // AI бодож байх хооронд шинэ мессеж ирвэл энэ хариуг илгээхгүй, бүгдийг нь нийлүүлж нэг хариу өгнө.
+      const superseded = async () => {
+        const cur = await this.load();
+        if (!cur.pending.length || Date.now() - s.first >= META.BATCH_MAX_WAIT_MS) return false;
+        cur.pending = [...texts, ...cur.pending];
+        cur.first = s.first;
+        await this.save(cur);
+        return true;
+      };
+      if (await answerAndSendDm(this.env, s.channel, s.sender, texts, greeted, superseded)) await this.markReplied();
     } catch (e) {
       console.log(JSON.stringify({ evt: "dm_batch_error", name: e && e.name }));
     }
@@ -666,7 +675,7 @@ function firstReply(reply) {
 }
 
 // texts: нэг хүний дараалсан мессежүүд. Нэг хариу илгээнэ. Илгээсэн бол true.
-async function answerAndSendDm(env, channel, sender, texts, greeted) {
+async function answerAndSendDm(env, channel, sender, texts, greeted, superseded) {
   if (await isPaused(env, sender)) {   // админ энэ хүнтэй ярьж байна
     console.log(JSON.stringify({ evt: "dm_paused", channel }));
     return false;
@@ -680,6 +689,10 @@ async function answerAndSendDm(env, channel, sender, texts, greeted) {
     return ok;
   }
   const a = await answerDm(env, channel, question, greeted ? DM_INSTRUCTION + FOLLOWUP_INSTRUCTION : DM_INSTRUCTION);
+  if (superseded && (await superseded())) {
+    console.log(JSON.stringify({ evt: "dm_merged_with_newer", channel }));
+    return false;
+  }
   if (!a.ok) {
     // Gemini ажиллахгүй үед хариу илгээхгүй: мессеж inbox-д үлдэж, эзэн өөрөө хариулна.
     console.log(JSON.stringify({ evt: "dm_ai_error", channel, code: a.err && a.err.code, ms: Date.now() - t0 }));
@@ -719,9 +732,14 @@ async function handleEcho(env, ev, msg, channel) {
     return;
   }        // манай бот (Messenger)
   if (await isBotEcho(env, user, msg)) return;
+  // Админ бичмэгц шууд зогсооно (бот 2 секундэд хариулдаг тул хүлээж болохгүй).
+  if (dmGate(env, user)) await setPause(env, user, META.HUMAN_PAUSE_SEC);
   await new Promise((r) => setTimeout(r, META.ECHO_WAIT_MS));          // Send API хариу хадгалагдаж амжаагүй байж болно
-  if (await isBotEcho(env, user, msg)) return;
-  await setPause(env, user, META.HUMAN_PAUSE_SEC);
+  if (await isBotEcho(env, user, msg)) {
+    if (dmGate(env, user)) await setPause(env, user, 0);               // ботын өөрийн мессеж байсан
+    return;
+  }
+  if (!dmGate(env, user)) await setPause(env, user, META.HUMAN_PAUSE_SEC);
   console.log(JSON.stringify({ evt: "dm_human_takeover", channel }));
 }
 
