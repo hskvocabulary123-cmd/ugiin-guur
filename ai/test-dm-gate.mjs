@@ -19,6 +19,8 @@ reset(); await msg('B','sain uu'); await sleep(800); await echo('B','Admin bn, b
 await msg('B','бот'); await sleep(8500); ok(sends.length===1,'«бот» гэхэд сэргэнэ');
 reset(); await msg('C','aaa'); await sleep(7600); gemDelay=2500; await sleep(0); await msg('D','q1'); await sleep(8000); await msg('D','q2'); await sleep(11500); gemDelay=300; ok(sends.filter(x=>x.recipient.id==='D').length===2,'AI бодож байхад ирсэн шинэ мессеж алдагдахгүй'); 
 reset(); const pb={sender:{id:'E'},recipient:{id:'PAGE'},postback:{mid:'p1',title:'t',payload:'Q:Үнэ?'}}; await Promise.all([post(pb),post(pb)]); await sleep(2500); ok(sends.length===1,'товчны давхар event → 1: '+sends.length);
+ok(/^Сайн байна уу/.test(sends[0].message.text)&&sends[0].message.text.includes('hskvocabulary123-cmd.github.io'),'анхны товч: мэндчилгээ+линк');
+reset(); await post({...pb,postback:{...pb.postback,mid:'p2'}}); await sleep(1500); ok(sends.length===1&&!sends[0].message.text.includes('github.io'),'2 дахь товч: линк давтахгүй');
 reset(); for(let i=0;i<8;i++){await msg('F','m'+i);await sleep(4000)} await sleep(9000); ok(sends.length===2,'32 сек тасралтгүй бичихэд 2 хариу: '+sends.length);
 // Анхны хариу (зэрэг): мэндчилгээ + холбоос
 const L='hskvocabulary123-cmd.github.io', of=u=>sends.filter(x=>x.recipient.id===u).map(x=>x.message.text);

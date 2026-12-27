@@ -625,6 +625,7 @@ export class DmGate extends DurableObject {
   }
   async wasSent(hash) { return (await this.load()).sent.includes(hash); }
 
+  async wasGreeted() { return (await this.load()).last > Date.now() - META.GREETED_MS; }
   async markReplied() {
     const s = await this.load();
     s.last = Date.now();
@@ -769,13 +770,9 @@ async function handlePostback(env, entry, ev, channel) {
   const q = payload.startsWith("Q:") ? payload.slice(2) : title;
   if (!q) return;
   await setPause(env, sender, 0);
-  const t0 = Date.now();
-  const a = await answerDm(env, channel, q);
-  if (!a.ok) { console.log(JSON.stringify({ evt: "dm_ai_error", channel, code: a.err && a.err.code })); return; }
-  let sent = 0;
-  for (const part of splitReply(a.reply, META.MAX_REPLY_CHARS)) if (await sendMetaText(env, { id: sender }, part)) sent++;
-  if (gate && sent) await gate.markReplied();
-  console.log(JSON.stringify({ evt: "dm_postback_ok", channel, parts: sent, ms: Date.now() - t0 }));
+  // Анх удаа товч дарсан хүнд ч мэндчилгээ, холбоос заавал явна.
+  const greeted = gate ? await gate.wasGreeted() : true;
+  if ((await answerAndSendDm(env, channel, sender, [q], greeted)) && gate) await gate.markReplied();
 }
 
 async function processMetaEvents(payload, env) {
