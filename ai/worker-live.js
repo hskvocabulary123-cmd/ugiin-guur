@@ -249,6 +249,14 @@ function cleanHistory(raw) {
 }
 
 // Gemini contents: role нь "user" эсвэл "model". Дараалсан ижил role-ийг нэгтгэнэ.
+// Model холбоосыг заримдаа буруу бичдэг («https://hhttps://…», «hscvocabulary123-cmd…»): зөв хаягаар солино.
+function fixLinks(t) {
+  return String(t)
+    .replace(/https?:\/\/+[a-z]{1,8}:\/\/+/gi, "https://")
+    .replace(/(?:https?:\/\/)?[a-z0-9.-]+\.github\.io\/ug[a-z]*-g[a-z]*/gi, META.SITE.replace(/\/$/, ""))
+    .replace(/(?:https?:\/\/)?ug[a-z]*-g[a-z]*-app-api\.[a-z0-9-]+\.workers\.dev/gi, META.APP.replace(/\/$/, ""));
+}
+
 function toContents(messages) {
   const out = [];
   for (const m of messages) {
@@ -399,6 +407,10 @@ const META = {
     { question: "📱 Сурах апп гэж юу вэ?", payload: "Q:Номтой хамт ирдэг үнэгүй сурах апп гэж юу вэ, яаж авах вэ?" },
   ],
   GREETING: "Сайн байна уу, {{user_first_name}}! «Үгийн гүүр» HSK 3.0 хятад–монгол толь. Асуултаа бичээрэй, AI туслах шууд хариулна 😊",
+  // Анх бичсэн хүнд заавал явах мэндчилгээ, холбоос. AI ажиллахгүй эсвэл зураг, стикер ирсэн үед FIRST_FALLBACK явна.
+  FIRST_GREETING: "Сайн байна уу! 😊",
+  FIRST_LINK: "🛒 Үнэ, дотор хуудсыг үзэж, шууд захиалах: ",
+  FIRST_FALLBACK: "Сайн байна уу! 😊 «Үгийн гүүр» номын дэлгүүрт бичсэнд баярлалаа. Асуултаа энд бичээрэй.",
   COMMENT_PUBLIC_REPLIES: [
     "Сайн байна уу! Танд мессежээр дэлгэрэнгүй мэдээлэл илгээлээ 📩",
     "Баярлалаа! Дэлгэрэнгүйг мессежээр илгээлээ, шалгаарай 📩",
@@ -552,7 +564,7 @@ async function answerDm(env, channel, text, instruction) {
   };
   const r = await callGemini(env, model, fallback, body);
   if (!r.ok) return { ok: false, err: r.err };
-  const reply = extractText(r.data).replace(/https?:\/\/+[a-z]{1,8}:\/\/+/gi, "https://");
+  const reply = fixLinks(extractText(r.data));
   return reply ? { ok: true, reply: toPlainText(reply), model: r.model } : { ok: false, err: { code: "empty" } };
 }
 
@@ -644,6 +656,14 @@ function dmGate(env, sender) {
   return env.DM_GATE.get(env.DM_GATE.idFromName(String(sender)), { locationHint: "enam" });
 }
 
+// Анхны хариу: мэндчилгээ, сайтын холбоос заавал байна (AI өөрөө бичсэн бол давтахгүй).
+function firstReply(reply) {
+  let t = reply;
+  if (!/^[^\p{L}]*(сайн\s+(байна|уу)|сайн уу|мэнд|hi\b|hello|你好|您好)/iu.test(t)) t = META.FIRST_GREETING + "\n" + t;
+  if (!t.includes(META.SITE.replace(/\/$/, ""))) t += "\n\n" + META.FIRST_LINK + META.SITE;
+  return t;
+}
+
 // texts: нэг хүний дараалсан мессежүүд. Нэг хариу илгээнэ. Илгээсэн бол true.
 async function answerAndSendDm(env, channel, sender, texts, greeted) {
   if (await isPaused(env, sender)) {   // админ энэ хүнтэй ярьж байна
@@ -651,11 +671,21 @@ async function answerAndSendDm(env, channel, sender, texts, greeted) {
     return false;
   }
   const t0 = Date.now();
-  const a = await answerDm(env, channel, texts.join("\n"), greeted ? DM_INSTRUCTION + FOLLOWUP_INSTRUCTION : DM_INSTRUCTION);
+  const question = texts.filter(Boolean).join("\n");   // "" = зураг, стикер г.м. текстгүй мессеж
+  if (!question) {
+    if (greeted) return false;             // эзэн өөрөө харна
+    const ok = await sendMetaText(env, { id: sender }, firstReply(META.FIRST_FALLBACK));
+    console.log(JSON.stringify({ evt: "dm_first_greeting", channel, reason: "no_text", ok }));
+    return ok;
+  }
+  const a = await answerDm(env, channel, question, greeted ? DM_INSTRUCTION + FOLLOWUP_INSTRUCTION : DM_INSTRUCTION);
   if (!a.ok) {
     // Gemini ажиллахгүй үед хариу илгээхгүй: мессеж inbox-д үлдэж, эзэн өөрөө хариулна.
     console.log(JSON.stringify({ evt: "dm_ai_error", channel, code: a.err && a.err.code, ms: Date.now() - t0 }));
-    return false;
+    if (greeted || (await isPaused(env, sender))) return false;
+    const ok = await sendMetaText(env, { id: sender }, firstReply(META.FIRST_FALLBACK));
+    console.log(JSON.stringify({ evt: "dm_first_greeting", channel, reason: "ai_error", ok }));
+    return ok;
   }
   if (/\[?NO_REPLY\]?/.test(a.reply)) {
     console.log(JSON.stringify({ evt: "dm_no_reply_needed", channel }));
@@ -663,7 +693,8 @@ async function answerAndSendDm(env, channel, sender, texts, greeted) {
   }
   if (await isPaused(env, sender)) return false;  // AI бодож байх хооронд админ бичсэн бол
   let sent = 0;
-  for (const part of splitReply(a.reply, META.MAX_REPLY_CHARS)) if (await sendMetaText(env, { id: sender }, part)) sent++;
+  const reply = greeted ? a.reply : firstReply(a.reply);
+  for (const part of splitReply(reply, META.MAX_REPLY_CHARS)) if (await sendMetaText(env, { id: sender }, part)) sent++;
   console.log(JSON.stringify({ evt: "dm_ok", channel, model: a.model, msgs: texts.length, parts: sent, ms: Date.now() - t0 }));
   return sent > 0;
 }
@@ -680,6 +711,9 @@ async function handleEcho(env, ev, msg, channel) {
   }
   if (msg.app_id && String(msg.app_id) === META.APP_ID) return;
   if ((META.AUTOMATION_PREFIXES || []).some((p) => text.startsWith(p))) {
+    // Meta-гийн автомат мессеж аль хэдийн мэндэлж, холбоос явуулсан: AI дахин мэндлэхгүй.
+    const gate = dmGate(env, user);
+    if (gate) await gate.markReplied();
     console.log(JSON.stringify({ evt: "dm_automation_echo_ignored", channel }));
     return;
   }        // манай бот (Messenger)
@@ -771,10 +805,11 @@ async function processMetaEvents(payload, env) {
       const sender = ev.sender && ev.sender.id;
       if (!sender || sender === entry.id) continue;
       const text = typeof msg.text === "string" ? msg.text.trim() : "";
-      if (!text) continue;                   // зураг, стикер г.м.-д AI хариулахгүй, эзэн өөрөө харна
+      const gate = dmGate(env, sender);
+      // Зураг, стикер г.м.: анх бичсэн хүнд мэндчилгээ, холбоос явуулна (DmGate шийднэ), бусад үед эзэн өөрөө харна.
+      if (!text && !(gate && Array.isArray(msg.attachments) && msg.attachments.length)) continue;
       if (/^(бот|bot|#bot|#бот)$/i.test(text)) await setPause(env, sender, 0);   // хэрэглэгч ботыг буцааж дуудав
       handled++;
-      const gate = dmGate(env, sender);
       if (!gate) { await answerAndSendDm(env, channel, sender, [text], false); continue; }
       if (!(await gate.push(msg.mid, text, sender, channel))) console.log(JSON.stringify({ evt: "dm_duplicate_ignored", channel }));
     }
@@ -941,7 +976,7 @@ export default {
     const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
     const finish = (cand && cand.finishReason) || "";
     // Model заримдаа «https://hhttps://…» гэж холбоосыг эвддэг тул засна.
-    let reply = extractText(data).replace(/https?:\/\/+[a-z]{1,8}:\/\/+/gi, "https://");
+    let reply = fixLinks(extractText(data));
 
     if (!reply) {
       const blocked = (data.promptFeedback && data.promptFeedback.blockReason) || finish;

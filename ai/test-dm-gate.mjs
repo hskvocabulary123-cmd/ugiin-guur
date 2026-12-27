@@ -12,7 +12,7 @@ for(let i=0;i<60;i++){try{await fetch('http://127.0.0.1:8799/health');break}catc
 await Promise.all([msg('A','odoo bgayyy','x1'),msg('A','odoo bgayyy','x1'),msg('A','odoo bgayyy','x1')]); await sleep(1000); await msg('A','beln');
 await sleep(9500); ok(sends.length===1&&gem.length===1,'давхар event + 2 мессеж → 1 хариу: '+sends.length);
 ok(JSON.stringify(gem[0].contents).includes('odoo bgayyy\\nbeln'),'2 мессеж нэг асуулт болсон'); ok(!JSON.stringify(gem[0].systemInstruction).includes('NO_REPLY'),'анх удаа мэндэлж болно');
-await echo('A','Хариу'); await sleep(3500); reset(); await msg('A','odoo bgayyy','x1'); await sleep(8500); ok(sends.length===0,'хожуу давтагдсан event → 0');
+await echo('A',sends[0].message.text); await sleep(3500); reset(); await msg('A','odoo bgayyy','x1'); await sleep(8500); ok(sends.length===0,'хожуу давтагдсан event → 0');
 await msg('A','vne hed we'); await sleep(8500); ok(sends.length===1&&JSON.stringify(gem[0].systemInstruction).includes('NO_REPLY'),'өөрийн echo ботыг зогсоогоогүй, дахин мэндлэхгүй заавартай');
 reset(); gemText='[NO_REPLY]'; await msg('A','zugeere'); await sleep(8500); ok(gem.length===1&&sends.length===0,'талархал → чимээгүй'); gemText='Хариу';
 reset(); await msg('B','sain uu'); await sleep(800); await echo('B','Admin bn, bi hariulya'); await sleep(9500); ok(sends.length===0,'админ бичвэл бот чимээгүй');
@@ -20,4 +20,18 @@ await msg('B','бот'); await sleep(8500); ok(sends.length===1,'«бот» гэ
 reset(); await msg('C','aaa'); await sleep(7600); gemDelay=2500; await sleep(0); await msg('D','q1'); await sleep(8000); await msg('D','q2'); await sleep(11500); gemDelay=300; ok(sends.filter(x=>x.recipient.id==='D').length===2,'AI бодож байхад ирсэн шинэ мессеж алдагдахгүй'); 
 reset(); const pb={sender:{id:'E'},recipient:{id:'PAGE'},postback:{mid:'p1',title:'t',payload:'Q:Үнэ?'}}; await Promise.all([post(pb),post(pb)]); await sleep(2500); ok(sends.length===1,'товчны давхар event → 1: '+sends.length);
 reset(); for(let i=0;i<8;i++){await msg('F','m'+i);await sleep(4000)} await sleep(9000); ok(sends.length===2,'32 сек тасралтгүй бичихэд 2 хариу: '+sends.length);
+// Анхны хариу (зэрэг): мэндчилгээ + холбоос
+const L='hskvocabulary123-cmd.github.io', of=u=>sends.filter(x=>x.recipient.id===u).map(x=>x.message.text);
+reset(); gemText='Үнэ 44,000₮.';
+await msg('G','vne'); await post({sender:{id:'H'},recipient:{id:'PAGE'},message:{mid:'h1',attachments:[{type:'image'}]}});
+await msg('I','HSK'); await echo('I','Сайн байна уу! 😊 «Үгийн гүүр» HSK 3.0 хятад–монгол');
+await msg('J','бот'); await sleep(8500);
+ok(of('G').length===1&&/^Сайн байна уу/.test(of('G')[0])&&of('G')[0].includes(L)&&of('G')[0].includes('44,000'),'анхны хариу: мэндчилгээ+хариу+линк');
+ok(of('H').length===1&&of('H')[0].includes(L),'анх зураг илгээсэн → мэндчилгээ+линк');
+ok(of('I').length===1&&!of('I')[0].includes(L),'Meta автомат мессеж явсан бол AI дахин мэндлэхгүй');
+await post({sender:{id:'H'},recipient:{id:'PAGE'},message:{mid:'h2',attachments:[{type:'image'}]}}); await msg('G','hurgelt'); await sleep(8500); gemText='Сайн уу! https://hskvocabulary123-cmd.github.io/ugiin-guur/ үзээрэй'; await msg('K','hi'); await sleep(8500);
+ok(of('H').length===1,'хоёр дахь зурагт хариулахгүй'); ok(of('G').length===2&&!of('G')[1].includes(L),'2 дахь хариунд линк давтахгүй');
+await msg('N','site?'); gemText='Сайн уу! https://hscvocabulary123-cmd.github.io/ugiin-guur/#faq ба https://ugiin-guur-app-api.hscvocabulary123.workers.dev/'; await sleep(8500); ok(of('N')[0]==='Сайн уу! https://hskvocabulary123-cmd.github.io/ugiin-guur/#faq ба https://ugiin-guur-app-api.hskvocabulary123.workers.dev/','буруу холбоос засагдана');
+ok(of('K')[0].split(L).length===2&&!of('K')[0].startsWith('Сайн байна уу! 😊'),'AI өөрөө мэндэлж линк өгсөн бол давтахгүй');
+gemText=''; await msg('M','yu bn'); await sleep(9500); ok(of('M').length===1&&of('M')[0].includes(L),'AI алдаа → мэндчилгээ+линк');
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
