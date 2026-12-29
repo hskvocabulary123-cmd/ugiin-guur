@@ -33,7 +33,12 @@ ok(of('H').length===1&&of('H')[0].includes(L),'анх зураг илгээсэ�
 ok(of('I').length===1&&!of('I')[0].includes(L),'Meta автомат мессеж явсан бол AI дахин мэндлэхгүй');
 await post({sender:{id:'H'},recipient:{id:'PAGE'},message:{mid:'h2',attachments:[{type:'image'}]}}); await msg('G','hurgelt'); await sleep(8500); gemText='Сайн уу! https://hskvocabulary123-cmd.github.io/ugiin-guur/ үзээрэй'; await msg('K','hi'); await sleep(8500);
 ok(of('H').length===1,'хоёр дахь зурагт хариулахгүй'); ok(of('G').length===2&&!of('G')[1].includes(L),'2 дахь хариунд линк давтахгүй');
-await msg('N','site?'); gemText='Сайн уу! https://hscvocabulary123-cmd.github.io/ugiin-guur/#faq ба https://ugiin-guur-app-api.hscvocabulary123.workers.dev/'; await sleep(8500); ok(of('N')[0]==='Сайн уу! https://hskvocabulary123-cmd.github.io/ugiin-guur/#faq ба https://ugiin-guur-app-api.hskvocabulary123.workers.dev/','буруу холбоос засагдана');
+await msg('N','site?'); gemText='Сайн уу! https://hscvocabulary123-cmd.github.io/ugiin-guur/#faq ба https://ugiin-guur-app-api.hscvocabulary123.workers.dev/'; await sleep(8500); ok(of('N')[0].startsWith('Сайн уу! https://hskvocabulary123-cmd.github.io/ugiin-guur/#faq ба https://ugiin-guur-app-api.hskvocabulary123.workers.dev/'),'буруу холбоос засагдана');
 ok(of('K')[0].split(L).length===2&&!of('K')[0].startsWith('Сайн байна уу! 😊'),'AI өөрөө мэндэлж линк өгсөн бол давтахгүй');
 gemText=''; await msg('M','yu bn'); await sleep(9500); ok(of('M').length===1&&of('M')[0].includes(L),'AI алдаа → мэндчилгээ+линк');
+// Анхны хариунд үнэгүй хүргэлт, апп заавал; 1000 byte-аас урт хариу хуваагдана
+const P=t=>t.includes('хүргэлт ҮНЭГҮЙ')&&t.includes('апп ҮНЭГҮЙ'), bytes=t=>Buffer.byteLength(t);
+ok(['G','H','K','M'].every(u=>P(of(u)[0])),'анхны хариу бүрт үнэгүй хүргэлт+апп'); ok(!P(of('G')[1]),'2 дахь хариунд давтахгүй');
+gemText='Энэ бол урт хариулт, үнэ нь 44,000 төгрөг. '.repeat(20)+'ТӨГСӨВ.'; await msg('Q','urt'); await sleep(9000); const q=of('Q');
+ok(q.length>1&&q.every(t=>bytes(t)<=1000)&&P(q.join('\n'))&&q.join('\n').includes(L)&&q.join(' ').includes('ТӨГСӨВ')&&q.join(' ').split('44,000').length===21,'урт хариу ≤1000 byte хэсгүүдээр бүтэн очно: '+q.map(bytes));
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);

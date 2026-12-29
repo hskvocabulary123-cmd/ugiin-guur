@@ -410,6 +410,7 @@ const META = {
   // Анх бичсэн хүнд заавал явах мэндчилгээ, холбоос. AI ажиллахгүй эсвэл зураг, стикер ирсэн үед FIRST_FALLBACK явна.
   FIRST_GREETING: "Сайн байна уу! 😊",
   FIRST_LINK: "🛒 Үнэ, дотор хуудсыг үзэж, шууд захиалах: ",
+  FIRST_PERKS: "🚚 HSK, бизнесийн ном авбал хүргэлт ҮНЭГҮЙ\n📱 Номтой хамт сурах апп ҮНЭГҮЙ",
   FIRST_FALLBACK: "Сайн байна уу! 😊 «Үгийн гүүр» номын дэлгүүрт бичсэнд баярлалаа. Асуултаа энд бичээрэй.",
   COMMENT_PUBLIC_REPLIES: [
     "Сайн байна уу! Танд мессежээр дэлгэрэнгүй мэдээлэл илгээлээ 📩",
@@ -523,7 +524,32 @@ async function graphPost(env, path, body, evt) {
 }
 
 // recipient: { id } (DM) эсвэл { comment_id } (сэтгэгдэлд хувийн хариу)
+// Instagram нэг мессежид 1000 byte (кириллээр ~500 тэмдэгт) л зөвшөөрдөг. Урт бол мөр, өгүүлбэрийн заагаар хуваана.
+const byteLen = (t) => new TextEncoder().encode(t).length;
+function splitForMeta(text, max = 1000) {
+  const out = [];
+  let cur = "";
+  for (const piece of String(text).split(/(?<=\n)|(?<=[.!?…]\s)/u)) {
+    if (cur && byteLen((cur + piece).trim()) > max) { out.push(cur.trim()); cur = ""; }
+    cur += piece;
+    while (byteLen(cur.trim()) > max) {   // заагаар хуваагдахгүй урт хэсэг
+      let head = "";
+      for (const ch of cur) { if (byteLen(head + ch) > max) break; head += ch; }
+      out.push(head.trim());
+      cur = cur.slice(head.length);
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 async function sendMetaText(env, recipient, text) {
+  if (!recipient.id) return sendMetaPart(env, recipient, text);   // сэтгэгдлийн хувийн хариу: нэг л мессеж зөвшөөрнө
+  for (const part of splitForMeta(text)) if (!(await sendMetaPart(env, recipient, part))) return false;
+  return true;
+}
+
+async function sendMetaPart(env, recipient, text) {
   // Echo хариунаас түрүүлж ирж болох тул илгээхээс өмнө тэмдэглэнэ.
   const gate = recipient.id ? dmGate(env, recipient.id) : null;
   if (gate) await gate.noteSent(await shortHash(text));
@@ -657,11 +683,12 @@ function dmGate(env, sender) {
   return env.DM_GATE.get(env.DM_GATE.idFromName(String(sender)), { locationHint: "enam" });
 }
 
-// Анхны хариу: мэндчилгээ, сайтын холбоос заавал байна (AI өөрөө бичсэн бол давтахгүй).
+// Анхны хариу: мэндчилгээ, үнэгүй хүргэлт, үнэгүй апп, сайтын холбоос заавал байна (мэндчилгээ, холбоосыг AI бичсэн бол давтахгүй).
 function firstReply(reply) {
   let t = reply;
   if (!/^[^\p{L}]*(сайн\s+(байна|уу)|сайн уу|мэнд|hi\b|hello|你好|您好)/iu.test(t)) t = META.FIRST_GREETING + "\n" + t;
-  if (!t.includes(META.SITE.replace(/\/$/, ""))) t += "\n\n" + META.FIRST_LINK + META.SITE;
+  t += "\n\n" + META.FIRST_PERKS;
+  if (!t.includes(META.SITE.replace(/\/$/, ""))) t += "\n" + META.FIRST_LINK + META.SITE;
   return t;
 }
 
