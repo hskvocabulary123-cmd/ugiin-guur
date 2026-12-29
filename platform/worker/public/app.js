@@ -63,10 +63,10 @@ const T = { credentials: 'Утас эсвэл нууц үг буруу байн�
   unauthorized: 'Дахин нэвтэрнэ үү.', no_access: 'Энэ хэсэг нээгдээгүй байна.', offline: 'Интернэт холболтоо шалгана уу.', server: 'Алдаа гарлаа. Дахин оролдоно уу.' };
 
 // ---------- API ----------
-async function api(path, body) {
+async function api(path, body, keep) {
   let r;
   try {
-    r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { credentials: 'same-origin' });
+    r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keep } : { credentials: 'same-origin' });
   } catch { throw new Error('offline'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'server');
@@ -450,7 +450,8 @@ async function renderLibrary() {
   let d; try { d = await loadBooks(); } catch (e) { el.innerHTML = `<div class="card small">${esc(T.offline)}</div>`; return; }
   const own = new Set((S.me && S.me.access.books) || []);
   const shop = (d.shop || SHOP) + '#books';
-  el.innerHTML = `<div class="card note-buy">📗 Ном бүр өөрийн үгсийг нээнэ: HSK 1–4 ном → 1–4-р түвшин, HSK 5–6 → 5–6-р түвшин, HSK 7–9 I/II → 7–9-ийн тухайн хагас, бизнесийн ном → HSK 1–9 бүх түвшин + бизнесийн нэр томьёо, уул уурхай / барилгын толь → тухайн толийн нэр томьёо. Захиалсны дараа ирсэн кодоо <a href="#/me">«Би»</a> хэсэгт оруулна.</div>
+  el.innerHTML = `<div class="card note-buy">📗 Ном бүр өөрийнхөө үгсийг нээнэ. Захиалсны дараа ирсэн кодоо <a href="#/me">«Би»</a> хэсэгт оруулна.
+    <details class="bkd"><summary>Аль ном юуг нээх вэ?</summary><p>HSK 1–4: 1–4-р түвшин<br>HSK 5–6: 5–6-р түвшин<br>HSK 7–9 I, II: 7–9-ийн тухайн хагас<br>Бизнесийн ном: HSK 1–9 бүгд, бизнесийн нэр томьёо<br>Уул уурхай, барилгын толь: тухайн толийн нэр томьёо</p></details></div>
   ${d.books.map((b) => `<div class="card bk">
     <img class="bkc" src="/books/${esc(b.id)}.jpg" alt="${esc(b.title)} номын нүүр" loading="lazy">
     <div class="bki"><div class="bkv">${esc([b.vol, b.badge].filter(Boolean).join(' · '))}</div>
@@ -518,6 +519,11 @@ function bindAuth() {
   };
 }
 
+// Серверийн UTC цагийг Улаанбаатарын цагаар: «12/29 21:05»
+function ubStamp(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); if (!m) return s || '';
+  return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) + 8 * 3600e3).toISOString().slice(5, 16).replace('-', '/').replace('T', ' ');
+}
 function viewMe() {
   const d = S.me, a = d.access;
   return `<h1>${esc(d.user.name)} ${d.user.role === 'admin' ? '<span class="pill on">Админ</span>' : ''}</h1><p class="sub">${esc(d.user.phone)}</p>
@@ -528,12 +534,12 @@ function viewMe() {
   <div class="card"><b>Миний профайл</b>
     <ul class="list">${d.learners.map((l) => `<li>${avHtml(l, 36)}<div class="grow"><b>${esc(l.nickname)}</b>
       <div class="small">Өдрийн зорилго: ${l.daily_goal} үг</div></div>
-      ${S.learner && S.learner.id === l.id ? '<span class="pill on">Идэвхтэй</span>' : `<button class="btn sm ghost" data-use="${l.id}">Сонгох</button>`}
+      ${d.learners.length < 2 ? '' : S.learner && S.learner.id === l.id ? '<span class="pill on">Идэвхтэй</span>' : `<button class="btn sm ghost" data-use="${l.id}">Сонгох</button>`}
       <button class="btn sm ghost" data-edit="${l.id}">Засах</button></li>`).join('')}</ul>
     <div id="edit"></div>
     </div>
   <div class="card"><b>Төхөөрөмж</b> <small class="small">(${d.devices.length}/${d.user.device_limit})</small>
-    <ul class="list">${d.devices.map((x) => `<li><div class="grow">${x.current ? '<b>Энэ төхөөрөмж</b>' : 'Өөр төхөөрөмж'}<div class="small">${esc(x.last_seen)} UTC</div></div></li>`).join('')}</ul>
+    <ul class="list">${d.devices.map((x) => `<li><div class="grow">${x.current ? '<b>Энэ төхөөрөмж</b>' : 'Өөр төхөөрөмж'}<div class="small">${esc(ubStamp(x.last_seen))}</div></div></li>`).join('')}</ul>
     <p class="small">Нэг аккаунтаар ${d.user.device_limit} төхөөрөмж зэрэг ашиглана. Шинэ төхөөрөмжөөр нэвтрэхэд хамгийн удаан ашиглаагүйгээс нь гаргана.</p></div>
   <div class="card"><b>Дуудлага</b>
     <div class="chips"><button class="chip ${voiceMode() === 'device' ? 'on' : ''}" data-voice="device">📱 Утасны хоолой</button><button class="chip ${voiceMode() === 'app' ? 'on' : ''}" data-voice="app">🤖 Апп-ын бичлэг</button></div>

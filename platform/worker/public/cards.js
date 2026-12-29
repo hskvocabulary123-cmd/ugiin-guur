@@ -43,10 +43,11 @@ async function refreshToday() {
 async function viewCards() {
   if (!S.me) { location.hash = '#/'; return; }
   FC.card = null;
-  if (FC.pending.length) flush();
+  const saving = FC.pending.length ? flush() : FC.saving;
   if (!hasApp() || !S.learner) { app().innerHTML = `<h1>Флэш карт</h1>${lockBanner()}`; return; }
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-  try { await loadState(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+  try { await saving; await loadState(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+  if (route().parts[0] !== 'cards') return;
   const c = S.cs, g = c.goal, nw = c.today.new_words;
   const left = Math.max(0, g - nw);
   app().innerHTML = `<h1>🃏 Флэш карт</h1><p class="sub">${esc(S.learner.nickname)} · 🔥 ${c.streak} өдөр дараалан</p>
@@ -186,10 +187,12 @@ function grade(g) {
   if (FC.pending.length >= 5) flush();
   showCard();
 }
-async function flush() {
+// keep: апп хаагдаж, дэвсгэрт шилжих үед ч хүсэлт дуусна
+function flush(keep) { return (FC.saving = flushNow(keep)); }
+async function flushNow(keep) {
   if (!FC.pending.length) return true;
   const batch = FC.pending.splice(0, 50);
-  try { const r = await api('/api/cards/review', { learner_id: S.learner.id, results: batch }); FC.last = r; return true; }
+  try { const r = await api('/api/cards/review', { learner_id: S.learner.id, results: batch }, keep); FC.last = r; return true; }
   catch (e) { FC.pending.unshift(...batch); toast('Хадгалж чадсангүй: ' + tmsg(e)); return false; }
 }
 
@@ -220,4 +223,6 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && $('#nx')) $('#nx').click();
   else if (!FC.flipped && FC.opts && ['1', '2', '3', '4'].includes(e.key)) pick(+e.key - 1);
 });
+// Утсаа түгжих, өөр апп руу шилжих, хаахад хадгалаагүй хариу алдагдахгүй
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.me && S.learner && FC.pending.length) flush(true); });
 window.addEventListener('hashchange', () => { if (FC.pending.length && route().parts[0] !== 'cards') flush(); });
