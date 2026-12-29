@@ -1122,7 +1122,7 @@ go((takeHandoff()||restoreOrder())? "done" : "home");
   if(view==="checkout") renderSummary();
 })();
 /* Messenger/Instagram дотроос орвол зааврыг нэг удаа автоматаар үзүүлнэ */
-try{ if(IAB && (IS_IOS||IS_ANDROID) && !sessionStorage.getItem("ug_guide")){ sessionStorage.setItem("ug_guide","1"); setTimeout(iabGuide, 600); } }catch(_){}
+try{ if(IAB && (IS_IOS||IS_ANDROID) && !/[?&]asuuh\b/.test(location.search) && !sessionStorage.getItem("ug_guide")){ sessionStorage.setItem("ug_guide","1"); setTimeout(iabGuide, 600); } }catch(_){}
 
 /* ---------- admin (owner only) ---------- */
 (async function(){
@@ -1338,6 +1338,9 @@ function openAdmin(art){
   function close() { box.hidden = true; fab.hidden = false; fab.setAttribute("aria-expanded", "false"); fab.focus(); }
   fab.addEventListener("click", open);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) close(); });
+
+  // Facebook/Instagram-ийн мессеж, постын холбоос: …/?asuuh → чат шууд нээгдэнэ.
+  if (/[?&]asuuh\b/.test(location.search)) open();
 
   function setBusy(b) { busy = b; sendBtn.disabled = b; ta.disabled = b; }
 
