@@ -171,69 +171,61 @@ const PROMO = {
   UNTIL: "1-р сарын 15",
   SHIP: 8000,   // хүргэлтийн дундаж үнэ
   BOOKS: {      // book: одоогийн үнэ, app: аппын үнэ, ship: хүргэлт нь үнэгүй эсэх
-    b1: { name: "HSK 1–4", book: 44000, app: 29000, ship: true },
-    b2: { name: "HSK 5–6", book: 51000, app: 35000, ship: true },
-    b3: { name: "HSK 7–9 · I", book: 46000, app: 31000, ship: true },
-    b4: { name: "HSK 7–9 · II", book: 46000, app: 31000, ship: true },
-    biz: { name: "Бизнесийн ном", book: 47000, app: 32000, ship: true },
-    mine: { name: "Уул уурхайн толь", book: 20000, app: 15000, ship: false },
-    build: { name: "Барилга, зам, гүүрийн толь", book: 20000, app: 15000, ship: false },
+    b1: { icon: "📗", name: "HSK 1–4", book: 44000, app: 29000, ship: true },
+    b2: { icon: "📘", name: "HSK 5–6", book: 51000, app: 35000, ship: true },
+    b3: { icon: "📙", name: "HSK 7–9 · I", book: 46000, app: 31000, ship: true },
+    b4: { icon: "📙", name: "HSK 7–9 · II", book: 46000, app: 31000, ship: true },
+    biz: { icon: "💼", name: "Бизнесийн ном", book: 47000, app: 32000, ship: true },
+    mine: { icon: "⛏️", name: "Уул уурхайн толь", book: 20000, app: 15000, ship: false },
+    build: { icon: "🏗️", name: "Барилга, зам, гүүрийн толь", book: 20000, app: 15000, ship: false },
   },
 };
 const PROMO_PROMPT = `
 
 ## НЭЭЛТИЙН УРАМШУУЛАЛ (${PROMO.UNTIL} хүртэл)
 • Ном авбал сурах апп ҮНЭГҮЙ, HSK болон бизнесийн номд хүргэлт ҮНЭГҮЙ. ${PROMO.UNTIL}-наас хойш апп, хүргэлт төлбөртэй болно; аппын үнэ: HSK 1–4 29,000₮, HSK 5–6 35,000₮, HSK 7–9 I, II тус бүр 31,000₮, бизнес 32,000₮, уул уурхай, барилгын толь тус бүр 15,000₮; хүргэлт дунджаар 8,000₮. Урамшууллыг сунгах эсэх мэдээлэл алга.
-• Номын үнэ асуусан, эсвэл номын үнэ хэлэх бүртээ үнийг өөрөө бүү бич. Оронд нь тусдаа мөрөнд [[PRICE код]] гэсэн тэмдэг тавь: систем ном, апп, хүргэлтийн үнийг, одоо төлөх дүнг бүрэн бичиж өгнө. Тэмдгийн өмнө 1 богино өгүүлбэр, шаардлагатай бол дараа нь 1 өгүүлбэр л бич. Апп, хүргэлт үнэгүй, хугацааг дахин бүү давт, зурсан үнийг бүү дурд.
+• Номын үнэ асуусан, эсвэл номын үнэ хэлэх бүртээ үнийг өөрөө бүү бич. Оронд нь тусдаа мөрөнд [[PRICE код]] гэсэн тэмдэг тавь: систем ном, апп, хүргэлтийн үнийг, одоо төлөх дүнг бүрэн бичиж өгнө. Тэмдгийн өмнө 1 богино өгүүлбэр, шаардлагатай бол дараа нь 1 өгүүлбэр л бич. Хариултдаа үнийн тоо өөрөө бүү бич (хүн олон тоо хараад цочирддог). Апп, хүргэлт үнэгүй, хугацааг дахин бүү давт, зурсан үнийг бүү дурд. [[PRICE all]] түвшинг нь өөрөө асуудаг тул дахин бүү асуу.
 • Код: b1 = HSK 1–4, b2 = HSK 5–6, b3 = HSK 7–9 I, b4 = HSK 7–9 II, biz = Бизнесийн ном, mine = Уул уурхайн толь, build = Барилга·Зам·Гүүрийн толь.
 • Зөвхөн асуусан номынх нь кодыг бич: HSK 1, 2, 3, 4 асуусан бол [[PRICE b1]]; HSK 7–9 бол [[PRICE b3 b4]]. Аль ном гэдэг нь тодорхойгүй («үнэ хэд вэ», «une hed we») бол [[PRICE all]]. Нэг хариуд тэмдгийг нэг л удаа бич.
 • Зөвхөн хүргэлт, апп, төлбөр, хаягийн тухай асуусан бол тэмдэг бүү тавь, асуултад нь товч хариул.
 • Хэд хэдэн номыг ХАМТ авах, нийт хэд болохыг асуувал кодуудыг + тэмдгээр холбо: [[PRICE b1+b2]]. Систем нийт дүнг бодож бичнэ, чи өөрөө бүү бод.
-• Аппын үнэ асуувал дээрх үнийг хэлээд, номтой хамт одоо ҮНЭГҮЙ гэдгийг хэл (аль ном гэдгээ хэлээгүй бол «номоос хамаарч 15,000–35,000₮»).`;
+• Аппын үнэ асуувал дээрх үнийг «29,000₮ ➡️ 0₮» хэлбэрээр хэлж, номтой хамт одоо ҮНЭГҮЙ гэдгийг 1 өгүүлбэрээр хэл. Аль ном гэдгээ хэлээгүй бол зөвхөн «номоос хамаарч 15,000–35,000₮ ➡️ одоо 0₮» гэж хэл, ном бүрийн аппын үнийг бүү жагсаа.`;
 
 const promoOn = () => Date.now() < PROMO.END;
 const systemPrompt = () => SYSTEM_PROMPT + (promoOn() ? PROMO_PROMPT : "");
 const won = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",") + "₮";
 
+// Хэрэглэгчийн хүсэлт (2026-12-30): «хуучин үнэ ➡️ шинэ үнэ», тод emoji, мөр мөрөөр, тоог цөөн байлгана.
 function promoBlock(ids, together) {
-  const end = `⏰ ${PROMO.UNTIL} хүртэл. Дараа нь апп, хүргэлт төлбөртэй болно.`;
-  if (ids.length === 1) {
-    const b = PROMO.BOOKS[ids[0]];
-    const total = b.book + b.app + (b.ship ? PROMO.SHIP : 0);
+  const B = PROMO.BOOKS, sum = (k) => ids.reduce((n, id) => n + B[id][k], 0);
+  const ship = ids.some((id) => B[id].ship);            // HSK, бизнесийн ном байвал хүргэлт үнэгүй
+  const until = `⏰ ${PROMO.UNTIL} хүртэл`;
+  if (ids.length === 1 || together) {
     return [
-      `🎁 ${b.name} + сурах апп${b.ship ? " + хүргэлт" : ""}`,
-      `📘 Ном: ${won(b.book)}`,
-      `📱 Сурах апп: ${won(b.app)} → ҮНЭГҮЙ`,
-      b.ship ? `🚚 Хүргэлт: дунджаар ${won(PROMO.SHIP)} → ҮНЭГҮЙ`
-             : "🚚 Хүргэлт: HSK эсвэл бизнесийн номтой хамт авбал үнэгүй, дангаар нь 7,000₮",
-      `${b.ship ? "Нийт" : "Ном + апп:"} ${won(total)} → ✅ одоо ${won(b.book)}`,
-      b.ship ? end : `⏰ Апп ${PROMO.UNTIL} хүртэл үнэгүй, дараа нь төлбөртэй болно.`,
+      `${ids.map((id) => `${B[id].icon} ${B[id].name}${B[id].name.startsWith("HSK") ? " ном" : ""}`).join(" + ")} + 📱 апп${ship ? " + 🚚 хүргэлт" : ""}`, "",
+      `❌ ${won(sum("book") + sum("app") + (ship ? PROMO.SHIP : 0))} ➡️ ✅ ${won(sum("book"))} болж хямдарсан`, "",
+      ship ? "🎁 Апп, хүргэлт ҮНЭГҮЙ" : "🎁 Апп ҮНЭГҮЙ", until,
+      ...(ship ? [] : ["🚚 Хүргэлт 7,000₮ (HSK, бизнесийн номтой хамт авбал үнэгүй)"]),
     ].join("\n");
   }
-  const row = (id) => {
-    const b = PROMO.BOOKS[id];
-    return `• ${b.name}: ${won(b.book + b.app + (b.ship ? PROMO.SHIP : 0))} → ✅ ${won(b.book)}`;
-  };
-  const main = ids.filter((id) => PROMO.BOOKS[id].ship), dict = ids.filter((id) => !PROMO.BOOKS[id].ship);
-  const out = [];
-  if (together) out.push("🎁 Хамт авбал:", ...ids.map((id) => `📘 ${PROMO.BOOKS[id].name}: ${won(PROMO.BOOKS[id].book)}`));
-  else {
-    if (main.length) out.push("🎁 Ном + сурах апп + хүргэлт:", ...main.map(row));
-    if (dict.length) out.push("🎁 Толь + сурах апп (дангаар нь авбал хүргэлт 7,000₮):", ...dict.map(row));
+  // Олон ном: ном бүрд нэг мөр, хоёр тоо. Ижил үнэтэй HSK 7–9 I, II-г нэгтгэнэ.
+  const rows = [];
+  for (const id of ids) {
+    const both = ids.includes("b3") && ids.includes("b4");
+    if (id === "b4" && both) continue;
+    const name = id === "b3" && both ? "HSK 7–9 (I, II тус бүр)" : B[id].name;
+    rows.push(`${B[id].icon} ${name}: ${won(B[id].book + B[id].app + (B[id].ship ? PROMO.SHIP : 0))} ➡️ ${won(B[id].book)}`);
   }
-  const apps = [...new Set(ids.map((id) => PROMO.BOOKS[id].app))].sort((a, b) => a - b);
-  if (together) out.push(`📱 Сурах апп: ${won(ids.reduce((n, id) => n + PROMO.BOOKS[id].app, 0))} → ҮНЭГҮЙ`);
-  else out.push(`📱 Сурах апп: ${apps.length > 1 ? won(apps[0]).slice(0, -1) + "–" : ""}${won(apps[apps.length - 1])} → ҮНЭГҮЙ`);
-  if (main.length) out.push(`🚚 Хүргэлт: дунджаар ${won(PROMO.SHIP)} → ҮНЭГҮЙ`);
-  if (together) {   // нэг захиалга: хүргэлт нэг л удаа; зөвхөн толь бол 7,000₮ нэмэгдэнэ
-    const sum = (k) => ids.reduce((n, id) => n + PROMO.BOOKS[id][k], 0);
-    out.push(main.length
-      ? `Нийт ${won(sum("book") + sum("app") + PROMO.SHIP)} → ✅ одоо ${won(sum("book"))}`
-      : `Нийт ✅ ${won(sum("book"))} + хүргэлт 7,000₮ = ${won(sum("book") + 7000)}`);
-  }
-  out.push(main.length ? end : `⏰ Апп ${PROMO.UNTIL} хүртэл үнэгүй, дараа нь төлбөртэй болно.`);
-  return out.join("\n");
+  const dict = ids.some((id) => !B[id].ship);
+  return [
+    ship ? "📚 Ном + апп + хүргэлт" : "📚 Толь + апп", "", ...rows, "",
+    ship ? "🎁 Апп, хүргэлт ҮНЭГҮЙ" : "🎁 Апп ҮНЭГҮЙ", until,
+    ...(dict ? ["🚚 Толийг дангаар нь авбал хүргэлт 7,000₮"] : []),
+  ].join("\n");
 }
+// Аль ном гэдгээ хэлээгүй хүнд: тоо олон болохоос сэргийлж толины үнийг бичихгүй, түвшнийг нь асууна.
+const allBlock = () => promoBlock(["b1", "b2", "b3", "b4", "biz"]) +
+  "\n\n⛏️ Уул уурхай, 🏗️ барилгын толь ч бий.\n👉 Та аль түвшинд сурч байна вэ?";
 
 // [[PRICE …]] тэмдгийг үнийн задаргаагаар солино. AI тэмдэг тавилгүй номын үнэ хэлсэн бол задаргааг төгсгөлд нь нэмнэ.
 function addPromo(reply) {
@@ -242,12 +234,12 @@ function addPromo(reply) {
   let t = String(reply).replace(/\[{1,2}\s*PRICE\b([^\]\n]*)\]{1,2}/gi, (_, list) => {
     if (done || !promoOn()) return "";
     const want = list.toLowerCase().match(/[a-z]+\d?/g) || [];
-    const ids = want.includes("all") ? all : all.filter((id) => want.includes(id));
-    if (!ids.length) return "";
+    const ids = all.filter((id) => want.includes(id));
+    if (!ids.length && !want.includes("all")) return "";
     done = true;
-    return "\n" + promoBlock(ids, ids.length > 1 && list.includes("+")) + "\n";
+    return "\n\n" + (want.includes("all") ? allBlock() : promoBlock(ids, ids.length > 1 && list.includes("+"))) + "\n\n";
   });
-  if (!done && promoOn() && !/📱[^\n]*→ ҮНЭГҮЙ/.test(t)) {
+  if (!done && promoOn() && !t.includes("➡️")) {
     const has = (n) => new RegExp("(?<![\\d,.])" + won(n).replace(/[,₮]/g, (c) => (c === "," ? "[,. ]?" : "")) + "\\s*(₮|төг)", "i").test(t);
     const name = { b1: /HSK\s*1/i, b2: /HSK\s*5/i, b3: /7\s*[–-]\s*9/, b4: /7\s*[–-]\s*9/, biz: /бизнес/i, mine: /уурхай/i, build: /барилг/i };
     const ids = all.filter((id) => has(PROMO.BOOKS[id].book) && name[id].test(t));
@@ -275,7 +267,7 @@ function quickPrice(text) {
   const ids = [];
   for (const n of levels) for (const id of n <= 4 ? ["b1"] : n <= 6 ? ["b2"] : ["b3", "b4"]) if (!ids.includes(id)) ids.push(id);
   ids.sort();
-  return `${promoBlock(ids.length ? ids : Object.keys(PROMO.BOOKS))}\n\n🛒 Дотор хуудсыг үзэж, шууд захиалах: ${META.SITE}`;
+  return `${ids.length ? promoBlock(ids) : allBlock()}\n\n🛒 Захиалах: ${META.SITE}`;
 }
 
 // ───────────────────────── 3. ТУСЛАХ ФУНКЦҮҮД ─────────────────────────
@@ -839,7 +831,7 @@ function firstReply(reply) {
   let t = reply;
   if (!/^[^\p{L}]*(сайн\s+(байна|уу)|сайн уу|мэнд|hi\b|hello|你好|您好)/iu.test(t)) t = META.FIRST_GREETING + "\n" + t;
   // Үнийн задаргаанд апп, хүргэлт үнэгүйг хэлсэн бол давтахгүй.
-  if (!(/🚚[^\n]*→ ҮНЭГҮЙ/.test(t) && /📱[^\n]*→ ҮНЭГҮЙ/.test(t))) {
+  if (!t.includes("➡️")) {
     t += "\n\n" + META.FIRST_PERKS + (promoOn() ? `\n⏰ ${PROMO.UNTIL} хүртэл` : "");
   }
   if (!t.includes(META.SITE.replace(/\/$/, ""))) t += "\n" + META.FIRST_LINK + META.SITE;

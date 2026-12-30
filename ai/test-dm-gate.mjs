@@ -38,22 +38,22 @@ await msg('T1','salbar?'); gemText='Бүх ном сайхаар дамжин х
 ok(of('K')[0].split(L).length===2&&!of('K')[0].startsWith('Сайн байна уу! 😊'),'AI өөрөө мэндэлж линк өгсөн бол давтахгүй');
 gemText=''; await msg('M','yu bn'); await sleep(9500); ok(of('M').length===1&&of('M')[0].includes(L),'AI алдаа → мэндчилгээ+линк');
 // Анхны хариунд үнэгүй хүргэлт, апп заавал; 1000 byte-аас урт хариу хуваагдана
-const P=t=>/хүргэлт ҮНЭГҮЙ|🚚[^\n]*→ ҮНЭГҮЙ/.test(t)&&/апп ҮНЭГҮЙ|📱[^\n]*→ ҮНЭГҮЙ/.test(t), bytes=t=>Buffer.byteLength(t);
+const P=t=>/хүргэлт ҮНЭГҮЙ/i.test(t)&&/апп(, хүргэлт)? ҮНЭГҮЙ/i.test(t), bytes=t=>Buffer.byteLength(t);
 ok(['G','H','K','M'].every(u=>P(of(u)[0])),'анхны хариу бүрт үнэгүй хүргэлт+апп'); ok(!P(of('G')[1]),'2 дахь хариунд давтахгүй');
 gemText='Энэ бол урт хариулт, үнэ нь 44,000 төгрөг. '.repeat(20)+'ТӨГСӨВ.'; await msg('Q','urt'); await sleep(9000); const q=of('Q');
 ok(q.length>1&&q.every(t=>bytes(t)<=1000)&&P(q.join('\n'))&&q.join('\n').includes(L)&&q.join(' ').includes('ТӨГСӨВ')&&q.join(' ').split('44,000').length===21,'урт хариу ≤1000 byte хэсгүүдээр бүтэн очно: '+q.map(bytes));
 // Нээлтийн урамшуулал: [[PRICE …]] → ном, апп, хүргэлтийн үнийн задаргаа
 if(Date.now()<Date.parse('2027-01-16T00:00:00+08:00')){
 gemText='HSK 1–4 ном бэлэн байна.\n[[PRICE b1]]'; await msg('R1','ehnii shatnii nom'); await sleep(8500); const r1=of('R1')[0];
-ok(['Ном: 44,000₮','Сурах апп: 29,000₮ → ҮНЭГҮЙ','дунджаар 8,000₮ → ҮНЭГҮЙ','Нийт 81,000₮ → ✅ одоо 44,000₮','1-р сарын 15 хүртэл',L].every(x=>r1.includes(x))&&!r1.includes('PRICE')&&!r1.includes('авбал хүргэлт ҮНЭГҮЙ'),'нэг номын үнийн задаргаа, давхар мөргүй');
+ok(['📗 HSK 1–4 ном + 📱 апп + 🚚 хүргэлт','❌ 81,000₮ ➡️ ✅ 44,000₮ болж хямдарсан','1-р сарын 15 хүртэл',L].every(x=>r1.includes(x))&&(r1.match(/₮/g).length===2)&&!r1.includes('PRICE')&&!r1.includes('авбал хүргэлт ҮНЭГҮЙ'),'нэг номын үнийн задаргаа, давхар мөргүй');
 gemText='AI ДУУДАГДСАН'; gem=[]; await msg('R2','une hed we'); await sleep(8500); const r2=of('R2'); ok(gem.length===0&&!r2.join('').includes('AI ДУУ')&&r2.join('\n').split(L).length===2&&r2[0].startsWith('Сайн байна уу! 😊'),'«une hed we» AI дуудахгүй, шууд хариулна');
-ok(r2.every(x=>bytes(x)<=1000)&&['81,000₮ → ✅ 44,000₮','94,000₮ → ✅ 51,000₮','85,000₮ → ✅ 46,000₮','87,000₮ → ✅ 47,000₮','35,000₮ → ✅ 20,000₮'].every(x=>r2.join('\n').includes(x)),'бүх номын үнэ: '+r2.map(bytes));
-gemText='HSK 5–6 ном 51,000₮.'; await msg('R3','dund shatnii nom'); await sleep(8500); ok(of('R3')[0].includes('Нийт 94,000₮ → ✅ одоо 51,000₮'),'AI тэмдэг тавиагүй ч задаргаа нэмэгдэнэ');
-gemText='Хамт авбал:\n[[PRICE b1+b2]]\nап бас үнэгүй.'; await msg('R5','2lang ni'); await sleep(8500); ok(of('R5')[0].includes('Нийт 167,000₮ → ✅ одоо 95,000₮')&&of('R5')[0].includes('апп бас'),'хоёр ном хамт: нийт дүн');
-gemText='Толь:\n[[PRICE mine]]'; await msg('R4','uurhai'); await sleep(8500); ok(of('R4')[0].includes('Ном + апп: 35,000₮ → ✅ одоо 20,000₮')&&of('R4')[0].includes('дангаар нь 7,000₮')&&!of('R4')[0].includes('8,000'),'тольд хүргэлт үнэгүй гэж хэлэхгүй');
+ok(r2.every(x=>bytes(x)<=1000)&&['81,000₮ ➡️ 44,000₮','94,000₮ ➡️ 51,000₮','85,000₮ ➡️ 46,000₮','87,000₮ ➡️ 47,000₮','барилгын толь ч бий','аль түвшинд'].every(x=>r2.join('\n').includes(x)),'бүх номын үнэ: '+r2.map(bytes));
+gemText='HSK 5–6 ном 51,000₮.'; await msg('R3','dund shatnii nom'); await sleep(8500); ok(of('R3')[0].includes('❌ 94,000₮ ➡️ ✅ 51,000₮'),'AI тэмдэг тавиагүй ч задаргаа нэмэгдэнэ');
+gemText='Хамт авбал:\n[[PRICE b1+b2]]\nап бас үнэгүй.'; await msg('R5','2lang ni'); await sleep(8500); ok(of('R5')[0].includes('❌ 167,000₮ ➡️ ✅ 95,000₮')&&of('R5')[0].includes('апп бас'),'хоёр ном хамт: нийт дүн');
+gemText='Толь:\n[[PRICE mine]]'; await msg('R4','uurhai'); await sleep(8500); ok(of('R4')[0].includes('❌ 35,000₮ ➡️ ✅ 20,000₮')&&of('R4')[0].includes('Хүргэлт 7,000₮')&&!of('R4')[0].includes('8,000'),'тольд хүргэлт үнэгүй гэж хэлэхгүй');
 }
 {const c=async(b)=>{const t=Date.now();const j=await (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})).json();return [j.reply||'',Date.now()-t]};
-gem=[]; const [a,ms]=await c({message:'HSK 5 хэд вэ?'}); ok(a.includes('Нийт 94,000₮ → ✅ одоо 51,000₮')&&gem.length===0,'сайтын чат: шууд хариу '+ms+' ms');
+gem=[]; const [a,ms]=await c({message:'HSK 5 хэд вэ?'}); ok(a.includes('❌ 94,000₮ ➡️ ✅ 51,000₮')&&gem.length===0,'сайтын чат: шууд хариу '+ms+' ms');
 gemText='AI хариу'; const [b]=await c({messages:[{role:'user',content:'uul uurhai'},{role:'assistant',content:'...'},{role:'user',content:'hed we'}]}); ok(b==='AI хариу'&&gem.length===1,'яриа дундах «hed we» AI-д очно');}
 {const c=async(m)=>{const t=Date.now();const j=await (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m})})).json();return [j.reply||'',Date.now()-t,j.usage&&j.usage.model]};
 slowMain=true; gemText='нөөц'; const [a,ms,mo]=await c('аль ном тохирох вэ'); ok(a==='нөөц'&&ms>3800&&ms<6500&&mo==='gemini-3.1-flash-lite','үндсэн AI удвал нөөц AI хариулна: '+ms+' ms');
