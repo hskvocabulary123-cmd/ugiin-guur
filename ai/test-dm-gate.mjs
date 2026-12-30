@@ -1,7 +1,9 @@
 import http from 'http'; import crypto from 'crypto'; import {spawn} from 'child_process';
-let sends=[], gem=[], gemText='Хариу', gemDelay=300, slowMain=false, failFb=false;
+let hist={}, badBtn=false, sends=[], gem=[], gemText='Хариу', gemDelay=300, slowMain=false, failFb=false;
 http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{const j=b?JSON.parse(b):{};
  if(q.url.includes('generateContent')){gem.push(j);const slow=slowMain&&q.url.includes('3.5-flash-lite');await new Promise(z=>setTimeout(z,slow?12000:gemDelay));if(failFb&&q.url.includes('3.1-flash-lite')){r.statusCode=503;return r.end('{}')}r.setHeader('content-type','application/json');r.end(JSON.stringify({candidates:[{content:{parts:[{text:gemText}]},finishReason:'STOP'}]}));}
+ else if(q.url.includes('/conversations')){const u=new URL(q.url,'http://x').searchParams.get('user_id');r.setHeader('content-type','application/json');if(!hist[u]){r.statusCode=400;return r.end('{"error":{"code":3}}')}r.end(JSON.stringify({data:[{messages:{data:hist[u].map(([w,m],i)=>({message:m,from:{id:w==='u'?u:'PAGE'},created_time:new Date(Date.now()-i*1000-1000).toISOString()}))}}]}));}
+ else if(badBtn&&j.message?.quick_replies){r.statusCode=400;r.end('{}')}
  else{sends.push(j);r.setHeader('content-type','application/json');r.end(JSON.stringify({recipient_id:j.recipient?.id,message_id:'b'+sends.length}));}})}).listen(9911);
 const S='s'.repeat(32), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const post=(ev)=>{const b=JSON.stringify({object:'instagram',entry:[{id:'PAGE',messaging:[ev]}]});return fetch('http://127.0.0.1:8799/meta/webhook',{method:'POST',body:b,headers:{'X-Hub-Signature-256':'sha256='+crypto.createHmac('sha256',S).update(b).digest('hex')}}).then(r=>r.status)};
@@ -26,7 +28,7 @@ reset(); for(let i=0;i<8;i++){await msg('F','m'+i);await sleep(4000)} await slee
 const L='hskvocabulary123-cmd.github.io', of=u=>sends.filter(x=>x.recipient.id===u).map(x=>x.message.text);
 reset(); gemText='Үнэ 44,000₮.';
 await msg('G','vne'); await post({sender:{id:'H'},recipient:{id:'PAGE'},message:{mid:'h1',attachments:[{type:'image'}]}});
-await msg('I','HSK'); await echo('I','Сайн байна уу! 😊 «Үгийн гүүр» HSK 3.0 хятад–монгол');
+await msg('I','nom bnuu'); await echo('I','Сайн байна уу! 😊 «Үгийн гүүр» HSK 3.0 хятад–монгол');
 await msg('J','бот'); await sleep(8500);
 ok(of('G').length===1&&/^Сайн байна уу/.test(of('G')[0])&&of('G')[0].includes(L)&&of('G')[0].includes('44,000'),'анхны хариу: мэндчилгээ+хариу+линк');
 ok(of('H').length===1&&of('H')[0].includes(L),'анх зураг илгээсэн → мэндчилгээ+линк');
@@ -47,7 +49,7 @@ if(Date.now()<Date.parse('2027-01-16T00:00:00+08:00')){
 gemText='HSK 1–4 ном бэлэн байна.\n[[PRICE b1]]'; await msg('R1','ehnii shatnii nom'); await sleep(8500); const r1=of('R1')[0];
 ok(['📗 HSK 1–4 ном + 📱 апп + 🚚 хүргэлт','❌ 81,000₮ ➡️ ✅ 44,000₮ болж хямдарсан','1-р сарын 15 хүртэл',L].every(x=>r1.includes(x))&&(r1.match(/₮/g).length===2)&&!r1.includes('PRICE')&&!r1.includes('авбал хүргэлт ҮНЭГҮЙ'),'нэг номын үнийн задаргаа, давхар мөргүй');
 gemText='AI ДУУДАГДСАН'; gem=[]; await msg('R2','une hed we'); await sleep(8500); const r2=of('R2'); ok(gem.length===0&&!r2.join('').includes('AI ДУУ')&&r2.join('\n').split(L).length===2&&r2[0].startsWith('Сайн байна уу! 😊'),'«une hed we» AI дуудахгүй, шууд хариулна');
-ok(r2.every(x=>bytes(x)<=1000)&&['81,000₮ ➡️ 44,000₮','94,000₮ ➡️ 51,000₮','85,000₮ ➡️ 46,000₮','87,000₮ ➡️ 47,000₮','барилгын толь ч бий','аль түвшинд'].every(x=>r2.join('\n').includes(x)),'бүх номын үнэ: '+r2.map(bytes));
+ok(r2.every(x=>bytes(x)<=1000)&&['81,000₮ ➡️ 44,000₮','94,000₮ ➡️ 51,000₮','барилгын ном ч бий','аль түвшинд'].every(x=>r2.join('\n').includes(x)),'бүх номын үнэ: '+r2.map(bytes));
 gemText='HSK 5–6 ном 51,000₮.'; await msg('R3','dund shatnii nom'); await sleep(8500); ok(of('R3')[0].includes('❌ 94,000₮ ➡️ ✅ 51,000₮'),'AI тэмдэг тавиагүй ч задаргаа нэмэгдэнэ');
 gemText='Хамт авбал:\n[[PRICE b1+b2]]\nап бас үнэгүй.'; await msg('R5','2lang ni'); await sleep(8500); ok(of('R5')[0].includes('❌ 167,000₮ ➡️ ✅ 95,000₮')&&of('R5')[0].includes('апп бас'),'хоёр ном хамт: нийт дүн');
 gemText='Толь:\n[[PRICE mine]]'; await msg('R4','uurhai'); await sleep(8500); ok(of('R4')[0].includes('❌ 35,000₮ ➡️ ✅ 20,000₮')&&of('R4')[0].includes('Хүргэлт 7,000₮')&&!of('R4')[0].includes('8,000'),'тольд хүргэлт үнэгүй гэж хэлэхгүй');
@@ -58,4 +60,20 @@ gemText='AI хариу'; const [b]=await c({messages:[{role:'user',content:'uul 
 {const c=async(m)=>{const t=Date.now();const j=await (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m})})).json();return [j.reply||'',Date.now()-t,j.usage&&j.usage.model]};
 slowMain=true; gemText='нөөц'; const [a,ms,mo]=await c('аль ном тохирох вэ'); ok(a==='нөөц'&&ms>3800&&ms<6500&&mo==='gemini-3.1-flash-lite','үндсэн AI удвал нөөц AI хариулна: '+ms+' ms');
 failFb=true; const [b,ms2]=await c('аль ном тохирох вэ?'); ok(b==='нөөц'&&ms2>11000&&ms2<14000,'нөөц AI унавал үндсэн хариуг хүлээнэ: '+ms2+' ms'); slowMain=failFb=false;}
+// Яриаг үргэлжлүүлэх: түүх, товч, бэлэн карт
+{const B=u=>(sends.filter(x=>x.recipient.id===u).at(-1)?.message.quick_replies||[]).map(b=>b.title), last=u=>of(u).at(-1)||'';
+const btn=(u,t)=>post({sender:{id:u},recipient:{id:'PAGE'},message:{mid:'m'+(++n),text:t,quick_reply:{payload:'BTN'}}});
+reset(); await msg('V1','une hed we'); await sleep(8500); ok(B('V1').length===5&&/\?$/.test(last('V1'))&&B('V1').every(t=>t.length<=20),'үнийн хариу асуулт + 5 товчоор төгсөнө');
+let t0=Date.now(); await btn('V1','📘 HSK 5–6'); await sleep(2000); ok(last('V1').includes('51,000₮')&&B('V1')[0]==='👀 Жишээ үг · 5–6'&&!last('V1').startsWith('Сайн'),'товч → 2 сек дотор номын карт');
+await btn('V1','👀 Жишээ үг · 5–6'); await sleep(2000); const w1=last('V1'); ok(/номын нэг үг/.test(w1)&&B('V1')[0]==='👀 Дахиад үг · 5–6','жишээ үг');
+hist.V1=[['p',w1]]; await btn('V1','👀 Дахиад үг · 5–6'); await sleep(2000); ok(last('V1')!==w1&&/номын нэг үг/.test(last('V1')),'дахиад үг → өөр үг'); ok(gem.length===0,'картууд AI дуудаагүй');
+for(const [t,x] of [['🌱 Дөнгөж эхэлсэн','44,000₮'],['🎓 HSK 7–9','46,000₮'],['💼 Ажлын орчуулга','салбарт'],['💼 Бизнес','47,000₮'],['⛏️ Уул уурхай','20,000₮'],['🏗️ Барилга, зам','20,000₮'],['🛒 Захиалах заавар','QPay'],['🚚 Хүргэлт','УБ-д авах уу'],['🏙 УБ-д','түвшинд'],['🚌 Орон нутагт','түвшинд'],['👀 Жишээ үг · 1–4','номын нэг үг'],['👀 Жишээ үг · 7–9','номын нэг үг']]){await btn('V1',t);await sleep(1200);ok(last('V1').includes(x)&&gem.length===0,'товч «'+t+'»')}
+reset(); gemText='Хүлээж авлаа, эзэн маань шалгаад энд хариулна 🙏\n[[BTN none]]'; hist.V2=[['u','Hsk1-4 iin nom zahialsan ym'],['p','Захиалсан нэр, утсаа бичээрэй'],['u','Bat 99112233'],['u','Nom zahialsan']]; await msg('V2','Hsk1-4 iin nom zahialsan ym'); await sleep(8500);
+const c=gem[0].contents, js=JSON.stringify(c); ok(c.length===3&&c[1].role==='model'&&js.includes('Bat [утас]')&&!js.includes('99112233')&&js.split('Hsk1-4 iin nom').length===2,'AI өмнөх яриаг харна, утас нуугдана, давхардахгүй'); ok(!last('V2').includes('BTN')&&B('V2').length===0,'захиалгын асуудалд товч, тэмдэг байхгүй');
+reset(); hist.V3=[['p','Захиалсан ном, нэрээ бичээрэй']]; gemText='ok'; await msg('V3','hsk 1-4'); await sleep(8500); ok(gem.length===1,'захиалгын ярианы дунд «hsk 1-4» AI-д очно');
+reset(); await msg('V4','1-4'); await sleep(8500); ok(gem.length===0&&last('V4').includes('44,000₮')&&last('V4').includes(L)&&/үзэх үү\?$/.test(last('V4')),'«1-4» шууд карт, асуулт сүүлд');
+reset(); badBtn=true; await msg('V5','hsk'); await sleep(8500); ok(of('V5').length>0&&B('V5').length===0,'товч татгалзагдвал товчгүй очно'); badBtn=false;
+reset(); gemText='Болно.\n\n👉 Номын дотроос нэг үг үзэх үү?\n[[BTN b1]]'; await msg('V6','pdf bgaa yu'); await sleep(8500); ok(/үзэх үү\?$/.test(last('V6'))&&last('V6').includes(L)&&B('V6').length===3,'анхны хариу: линк дунд, асуулт сүүлд');
+const j=await (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:'🎓 HSK 7–9'})})).json(); ok(j.buttons?.length===3&&j.reply.includes('46,000₮'),'сайтын чатад товч ирнэ');
+console.log(last('V4'));}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
