@@ -1336,7 +1336,7 @@ function openAdmin(art){
     ".ugai-dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted,#5E6A66);animation:ugai 1s infinite ease-in-out}" +
     ".ugai-dots span:nth-child(2){animation-delay:.15s}.ugai-dots span:nth-child(3){animation-delay:.3s}" +
     "@keyframes ugai{0%,80%,100%{opacity:.25}40%{opacity:1}}" +
-    ".ugai-chips{display:flex;flex-wrap:wrap;gap:6px}.ugai-chips button{background:var(--brand-soft,#E6EFEB);color:var(--ink,#16201D);border:1px solid var(--line,#E3E0D7);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:500;font-family:inherit;cursor:pointer}" +
+    ".ugai-chips{display:flex;flex-wrap:wrap;gap:6px}.ugai-chips button{background:var(--brand-soft,#E6EFEB);color:var(--ink,#16201D);border:1px solid var(--line,#E3E0D7);border-radius:999px;padding:8px 13px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}" +
     ".ugai-f{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line,#E3E0D7);background:var(--surface,#fff)}" +
     "#ugai-box .ugai-f textarea{min-height:0;width:auto;min-width:0;flex:1;resize:none;height:42px;max-height:120px;padding:10px 12px;border:1px solid var(--line,#E3E0D7);border-radius:10px;background:var(--bg,#F6F5F1);color:inherit;box-sizing:border-box;font-size:16px;line-height:1.4;font-family:inherit}" +
     ".ugai-f button{background:var(--brand,#2F5D50);color:var(--brand-ink,#fff);border:0;border-radius:10px;padding:0 14px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}" +
@@ -1389,16 +1389,21 @@ function openAdmin(art){
     role === "user" ? (n.textContent = text) : richText(n, text);
     log.appendChild(n); scroll(); return n;
   }
-  function chips() {
-    var qs = ["HSK 1–4 ном хэдэн үгтэй вэ?", "Аль номоос эхлэх вэ?", "Хүргэлт хэд вэ?", "Яаж захиалах вэ?"];
-    var c = el("div", { class: "ugai-chips" }, qs.map(function (q) { return el("button", { type: "button", text: q, onclick: function () { c.remove(); send(q); } }); }));
-    log.appendChild(c);
+  // Хариу бичихэд амархан товчнууд: дарахад тухайн асуулт илгээгдэнэ. Зөвхөн сүүлийн хариуны доор харагдана.
+  var START = ["🌱 Дөнгөж эхэлсэн", "📗 HSK 1–4", "📘 HSK 5–6", "🎓 HSK 7–9", "💼 Ажлын орчуулга", "📚 Номын үнэ хэд вэ?"];
+  function chips(qs) {
+    clearChips();
+    if (!Array.isArray(qs) || !qs.length) return;
+    log.appendChild(el("div", { class: "ugai-chips" }, qs.slice(0, 6).map(function (q) { return el("button", { type: "button", text: String(q), onclick: function () { send(q); } }); })));
+    scroll();
   }
+  function clearChips() { log.querySelectorAll(".ugai-chips").forEach(function (c) { c.remove(); }); }
   function renderAll() {
     log.replaceChildren();
-    addMsg("assistant", "Сайн байна уу! Би «Үгийн гүүр»-ийн AI туслах. Номын агуулга, үнэ, хүргэлт, захиалга, HSK-ийн талаар асуугаарай.");
+    addMsg("assistant", "Сайн байна уу! 😊 Би «Үгийн гүүр»-ийн AI туслах. Танд тохирох номыг хамт олъё.\n\n👉 Та аль түвшинд хятад хэл сурч байна вэ?");
     history.forEach(function (m) { addMsg(m.role, m.content); });
-    if (!history.length) chips();
+    var last = history[history.length - 1];
+    if (!last) chips(START); else if (last.role === "assistant") chips(last.b);
   }
 
   function open() { box.hidden = false; fab.hidden = true; fab.setAttribute("aria-expanded", "true"); if (!log.childNodes.length) renderAll(); setTimeout(function () { ta.focus(); scroll(); }, 30); }
@@ -1425,6 +1430,7 @@ function openAdmin(art){
     text = String(text || "").trim();
     if (!text || busy) return;
     if (text.length > MAX_CHARS) { showError("Мессеж хэт урт байна (" + MAX_CHARS + " тэмдэгтээс богино)."); return; }
+    clearChips();
     history.push({ role: "user", content: text }); save();
     addMsg("user", text); ta.value = ""; ta.style.height = "";
     request();
@@ -1439,15 +1445,15 @@ function openAdmin(art){
     fetch(URL_, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history.slice(-SEND_LAST) }),
+      body: JSON.stringify({ messages: history.slice(-SEND_LAST).map(function (m) { return { role: m.role, content: m.content }; }) }),
       signal: ctrl ? ctrl.signal : undefined,
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
     }).then(function (res) {
       clearTimeout(timer); dots.remove(); setBusy(false);
       if (res.ok && res.j && res.j.reply) {
-        history.push({ role: "assistant", content: res.j.reply }); save();
-        addMsg("assistant", res.j.reply);
+        history.push({ role: "assistant", content: res.j.reply, b: res.j.buttons }); save();
+        addMsg("assistant", res.j.reply); chips(res.j.buttons);
         if (res.j.usage && typeof res.j.usage.cost_usd === "number") {
           convCost += res.j.usage.cost_usd;
           if (window.UGIIN_GUUR_AI_DEBUG) console.log("[ugai] энэ мессеж $" + res.j.usage.cost_usd + ", яриа нийт $" + convCost.toFixed(5), res.j.usage);
