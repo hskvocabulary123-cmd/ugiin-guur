@@ -186,13 +186,14 @@ const PROMO_PROMPT = `
 • Номын үнэ асуусан, эсвэл номын үнэ хэлэх бүртээ үнийг өөрөө бүү бич. Оронд нь тусдаа мөрөнд [[PRICE код]] гэсэн тэмдэг тавь: систем ном, апп, хүргэлтийн үнийг, одоо төлөх дүнг бүрэн бичиж өгнө. Тэмдгийн өмнө 1 богино өгүүлбэр, шаардлагатай бол дараа нь 1 өгүүлбэр л бич. Апп, хүргэлт үнэгүй, хугацааг дахин бүү давт, зурсан үнийг бүү дурд.
 • Код: b1 = HSK 1–4, b2 = HSK 5–6, b3 = HSK 7–9 I, b4 = HSK 7–9 II, biz = Бизнесийн ном, mine = Уул уурхайн толь, build = Барилга·Зам·Гүүрийн толь.
 • Зөвхөн асуусан номынх нь кодыг бич: HSK 1, 2, 3, 4 асуусан бол [[PRICE b1]]; HSK 7–9 бол [[PRICE b3 b4]]. Аль ном гэдэг нь тодорхойгүй («үнэ хэд вэ», «une hed we») бол [[PRICE all]]. Нэг хариуд тэмдгийг нэг л удаа бич.
-• Хэд хэдэн ном хамт авахад нийт хэд болохыг асуувал нийт дүнг өөрөө бодож хэлээд, тэмдгийг мөн тавь.`;
+• Хэд хэдэн номыг ХАМТ авах, нийт хэд болохыг асуувал кодуудыг + тэмдгээр холбо: [[PRICE b1+b2]]. Систем нийт дүнг бодож бичнэ, чи өөрөө бүү бод.
+• Аппын үнэ асуувал дээрх үнийг хэлээд, номтой хамт одоо ҮНЭГҮЙ гэдгийг хэл (аль ном гэдгээ хэлээгүй бол «номоос хамаарч 15,000–35,000₮»).`;
 
 const promoOn = () => Date.now() < PROMO.END;
 const systemPrompt = () => SYSTEM_PROMPT + (promoOn() ? PROMO_PROMPT : "");
 const won = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",") + "₮";
 
-function promoBlock(ids) {
+function promoBlock(ids, together) {
   const end = `⏰ ${PROMO.UNTIL} хүртэл. Дараа нь апп, хүргэлт төлбөртэй болно.`;
   if (ids.length === 1) {
     const b = PROMO.BOOKS[ids[0]];
@@ -213,11 +214,21 @@ function promoBlock(ids) {
   };
   const main = ids.filter((id) => PROMO.BOOKS[id].ship), dict = ids.filter((id) => !PROMO.BOOKS[id].ship);
   const out = [];
-  if (main.length) out.push("🎁 Ном + сурах апп + хүргэлт:", ...main.map(row));
-  if (dict.length) out.push("🎁 Толь + сурах апп (дангаар нь авбал хүргэлт 7,000₮):", ...dict.map(row));
+  if (together) out.push("🎁 Хамт авбал:", ...ids.map((id) => `📘 ${PROMO.BOOKS[id].name}: ${won(PROMO.BOOKS[id].book)}`));
+  else {
+    if (main.length) out.push("🎁 Ном + сурах апп + хүргэлт:", ...main.map(row));
+    if (dict.length) out.push("🎁 Толь + сурах апп (дангаар нь авбал хүргэлт 7,000₮):", ...dict.map(row));
+  }
   const apps = [...new Set(ids.map((id) => PROMO.BOOKS[id].app))].sort((a, b) => a - b);
-  out.push(`📱 Сурах апп: ${apps.length > 1 ? won(apps[0]).slice(0, -1) + "–" : ""}${won(apps[apps.length - 1])} → ҮНЭГҮЙ`);
+  if (together) out.push(`📱 Сурах апп: ${won(ids.reduce((n, id) => n + PROMO.BOOKS[id].app, 0))} → ҮНЭГҮЙ`);
+  else out.push(`📱 Сурах апп: ${apps.length > 1 ? won(apps[0]).slice(0, -1) + "–" : ""}${won(apps[apps.length - 1])} → ҮНЭГҮЙ`);
   if (main.length) out.push(`🚚 Хүргэлт: дунджаар ${won(PROMO.SHIP)} → ҮНЭГҮЙ`);
+  if (together) {   // нэг захиалга: хүргэлт нэг л удаа; зөвхөн толь бол 7,000₮ нэмэгдэнэ
+    const sum = (k) => ids.reduce((n, id) => n + PROMO.BOOKS[id][k], 0);
+    out.push(main.length
+      ? `Нийт ${won(sum("book") + sum("app") + PROMO.SHIP)} → ✅ одоо ${won(sum("book"))}`
+      : `Нийт ✅ ${won(sum("book"))} + хүргэлт 7,000₮ = ${won(sum("book") + 7000)}`);
+  }
   out.push(main.length ? end : `⏰ Апп ${PROMO.UNTIL} хүртэл үнэгүй, дараа нь төлбөртэй болно.`);
   return out.join("\n");
 }
@@ -232,7 +243,7 @@ function addPromo(reply) {
     const ids = want.includes("all") ? all : all.filter((id) => want.includes(id));
     if (!ids.length) return "";
     done = true;
-    return "\n" + promoBlock(ids) + "\n";
+    return "\n" + promoBlock(ids, ids.length > 1 && list.includes("+")) + "\n";
   });
   if (!done && promoOn() && !/📱[^\n]*→ ҮНЭГҮЙ/.test(t)) {
     const has = (n) => new RegExp("(?<![\\d,.])" + won(n).replace(/[,₮]/g, (c) => (c === "," ? "[,. ]?" : "")) + "\\s*(₮|төг)", "i").test(t);
@@ -338,6 +349,8 @@ function cleanHistory(raw) {
 function fixLinks(t) {
   return String(t)
     .replace(/(с)айхаар/gi, "$1айтаар")
+    .replace(/мээдлэл/g, "мэдээлэл").replace(/Мээдлэл/g, "Мэдээлэл")
+    .replace(/(?<!\p{L})ап(?=[\s,.!?-]|$)/gu, "апп")
     .replace(/хөдөө,? орон нут/g, "орон нут").replace(/Хөдөө,? орон нут/g, "Орон нут")
     .replace(/https?:\/\/+[a-z]{1,8}:\/\/+/gi, "https://")
     .replace(/(?:https?:\/\/)?[a-z0-9.-]+\.github\.io\/ug[a-z]*-g[a-z]*/gi, META.SITE.replace(/\/$/, ""))

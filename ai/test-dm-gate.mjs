@@ -49,6 +49,7 @@ ok(['Ном: 44,000₮','Сурах апп: 29,000₮ → ҮНЭГҮЙ','дун�
 gemText='Манай номууд:\n[[PRICE all]]'; await msg('R2','une hed we'); await sleep(8500); const r2=of('R2');
 ok(r2.every(x=>bytes(x)<=1000)&&['81,000₮ → ✅ 44,000₮','94,000₮ → ✅ 51,000₮','85,000₮ → ✅ 46,000₮','87,000₮ → ✅ 47,000₮','35,000₮ → ✅ 20,000₮'].every(x=>r2.join('\n').includes(x)),'бүх номын үнэ: '+r2.map(bytes));
 gemText='HSK 5–6 ном 51,000₮.'; await msg('R3','hsk5'); await sleep(8500); ok(of('R3')[0].includes('Нийт 94,000₮ → ✅ одоо 51,000₮'),'AI тэмдэг тавиагүй ч задаргаа нэмэгдэнэ');
+gemText='Хамт авбал:\n[[PRICE b1+b2]]\nап бас үнэгүй.'; await msg('R5','2lang ni'); await sleep(8500); ok(of('R5')[0].includes('Нийт 167,000₮ → ✅ одоо 95,000₮')&&of('R5')[0].includes('апп бас'),'хоёр ном хамт: нийт дүн');
 gemText='Толь:\n[[PRICE mine]]'; await msg('R4','uurhai'); await sleep(8500); ok(of('R4')[0].includes('Ном + апп: 35,000₮ → ✅ одоо 20,000₮')&&of('R4')[0].includes('дангаар нь 7,000₮')&&!of('R4')[0].includes('8,000'),'тольд хүргэлт үнэгүй гэж хэлэхгүй');
 }
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
