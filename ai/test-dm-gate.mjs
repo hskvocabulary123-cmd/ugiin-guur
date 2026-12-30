@@ -42,4 +42,13 @@ const P=t=>t.includes('хүргэлт ҮНЭГҮЙ')&&t.includes('апп ҮНЭ�
 ok(['G','H','K','M'].every(u=>P(of(u)[0])),'анхны хариу бүрт үнэгүй хүргэлт+апп'); ok(!P(of('G')[1]),'2 дахь хариунд давтахгүй');
 gemText='Энэ бол урт хариулт, үнэ нь 44,000 төгрөг. '.repeat(20)+'ТӨГСӨВ.'; await msg('Q','urt'); await sleep(9000); const q=of('Q');
 ok(q.length>1&&q.every(t=>bytes(t)<=1000)&&P(q.join('\n'))&&q.join('\n').includes(L)&&q.join(' ').includes('ТӨГСӨВ')&&q.join(' ').split('44,000').length===21,'урт хариу ≤1000 byte хэсгүүдээр бүтэн очно: '+q.map(bytes));
+// Нээлтийн урамшуулал: [[PRICE …]] → ном, апп, хүргэлтийн үнийн задаргаа
+if(Date.now()<Date.parse('2027-01-16T00:00:00+08:00')){
+gemText='HSK 1–4 ном бэлэн байна.\n[[PRICE b1]]'; await msg('R1','une'); await sleep(8500); const r1=of('R1')[0];
+ok(['Ном: 44,000₮','Сурах апп: 29,000₮ → ҮНЭГҮЙ','дунджаар 8,000₮ → ҮНЭГҮЙ','Нийт 81,000₮ → ✅ одоо 44,000₮','1-р сарын 15 хүртэл',L].every(x=>r1.includes(x))&&!r1.includes('PRICE')&&!r1.includes('авбал хүргэлт ҮНЭГҮЙ'),'нэг номын үнийн задаргаа, давхар мөргүй');
+gemText='Манай номууд:\n[[PRICE all]]'; await msg('R2','une hed we'); await sleep(8500); const r2=of('R2');
+ok(r2.every(x=>bytes(x)<=1000)&&['81,000₮ → ✅ 44,000₮','94,000₮ → ✅ 51,000₮','85,000₮ → ✅ 46,000₮','87,000₮ → ✅ 47,000₮','35,000₮ → ✅ 20,000₮'].every(x=>r2.join('\n').includes(x)),'бүх номын үнэ: '+r2.map(bytes));
+gemText='HSK 5–6 ном 51,000₮.'; await msg('R3','hsk5'); await sleep(8500); ok(of('R3')[0].includes('Нийт 94,000₮ → ✅ одоо 51,000₮'),'AI тэмдэг тавиагүй ч задаргаа нэмэгдэнэ');
+gemText='Толь:\n[[PRICE mine]]'; await msg('R4','uurhai'); await sleep(8500); ok(of('R4')[0].includes('Ном + апп: 35,000₮ → ✅ одоо 20,000₮')&&of('R4')[0].includes('дангаар нь 7,000₮')&&!of('R4')[0].includes('8,000'),'тольд хүргэлт үнэгүй гэж хэлэхгүй');
+}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);

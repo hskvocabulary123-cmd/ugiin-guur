@@ -162,6 +162,87 @@ HSK 3.0 шинэ стандартын албан ёсны үгийн жагса�
 • Уул уурхайн салбар → Уул уурхайн толь. Барилга, зам, гүүрийн салбар → Барилга·Зам·Гүүрийн толь.
 • Давуу тал: үг бүр монгол тайлбартай, жишээ өгүүлбэр + pinyin + монгол орчуулгатай, HSK 3.0 албан ёсны жагсаалтын дарааллаар.`;
 
+// ── Нээлтийн урамшуулал: номын үнийн доор апп, хүргэлтийн үнийг харуулж, одоо үнэгүйг хэлнэ.
+// AI [[PRICE b1]] гэсэн тэмдэг тавьж, тоог код бичнэ (AI тоо андуурахаас сэргийлнэ). END-ээс хойш өөрөө зогсоно.
+// END-ийн дараа апп, хүргэлт төлбөртэй болно: SYSTEM_PROMPT, FIRST_PERKS, автомат мессежүүдийг тэр өдөр шинэчилнэ.
+const PROMO = {
+  END: Date.parse("2027-01-16T00:00:00+08:00"),
+  UNTIL: "1-р сарын 15",
+  SHIP: 8000,   // хүргэлтийн дундаж үнэ
+  BOOKS: {      // book: одоогийн үнэ, app: аппын үнэ, ship: хүргэлт нь үнэгүй эсэх
+    b1: { name: "HSK 1–4", book: 44000, app: 29000, ship: true },
+    b2: { name: "HSK 5–6", book: 51000, app: 35000, ship: true },
+    b3: { name: "HSK 7–9 · I", book: 46000, app: 31000, ship: true },
+    b4: { name: "HSK 7–9 · II", book: 46000, app: 31000, ship: true },
+    biz: { name: "Бизнесийн ном", book: 47000, app: 32000, ship: true },
+    mine: { name: "Уул уурхайн толь", book: 20000, app: 15000, ship: false },
+    build: { name: "Барилга, зам, гүүрийн толь", book: 20000, app: 15000, ship: false },
+  },
+};
+const PROMO_PROMPT = `
+
+## НЭЭЛТИЙН УРАМШУУЛАЛ (${PROMO.UNTIL} хүртэл)
+• Ном авбал сурах апп ҮНЭГҮЙ, HSK болон бизнесийн номд хүргэлт ҮНЭГҮЙ. ${PROMO.UNTIL}-наас хойш апп, хүргэлт төлбөртэй болно; аппын үнэ: HSK 1–4 29,000₮, HSK 5–6 35,000₮, HSK 7–9 I, II тус бүр 31,000₮, бизнес 32,000₮, уул уурхай, барилгын толь тус бүр 15,000₮; хүргэлт дунджаар 8,000₮. Урамшууллыг сунгах эсэх мэдээлэл алга.
+• Номын үнэ асуусан, эсвэл номын үнэ хэлэх бүртээ үнийг өөрөө бүү бич. Оронд нь тусдаа мөрөнд [[PRICE код]] гэсэн тэмдэг тавь: систем ном, апп, хүргэлтийн үнийг, одоо төлөх дүнг бүрэн бичиж өгнө. Тэмдгийн өмнө 1 богино өгүүлбэр, шаардлагатай бол дараа нь 1 өгүүлбэр л бич. Апп, хүргэлт үнэгүй, хугацааг дахин бүү давт, зурсан үнийг бүү дурд.
+• Код: b1 = HSK 1–4, b2 = HSK 5–6, b3 = HSK 7–9 I, b4 = HSK 7–9 II, biz = Бизнесийн ном, mine = Уул уурхайн толь, build = Барилга·Зам·Гүүрийн толь.
+• Зөвхөн асуусан номынх нь кодыг бич: HSK 1, 2, 3, 4 асуусан бол [[PRICE b1]]; HSK 7–9 бол [[PRICE b3 b4]]. Аль ном гэдэг нь тодорхойгүй («үнэ хэд вэ», «une hed we») бол [[PRICE all]]. Нэг хариуд тэмдгийг нэг л удаа бич.
+• Хэд хэдэн ном хамт авахад нийт хэд болохыг асуувал нийт дүнг өөрөө бодож хэлээд, тэмдгийг мөн тавь.`;
+
+const promoOn = () => Date.now() < PROMO.END;
+const systemPrompt = () => SYSTEM_PROMPT + (promoOn() ? PROMO_PROMPT : "");
+const won = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",") + "₮";
+
+function promoBlock(ids) {
+  const end = `⏰ ${PROMO.UNTIL} хүртэл. Дараа нь апп, хүргэлт төлбөртэй болно.`;
+  if (ids.length === 1) {
+    const b = PROMO.BOOKS[ids[0]];
+    const total = b.book + b.app + (b.ship ? PROMO.SHIP : 0);
+    return [
+      `🎁 ${b.name} + сурах апп${b.ship ? " + хүргэлт" : ""}`,
+      `📘 Ном: ${won(b.book)}`,
+      `📱 Сурах апп: ${won(b.app)} → ҮНЭГҮЙ`,
+      b.ship ? `🚚 Хүргэлт: дунджаар ${won(PROMO.SHIP)} → ҮНЭГҮЙ`
+             : "🚚 Хүргэлт: HSK эсвэл бизнесийн номтой хамт авбал үнэгүй, дангаар нь 7,000₮",
+      `${b.ship ? "Нийт" : "Ном + апп:"} ${won(total)} → ✅ одоо ${won(b.book)}`,
+      b.ship ? end : `⏰ Апп ${PROMO.UNTIL} хүртэл үнэгүй, дараа нь төлбөртэй болно.`,
+    ].join("\n");
+  }
+  const row = (id) => {
+    const b = PROMO.BOOKS[id];
+    return `• ${b.name}: ${won(b.book + b.app + (b.ship ? PROMO.SHIP : 0))} → ✅ ${won(b.book)}`;
+  };
+  const main = ids.filter((id) => PROMO.BOOKS[id].ship), dict = ids.filter((id) => !PROMO.BOOKS[id].ship);
+  const out = [];
+  if (main.length) out.push("🎁 Ном + сурах апп + хүргэлт:", ...main.map(row));
+  if (dict.length) out.push("🎁 Толь + сурах апп (дангаар нь авбал хүргэлт 7,000₮):", ...dict.map(row));
+  const apps = [...new Set(ids.map((id) => PROMO.BOOKS[id].app))].sort((a, b) => a - b);
+  out.push(`📱 Сурах апп: ${apps.length > 1 ? won(apps[0]).slice(0, -1) + "–" : ""}${won(apps[apps.length - 1])} → ҮНЭГҮЙ`);
+  if (main.length) out.push(`🚚 Хүргэлт: дунджаар ${won(PROMO.SHIP)} → ҮНЭГҮЙ`);
+  out.push(main.length ? end : `⏰ Апп ${PROMO.UNTIL} хүртэл үнэгүй, дараа нь төлбөртэй болно.`);
+  return out.join("\n");
+}
+
+// [[PRICE …]] тэмдгийг үнийн задаргаагаар солино. AI тэмдэг тавилгүй номын үнэ хэлсэн бол задаргааг төгсгөлд нь нэмнэ.
+function addPromo(reply) {
+  let done = false;
+  const all = Object.keys(PROMO.BOOKS);
+  let t = String(reply).replace(/\[{1,2}\s*PRICE\b([^\]\n]*)\]{1,2}/gi, (_, list) => {
+    if (done || !promoOn()) return "";
+    const want = list.toLowerCase().match(/[a-z]+\d?/g) || [];
+    const ids = want.includes("all") ? all : all.filter((id) => want.includes(id));
+    if (!ids.length) return "";
+    done = true;
+    return "\n" + promoBlock(ids) + "\n";
+  });
+  if (!done && promoOn() && !/📱[^\n]*→ ҮНЭГҮЙ/.test(t)) {
+    const has = (n) => new RegExp("(?<![\\d,.])" + won(n).replace(/[,₮]/g, (c) => (c === "," ? "[,. ]?" : "")) + "\\s*(₮|төг)", "i").test(t);
+    const name = { b1: /HSK\s*1/i, b2: /HSK\s*5/i, b3: /7\s*[–-]\s*9/, b4: /7\s*[–-]\s*9/, biz: /бизнес/i, mine: /уурхай/i, build: /барилг/i };
+    const ids = all.filter((id) => has(PROMO.BOOKS[id].book) && name[id].test(t));
+    if (ids.length) t += "\n\n" + promoBlock(ids);
+  }
+  return t.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 // ───────────────────────── 3. ТУСЛАХ ФУНКЦҮҮД ─────────────────────────
 const FB = "Facebook-ийн «Үгийн гүүр» хуудсаар";
 const MSG = {
@@ -590,14 +671,14 @@ async function answerDm(env, channel, text, instruction) {
   const generationConfig = { maxOutputTokens: CONFIG.MAX_OUTPUT_TOKENS };
   if (CONFIG.THINKING_LEVEL) generationConfig.thinkingConfig = { thinkingLevel: CONFIG.THINKING_LEVEL };
   const body = {
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }, { text: (instruction || DM_INSTRUCTION).replaceAll("{CHANNEL}", channel) }] },
+    systemInstruction: { parts: [{ text: systemPrompt() }, { text: (instruction || DM_INSTRUCTION).replaceAll("{CHANNEL}", channel) }] },
     contents: [{ role: "user", parts: [{ text: text.slice(0, CONFIG.MAX_MESSAGE_CHARS) }] }],
     generationConfig,
   };
   const r = await callGemini(env, model, fallback, body);
   if (!r.ok) return { ok: false, err: r.err };
   const reply = fixLinks(extractText(r.data));
-  return reply ? { ok: true, reply: toPlainText(reply), model: r.model } : { ok: false, err: { code: "empty" } };
+  return reply ? { ok: true, reply: addPromo(toPlainText(reply)), model: r.model } : { ok: false, err: { code: "empty" } };
 }
 
 // Нэг хүний (sender) мессежийн хаалга. Meta ижил мессежийг дахин илгээх, хүн хэд хэдэн богино мессеж
@@ -693,7 +774,10 @@ function dmGate(env, sender) {
 function firstReply(reply) {
   let t = reply;
   if (!/^[^\p{L}]*(сайн\s+(байна|уу)|сайн уу|мэнд|hi\b|hello|你好|您好)/iu.test(t)) t = META.FIRST_GREETING + "\n" + t;
-  t += "\n\n" + META.FIRST_PERKS;
+  // Үнийн задаргаанд апп, хүргэлт үнэгүйг хэлсэн бол давтахгүй.
+  if (!(/🚚[^\n]*→ ҮНЭГҮЙ/.test(t) && /📱[^\n]*→ ҮНЭГҮЙ/.test(t))) {
+    t += "\n\n" + META.FIRST_PERKS + (promoOn() ? `\n⏰ ${PROMO.UNTIL} хүртэл` : "");
+  }
   if (!t.includes(META.SITE.replace(/\/$/, ""))) t += "\n" + META.FIRST_LINK + META.SITE;
   return t;
 }
@@ -984,7 +1068,7 @@ export default {
     const generationConfig = { maxOutputTokens: CONFIG.MAX_OUTPUT_TOKENS };
     if (CONFIG.THINKING_LEVEL) generationConfig.thinkingConfig = { thinkingLevel: CONFIG.THINKING_LEVEL };
     const body = {
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: systemPrompt() }] },
       contents: toContents(cleaned.messages),
       generationConfig,
     };
@@ -1006,7 +1090,7 @@ export default {
     const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
     const finish = (cand && cand.finishReason) || "";
     // Model заримдаа «https://hhttps://…» гэж холбоосыг эвддэг тул засна.
-    let reply = fixLinks(extractText(data));
+    let reply = addPromo(fixLinks(extractText(data)));
 
     if (!reply) {
       const blocked = (data.promptFeedback && data.promptFeedback.blockReason) || finish;
