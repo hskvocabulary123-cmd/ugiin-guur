@@ -75,5 +75,12 @@ reset(); await msg('V4','1-4'); await sleep(8500); ok(gem.length===0&&last('V4')
 reset(); badBtn=true; await msg('V5','hsk'); await sleep(8500); ok(of('V5').length>0&&B('V5').length===0,'товч татгалзагдвал товчгүй очно'); badBtn=false;
 reset(); gemText='Болно.\n\n👉 Номын дотроос нэг үг үзэх үү?\n[[BTN b1]]'; await msg('V6','pdf bgaa yu'); await sleep(8500); ok(/үзэх үү\?$/.test(last('V6'))&&last('V6').includes(L)&&B('V6').length===3,'анхны хариу: линк дунд, асуулт сүүлд');
 const j=await (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:'🎓 HSK 7–9'})})).json(); ok(j.buttons?.length===3&&j.reply.includes('46,000₮'),'сайтын чатад товч ирнэ');
+const chat=async(m,g)=>{gemText=g;gem=[];return (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m})})).json()};
+const cnt=t=>(t.match(/👉/g)||[]).length;
+let x=await chat('Ном авъя','Баярлалаа!\n\n👉 Та аль түвшинд сурч байна вэ?\n[[PRICE all]]\n[[BTN level]]'); ok(cnt(x.reply)===1&&/\?$/.test(x.reply)&&x.buttons.length===5,'асуулт давхардахгүй');
+x=await chat('hyatadad bga','Та аль хотод байгаа вэ?\n\n👉\n[[BTN none]]'); ok(cnt(x.reply)===0&&/вэ\?$/.test(x.reply),'хоосон 👉 хасагдана');
+x=await chat('1-4 sonirhoj bna uu','HSK 1–4 тохирно.\n[[PRICE b1]]\n👉 Та аль түвшинд сурч байна вэ?\n[[BTN level]]'); ok(/үзэх үү\?$/.test(x.reply)&&x.buttons[0].includes('1–4'),'нэг ном мэдэгдсэн бол түвшин асуухгүй');
+x=await chat('Би хятад хэл дөнгөж эхэлж байгаа, аль нь дээр вэ','z'); ok(gem.length===0&&x.reply.includes('44,000₮')&&x.buttons.length===3,'эхлэгч → шууд карт');
+x=await chat('Анхлан суралцагч байгаамаа сурах бичиг байдаг болов уу?','z'); ok(gem.length===1,'сурах бичгийн асуулт AI-д очно');
 console.log(last('V4'));}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
