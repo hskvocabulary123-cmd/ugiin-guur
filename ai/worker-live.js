@@ -45,6 +45,7 @@ const CONFIG = {
   MAX_HISTORY_CHARS: 6000,       // түүхийн нийт дээд урт
   MAX_BODY_BYTES: 20000,         // хүсэлтийн биеийн дээд хэмжээ
   TIMEOUT_MS: 25000,             // нэг оролдлогын timeout
+  HEDGE_AFTER_MS: 4000,          // үндсэн model үүнээс удвал нөөц model-оос зэрэг асууж, түрүүлсэн хариуг өгнө (0 = унтраах)
   MAX_RETRIES: 2,                // түр зуурын алдаанд дахин оролдох дээд тоо
   BACKOFF_BASE_MS: 700,          // exponential backoff: 700ms, 1400ms (+ санамсаргүй)
   MAX_RETRY_WAIT_MS: 4000,       // Google «N секунд хүлээ» гэвэл үүнээс урт бол хүлээхгүй
@@ -186,6 +187,7 @@ const PROMO_PROMPT = `
 • Номын үнэ асуусан, эсвэл номын үнэ хэлэх бүртээ үнийг өөрөө бүү бич. Оронд нь тусдаа мөрөнд [[PRICE код]] гэсэн тэмдэг тавь: систем ном, апп, хүргэлтийн үнийг, одоо төлөх дүнг бүрэн бичиж өгнө. Тэмдгийн өмнө 1 богино өгүүлбэр, шаардлагатай бол дараа нь 1 өгүүлбэр л бич. Апп, хүргэлт үнэгүй, хугацааг дахин бүү давт, зурсан үнийг бүү дурд.
 • Код: b1 = HSK 1–4, b2 = HSK 5–6, b3 = HSK 7–9 I, b4 = HSK 7–9 II, biz = Бизнесийн ном, mine = Уул уурхайн толь, build = Барилга·Зам·Гүүрийн толь.
 • Зөвхөн асуусан номынх нь кодыг бич: HSK 1, 2, 3, 4 асуусан бол [[PRICE b1]]; HSK 7–9 бол [[PRICE b3 b4]]. Аль ном гэдэг нь тодорхойгүй («үнэ хэд вэ», «une hed we») бол [[PRICE all]]. Нэг хариуд тэмдгийг нэг л удаа бич.
+• Зөвхөн хүргэлт, апп, төлбөр, хаягийн тухай асуусан бол тэмдэг бүү тавь, асуултад нь товч хариул.
 • Хэд хэдэн номыг ХАМТ авах, нийт хэд болохыг асуувал кодуудыг + тэмдгээр холбо: [[PRICE b1+b2]]. Систем нийт дүнг бодож бичнэ, чи өөрөө бүү бод.
 • Аппын үнэ асуувал дээрх үнийг хэлээд, номтой хамт одоо ҮНЭГҮЙ гэдгийг хэл (аль ном гэдгээ хэлээгүй бол «номоос хамаарч 15,000–35,000₮»).`;
 
@@ -252,6 +254,28 @@ function addPromo(reply) {
     if (ids.length) t += "\n\n" + promoBlock(ids);
   }
   return t.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// Зөвхөн үнэ асуусан богино мессежид («une hed we», «HSK 5 хэд вэ?») AI хүлээхгүй, бэлэн задаргааг шууд өгнө.
+// Мессежийн бүх үг доорх жагсаалтад байвал л ажиллана; өөр үг орсон бол null буцааж, AI хариулна.
+const PRICE_WORDS = /^(une|vne|unee|үнэ|унэ|үне|unetei|vnetei|үнэтэй|hed|хэд|hedve|hedwe|hedvee|hedwee|хэдвэ|hediin|hedeer|хэдээр|hediig|үнийг|uniig|vniig)$/;
+const FILLER_WORDS = /^(we|ve|be|wee|vee|bee|вэ|бэ|вээ|ni|n|нь|yu|юу|sain|сайн|baina|bna|bn|байна|бна|бн|uu|уу|hi|hello|snu|sainuu|bnuu|bainuu|байнуу|nom|ном|nomiin|nomnii|nomni|номын|номны|nomnuud|номнууд|ene|энэ|hsk|хск|tugrug|төгрөг|zarj|зарж|bgaa|bga|baigaa|байгаа|vnii|unii|үний|бүх|buh|bvh|товч|хэлж|өгөөч)$/;
+function quickPrice(text) {
+  if (!promoOn()) return null;
+  const words = String(text).toLowerCase().replace(/(\d)\s*[-–—,.&+]\s*(?=\d)/g, "$1-").match(/[\p{L}\d-]+/gu) || [];
+  if (!words.length || words.length > 9 || !words.some((w) => PRICE_WORDS.test(w))) return null;
+  const levels = new Set();
+  for (const w of words) {
+    if (PRICE_WORDS.test(w) || FILLER_WORDS.test(w) || /^-+$/.test(w)) continue;
+    const m = w.match(/^(?:hsk|хск)?([1-9])(?:-([1-9]))?$/);
+    if (!m) return null;
+    for (let i = +m[1]; i <= +(m[2] || m[1]); i++) levels.add(i);
+  }
+  if (levels.size && !words.some((w) => /^(hsk|хск)/.test(w))) return null;  // «2 nom hed we» г.м. тоо нь түвшин биш
+  const ids = [];
+  for (const n of levels) for (const id of n <= 4 ? ["b1"] : n <= 6 ? ["b2"] : ["b3", "b4"]) if (!ids.includes(id)) ids.push(id);
+  ids.sort();
+  return `${promoBlock(ids.length ? ids : Object.keys(PROMO.BOOKS))}\n\n🛒 Дотор хуудсыг үзэж, шууд захиалах: ${META.SITE}`;
 }
 
 // ───────────────────────── 3. ТУСЛАХ ФУНКЦҮҮД ─────────────────────────
@@ -349,7 +373,7 @@ function cleanHistory(raw) {
 function fixLinks(t) {
   return String(t)
     .replace(/(с)айхаар/gi, "$1айтаар")
-    .replace(/мээдлэл/g, "мэдээлэл").replace(/Мээдлэл/g, "Мэдээлэл")
+    .replace(/([Уу])рамуулал/g, "$1рамшуулал").replace(/мээдлэл/g, "мэдээлэл").replace(/Мээдлэл/g, "Мэдээлэл")
     .replace(/(?<!\p{L})ап(?=[\s,.!?-]|$)/gu, "апп")
     .replace(/хөдөө,? орон нут/g, "орон нут").replace(/Хөдөө,? орон нут/g, "Орон нут")
     .replace(/https?:\/\/+[a-z]{1,8}:\/\/+/gi, "https://")
@@ -401,20 +425,45 @@ function quotaInfo(data) {
   return { perDay, retryMs };
 }
 
+// Gemini санамсаргүй 10+ сек удааширдаг (2026-12-30 хэмжсэн): HEDGE_AFTER_MS өнгөрвөл нөөц model-ийг зэрэг ажиллуулна.
 async function callGemini(env, model, fallback, body) {
+  const a = new AbortController(), b = new AbortController();
+  const main = geminiChain(env, model, fallback, body, a.signal, CONFIG.MAX_RETRIES);
+  if (!fallback || !CONFIG.HEDGE_AFTER_MS) return main;
+  let timer;
+  const early = await Promise.race([main, new Promise((r) => { timer = setTimeout(() => r(null), CONFIG.HEDGE_AFTER_MS); })]);
+  clearTimeout(timer);
+  if (early) return early;
+  const hedge = geminiChain(env, fallback, "", body, b.signal, 0);
+  const okOnly = (p) => p.then((x) => (x.ok ? x : Promise.reject(x)));
+  try {
+    const win = await Promise.any([okOnly(main), okOnly(hedge)]);
+    console.log(JSON.stringify({ evt: "gemini_hedge", winner: win.model }));
+    return win;
+  } catch (_) {
+    return main;   // хоёулаа амжилтгүй: үндсэн алдааг буцаана
+  } finally {
+    a.abort(); b.abort();
+  }
+}
+
+async function geminiChain(env, model, fallback, body, signal, maxRetries) {
   let lastErr = { kind: "unavailable", status: 0, code: "" };
   let useFallback = false;
-  for (let attempt = 0; attempt <= CONFIG.MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     // Сүүлийн оролдлого (эсвэл үндсэн model-ийн өдрийн хязгаар дууссан бол) нөөц model-оор.
-    if (fallback && attempt === CONFIG.MAX_RETRIES) useFallback = true;
+    if (fallback && attempt === maxRetries) useFallback = true;
     const m = useFallback && fallback ? fallback : model;
     const url = CONFIG.API_BASE + encodeURIComponent(m) + ":generateContent";
     if (attempt > 0) {
+      console.log(JSON.stringify({ evt: "gemini_retry", attempt, status: lastErr.status, code: lastErr.code }));
       const wait = lastErr.retryAfterMs ||
         CONFIG.BACKOFF_BASE_MS * 2 ** (attempt - 1) + Math.floor(Math.random() * 300);
       await sleep(wait);
     }
+    if (signal.aborted) return { ok: false, err: { kind: "timeout", status: 0, code: "aborted" }, attempts: attempt + 1 };
     const ctrl = new AbortController();
+    signal.addEventListener("abort", () => ctrl.abort(), { once: true });
     const timer = setTimeout(() => ctrl.abort(), CONFIG.TIMEOUT_MS);
     let res;
     try {
@@ -467,7 +516,7 @@ async function callGemini(env, model, fallback, body) {
     return { ok: false, err: { kind: "unavailable", status, code }, attempts: attempt + 1 };
   }
   // Түр зуурын алдаа давтагдсаар байвал «ачаалалтай» гэж хэлнэ (өдрийн хязгаар бол «daily»).
-  return { ok: false, err: { ...lastErr, kind: lastErr.kind === "daily" ? "daily" : "busy" }, attempts: CONFIG.MAX_RETRIES + 1 };
+  return { ok: false, err: { ...lastErr, kind: lastErr.kind === "daily" ? "daily" : "busy" }, attempts: maxRetries + 1 };
 }
 
 
@@ -678,6 +727,8 @@ async function isBotEcho(env, user, msg) {
 }
 
 async function answerDm(env, channel, text, instruction) {
+  const quick = instruction === COMMENT_INSTRUCTION ? null : quickPrice(text);
+  if (quick) return { ok: true, reply: quick, model: "quick" };
   const model = String(env.GEMINI_MODEL || CONFIG.MODEL).trim();
   const fallbackRaw = env.GEMINI_FALLBACK_MODEL !== undefined ? env.GEMINI_FALLBACK_MODEL : CONFIG.FALLBACK_MODEL;
   const fallback = String(fallbackRaw || "").trim() && String(fallbackRaw).trim() !== model ? String(fallbackRaw).trim() : "";
@@ -1071,6 +1122,13 @@ export default {
     if (cleaned.error) {
       const status = cleaned.error === "tooLong" ? 413 : 400;
       return json({ error: cleaned.error, message: MSG[cleaned.error] }, status, cors);
+    }
+
+    // Яриа дунд «хэд вэ?» гэвэл өмнөх номын тухай байж болох тул зөвхөн эхний мессежид.
+    const quick = cleaned.messages.length === 1 ? quickPrice(cleaned.messages[0].content) : null;
+    if (quick) {
+      console.log(JSON.stringify({ evt: "chat_quick", ms: Date.now() - t0 }));
+      return json({ reply: quick, usage: { model: "quick", tier: "free", input_tokens: 0, cached_tokens: 0, output_tokens: 0, thinking_tokens: 0, cost_usd: 0 } }, 200, cors);
     }
 
     if (!env.GEMINI_API_KEY) {
