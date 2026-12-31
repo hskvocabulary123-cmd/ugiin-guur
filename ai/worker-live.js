@@ -948,10 +948,11 @@ async function fetchHistory(env, channel, user, texts) {
 }
 
 async function answerDm(env, channel, text, instruction, history = []) {
+  const said = [...history, { role: "user", content: text }];
   if (instruction !== COMMENT_INSTRUCTION) {
     const bots = history.filter((m) => m.role === "assistant");
     const quick = quickFlow(text, bots.length ? bots[bots.length - 1].content : null) || (/^\W*(hsk|хск)\W*$/iu.test(text) ? quickPrice("une") : quickPrice(text));
-    if (quick) return { ok: true, ...quick, model: "quick" };
+    if (quick) return { ok: true, ...dropLevelAsk(quick, said), model: "quick" };
   }
   const model = String(env.GEMINI_MODEL || CONFIG.MODEL).trim();
   const fallbackRaw = env.GEMINI_FALLBACK_MODEL !== undefined ? env.GEMINI_FALLBACK_MODEL : CONFIG.FALLBACK_MODEL;
@@ -967,7 +968,7 @@ async function answerDm(env, channel, text, instruction, history = []) {
   if (!r.ok) return { ok: false, err: r.err };
   const reply = fixLinks(extractText(r.data));
   const out = takeButtons(toPlainText(reply));
-  return out.reply ? { ok: true, ...finishReply(out), model: r.model } : { ok: false, err: { code: "empty" } };
+  return out.reply ? { ok: true, ...dropLevelAsk(finishReply(out), said), model: r.model } : { ok: false, err: { code: "empty" } };
 }
 
 // Нэг хүний (sender) мессежийн хаалга. Meta ижил мессежийг дахин илгээх, хүн хэд хэдэн богино мессеж
@@ -1085,6 +1086,33 @@ function dmGate(env, sender) {
   return env.DM_GATE.get(env.DM_GATE.idFromName(String(sender)), { locationHint: "enam" });
 }
 
+// Хүн түвшнээ аль хэдийн хэлсэн бол (товч, «HSK 4», «4-р түвшин», «дөнгөж эхэлж байгаа») тохирох ном: b1 | b2 | b3.
+// Сүүлд хэлсэн нь хүчинтэй. Хэд хэдэн ном хамаарвал, эсвэл өгсөн/дууссан түвшнээ хэлсэн бол "" (асууж болно).
+function statedLevel(msgs) {
+  for (const m of [...msgs].reverse()) {
+    if (m.role !== "user") continue;
+    const t = String(m.content).toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ");
+    const digits = [];
+    for (const x of t.matchAll(/(?:hsk|хск|жишээ үг ·|дахиад үг ·)[ -]*([1-9](?![\d.]*\d)(?: ?(?:[-,&+]|ба|болон|ba|bolon)? ?[1-9](?![\d.]*\d))*)/g)) digits.push(...x[1].match(/\d/g));
+    for (const x of t.matchAll(/(?<![\d.])([1-9]) ?-? ?(?:р|r|дугаар|дүгээр|dugaar|dugeer)? ?(?:түвшин|түвшн|tuvshin|tuwshin|tuvshn|tuwshn)/g)) digits.push(x[1]);
+    const bare = t.match(/^\W*([1-9]) ?- ?([1-9])\W*$/);
+    if (bare) digits.push(bare[1], bare[2]);
+    const ids = new Set(digits.map((d) => (d <= 4 ? "b1" : d <= 6 ? "b2" : "b3")));
+    if (!digits.length && /дөнгөж эхэл|анхлан сур|шинээр эхэл|dongoj ehel|dunguj ehel|anhlan sur/.test(t)) ids.add("b1");
+    if (!ids.size) continue;
+    return ids.size > 1 || /өгсөн|өгчихсөн|тэнцсэн|дууссан|дуусгасан|үзсэн|ugsun|ogson|ugson|tentssen|duussan|duusgasan|uzsen/.test(t) ? "" : [...ids][0];
+  }
+  return "";
+}
+// Түвшнээ хэлсэн хүнээс түвшнийг нь дахин асуухгүй: асуултыг дараагийн алхмаар солино.
+const LEVEL_ASK = /(?:👉[ \t]*)?[^.!?\n👉]*(?:(?:аль|ямар|хэддүгээр|хэд дэх) түвш|дөнгөж эхэл|эхлэн сур)[^.!?\n]*\?\s*$/iu;
+function dropLevelAsk(o, msgs) {
+  const id = LEVEL_ASK.test(o.reply) ? statedLevel(msgs) : "";
+  if (!id) return o;
+  const seen = msgs.some((m) => m.role === "assistant" && /номын нэг үг|нэг үг үзэх үү/.test(m.content));
+  return { ...o, reply: `${o.reply.replace(LEVEL_ASK, "").trim()}\n\n${seen ? "👉 Захиалах зааврыг явуулах уу?" : ASK_SAMPLE}`.trim(), buttons: buttonsFor(id) };
+}
+
 // AI-ийн хариунд үнийн мөр нэмнэ; бүх номын үнэ хэлсэн бол түвшний товч гарна.
 // Нэг ном дээр тогтсон бол түвшнийг нь дахин асуухгүй, жишээ үг санал болгоно.
 function finishReply(o) {
@@ -1119,7 +1147,9 @@ async function answerAndSendDm(env, channel, sender, texts, greeted, superseded)
     console.log(JSON.stringify({ evt: "dm_first_greeting", channel, reason: "no_text", ok }));
     return ok;
   }
-  const alone = standalone(question.trim());
+  // Өмнө нь ярьсан хүнд түвшин асуух гэж байвал түүхийг нь уншиж, хэлсэн эсэхийг шалгана.
+  const instant = quickFlow(question, null) || quickPrice(question);
+  const alone = standalone(question.trim()) && !(greeted && instant && LEVEL_ASK.test(instant.reply));
   // «Бичиж байна…» заагч (Meta sender_action): AI бодож байхыг хүнд харуулна. Амжилтгүй бол хамаагүй.
   if (!alone) graphPost(env, "me/messages", { recipient: { id: sender }, sender_action: "typing_on" }, "typing_error").catch(() => {});
   const history = alone ? [] : await fetchHistory(env, channel, sender, texts);
@@ -1399,9 +1429,10 @@ export default {
 
     // Яриа дунд «хэд вэ?» гэвэл өмнөх номын тухай байж болох тул зөвхөн эхний мессежид.
     const bots = cleaned.messages.filter((m) => m.role === "assistant");
-    const quick = quickFlow(cleaned.messages[cleaned.messages.length - 1].content, bots.length ? bots[bots.length - 1].content : "") ||
+    let quick = quickFlow(cleaned.messages[cleaned.messages.length - 1].content, bots.length ? bots[bots.length - 1].content : "") ||
       (cleaned.messages.length === 1 ? quickPrice(cleaned.messages[0].content) : null);
     if (quick) {
+      quick = dropLevelAsk(quick, cleaned.messages);
       console.log(JSON.stringify({ evt: "chat_quick", ms: Date.now() - t0 }));
       return json({ reply: forWeb(quick).reply, buttons: quick.buttons, usage: { model: "quick", tier: "free", input_tokens: 0, cached_tokens: 0, output_tokens: 0, thinking_tokens: 0, cost_usd: 0 } }, 200, cors);
     }
@@ -1436,7 +1467,7 @@ export default {
     const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
     const finish = (cand && cand.finishReason) || "";
     // Model заримдаа «https://hhttps://…» гэж холбоосыг эвддэг тул засна.
-    const out = finishReply(takeButtons(fixLinks(extractText(data))));
+    const out = dropLevelAsk(finishReply(takeButtons(fixLinks(extractText(data)))), cleaned.messages);
     let reply = out.reply;
 
     if (!reply) {

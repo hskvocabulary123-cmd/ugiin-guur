@@ -98,5 +98,11 @@ x=await chat('сурах апп гэж юу вэ?','z'); ok(gem.length===0&&x.re
 x=await chat('hsk4 tus boloh uu','Тус болно.\n[[PRICE b1]]\n👉 Шалгалтаа хэзээ өгөх вэ?'); ok(x.buttons.length===3,'үнийн хэсэгтэй хариунд товч заавал');
 x=await chat('HSK 7-9-ийн жишиг шалгалт байгаа юу','z'); ok(gem.length===0&&x.reply.startsWith('Одоогоор байхгүй')&&x.buttons.length===3,'7–9 жишиг шалгалт байхгүй');
 x=await chat('hsk 4 shalgalt apptai yu','Тус болно. 👉 Та шалгалтаа хэзээ өгөх вэ?\n[[BTN b1]]'); ok(x.reply==='Тус болно.\n\n👉 Та шалгалтаа хэзээ өгөх вэ?','асуулт тусдаа мөрөнд');
+{const A='👉 Та аль түвшинд сурч байна вэ?', c2=async(ms,g)=>{gemText=g;gem=[];return (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'10.0.1.'+(++ip)},body:JSON.stringify({messages:ms.map(([w,m])=>({role:w==='u'?'user':'assistant',content:m}))})})).json()};
+for(const [m,tag] of [['HSK 4 шалгалт өгөх гэж байгаа, апп тус болох уу','1–4'],['hsk5 iin shalgaltand beldej bga','5–6'],['bi 3-r tuvshin surch bga app tus boloh uu','1–4'],['анхлан суралцаж байна, апп тус болох уу','1–4']]){x=await chat(m,'Тийм ээ, тус болно!\n\n'+A+'\n[[BTN level]]');ok(x.reply.startsWith('Тийм ээ')&&/үзэх үү\?$/.test(x.reply)&&!x.reply.includes('түвшинд сурч')&&x.buttons[0]?.includes(tag),'түвшин дахин асуухгүй «'+m+'»');}
+for(const m of ['HSK 4 ugsun, daraa ni yu uzeh ve','hsk 4 5 yalgaa yu ve','HSK 3.0 gej yu ve','app tus boloh uu']){x=await chat(m,'За.\n\n'+A);ok(/аль түвшинд сурч байна вэ\?$/.test(x.reply)&&x.buttons.length===5,'тодорхойгүй бол асууна «'+m+'»');}
+x=await c2([['u','HSK 5'],['a','HSK 5–6 ном. 👉 Номын дотроос нэг үг үзэх үү?'],['u','app yu ym be']],'Апп.\n\n👉 Та ямар түвшний ном сонирхож байна вэ?'); ok(/явуулах уу\?$/.test(x.reply)&&x.buttons[0].includes('5–6'),'өмнөх мессежид хэлсэн түвшин');
+x=await c2([['u','📗 HSK 1–4'],['a','...'],['u','🏙 УБ-д']],'z'); ok(gem.length===0&&/үзэх үү\?$/.test(x.reply)&&x.buttons[0].includes('1–4'),'хүргэлтийн карт түвшин дахин асуухгүй');
+gem=[]; hist.V1=[['p','...'],['u','📘 HSK 5–6']]; await btn('V1','🚌 Орон нутагт'); await sleep(2000); ok(gem.length===0&&/үзэх үү\?$/.test(last('V1'))&&B('V1')[0].includes('5–6'),'Instagram: түүхээс түвшнийг мэднэ');}
 console.log(last('V4'));}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
