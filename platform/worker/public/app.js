@@ -630,8 +630,8 @@ async function render() {
   const r = parts[0] || 'home';
   const nav = $('#nav');
   if (r !== 'live') liveStop();
-  examStop();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
+  examStop(); storyStop();
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', story: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -651,6 +651,7 @@ async function render() {
   if (r === 'exam') return viewExam(parts);
   if (r === 'plan') return viewPlan();
   if (r === 'confus') return viewConfus(parts, qs);
+  if (r === 'story') return viewStory(parts);
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');
