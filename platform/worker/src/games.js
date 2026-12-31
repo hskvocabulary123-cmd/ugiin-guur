@@ -43,7 +43,7 @@ export async function quizResult(env, user, body) {
   return json({ ok: true, stars, points, achievements: await achievementsOf(env, l.id) });
 }
 
-// GET /api/exam/history?learner_id= — �жишиг шалгалтын сүүлийн 10 дүн (level: '1-1' бүтэн, '1-1L' сонсох, '1-1R' унших)
+// GET /api/exam/history?learner_id= — жишиг шалгалтын сүүлийн 10 дүн (level: '1-1' бүтэн, '1-1L' сонсох, '1-1R' унших)
 export async function examHistory(request, env, user) {
   const l = await ownLearner(env, user, new URL(request.url).searchParams.get('learner_id'));
   if (!l) return err('learner', 404);

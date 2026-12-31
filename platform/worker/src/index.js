@@ -198,7 +198,7 @@ export default {
         if (r.status !== 200) return err('no_audio', 404);
         return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': id > 50 ? 'private, max-age=2592000' : 'public, max-age=2592000' } });
       }
-      // �жишиг шалгалт (3-1), андуурдаг үгс (3-c1), түүх (3-s1): /exam/<түвшин>-<код>.json|bin, тухайн түвшин нээлттэй хүнд л
+      // жишиг шалгалт (3-1), андуурдаг үгс (3-c1), түүх (3-s1): /exam/<түвшин>-<код>.json|bin, тухайн түвшин нээлттэй хүнд л
       if (path.startsWith('/exam/')) {
         const xm = path.match(/^\/exam\/([1-6])-([cs]?\d{1,2})\.(json|bin)$/);
         if (!xm || m !== 'GET') return err('not_found', 404);

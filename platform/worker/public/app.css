@@ -346,7 +346,7 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 @keyframes mcCheer{from{transform:rotate(-30deg)}to{transform:rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){.mc *{animation:none!important}}
 
-/* ---- HSK загвар шалгалт (exam.js) ---- */
+/* ---- HSK жишиг шалгалт (exam.js) ---- */
 .exc-t{display:flex;align-items:center;gap:12px;margin-bottom:12px}.exc-t>div{flex:1;min-width:0}.exc-t b,.exc-t small{display:block}.exc-t small{color:var(--mut)}.exc-t .badge{margin:0;font-size:15px;padding:6px 10px}
 .exp{font-weight:800;font-size:20px;color:var(--g);text-align:right}.exp small{font-weight:400;font-size:12px}
 .exrun{border:2px solid var(--g)}.exul{padding-left:18px;margin:8px 0}.exul li{margin-bottom:6px}
