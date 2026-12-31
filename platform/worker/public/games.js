@@ -51,6 +51,7 @@ async function viewGames() {
     return `<a class="feat" href="#/play/${g.id}"><div class="ico">${g.ico}</div><b>${g.name}</b><small>${g.desc}</small>
       ${b ? `<div class="small" style="margin-top:4px">${starStr(b.best_stars)} · ${b.plays} удаа</div>` : ''}</a>`; }).join('')}</div>
   ${favRow()}
+  ${prepRows()}
   ${lb.prev && lb.prev.top.length ? `<h2>👑 Өнгөрсөн 7 хоногийн ялагчид</h2>
   <div class="card"><div class="podium">${[1, 0, 2].map((i) => lb.prev.top[i]).filter(Boolean).map((x) => `<div class="pd r${x.rank}${x.me ? ' me' : ''}">
     <div class="pd-av">${avHtml(x, x.rank === 1 ? 64 : 52)}<i>${['🥇', '🥈', '🥉'][x.rank - 1]}</i></div><b>${esc(x.nickname)}</b><small>${x.points} оноо</small>${lbDel(x)}</div>`).join('')}</div>

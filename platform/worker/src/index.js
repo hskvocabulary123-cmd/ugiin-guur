@@ -10,7 +10,7 @@ import { currentUser, accessOf, register, login, codeLogin, logout, me, addLearn
 import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
 import { cardsState, cardsReview, cardsMissed } from './cards.js';
-import { quizResult, quizSummary, leaderboard } from './games.js';
+import { quizResult, quizSummary, leaderboard, examHistory } from './games.js';
 import { runBackup, listBackups } from './backup.js';
 import { liveCreate, liveSocket, LiveRoom } from './live.js';
 export { LiveRoom };
@@ -198,6 +198,18 @@ export default {
         if (r.status !== 200) return err('no_audio', 404);
         return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': id > 50 ? 'private, max-age=2592000' : 'public, max-age=2592000' } });
       }
+      // Загвар шалгалт: /exam/<түвшин>-<дугаар>.json|bin, тухайн түвшин нээлттэй хүнд л
+      if (path.startsWith('/exam/')) {
+        const xm = path.match(/^\/exam\/([1-6])-(\d{1,2})\.(json|bin)$/);
+        if (!xm || m !== 'GET') return err('not_found', 404);
+        if (!isAdmin(request, env)) {
+          if (!user) return err('unauthorized', 401);
+          if (user.role !== 'admin' && !(await accessOf(env, user.id)).levels.includes(xm[1])) return err('no_access', 403);
+        }
+        const r = await env.ASSETS.fetch(new Request(new URL(path, url).toString()));
+        if (r.status !== 200) return err('not_found', 404);
+        return new Response(r.body, { headers: { 'content-type': xm[3] === 'json' ? 'application/json; charset=utf-8' : 'application/octet-stream', 'cache-control': 'private, max-age=604800' } });
+      }
       if (m === 'GET' && path === '/api/vocab-edits') {
         const full = isAdmin(request, env) || (user && (user.role === 'admin' || (await accessOf(env, user.id)).app));
         return vocabEdits(env, !!full);
@@ -210,10 +222,11 @@ export default {
       if (m === 'POST' && path === '/api/favorites') return favoritesSet(env, user, body);
       if (m === 'POST' && path === '/api/live/create') return liveCreate(env, user, body);
       if (m === 'POST' && path === '/api/auth/password') return changePassword(request, env, user, body);
-      if (path.startsWith('/api/quiz/') || path === '/api/leaderboard') {
+      if (path.startsWith('/api/quiz/') || path === '/api/leaderboard' || path === '/api/exam/history') {
         if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
         if (m === 'POST' && path === '/api/quiz/result') return quizResult(env, user, body);
         if (m === 'GET' && path === '/api/quiz/summary') return quizSummary(request, env, user);
+        if (m === 'GET' && path === '/api/exam/history') return examHistory(request, env, user);
         if (m === 'GET' && path === '/api/leaderboard') return leaderboard(request, env, user);
       }
       if (m === 'GET' || m === 'POST') {

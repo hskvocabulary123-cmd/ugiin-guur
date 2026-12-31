@@ -2,7 +2,7 @@
 import { json, err } from './util.js';
 import { ubDate } from './cards.js';
 
-export const QUIZ_TYPES = ['mc', 'match', 'puzzle', 'listen', 'blank', 'timed', 'write', 'trace', 'daily'];
+export const QUIZ_TYPES = ['mc', 'match', 'puzzle', 'listen', 'blank', 'timed', 'write', 'trace', 'daily', 'exam'];
 const DAILY_BONUS = 20;
 
 async function ownLearner(env, user, id) {
@@ -41,6 +41,14 @@ export async function quizResult(env, user, body) {
       ON CONFLICT(learner_id, date) DO UPDATE SET points = points + ?3`).bind(l.id, today, points),
   ]);
   return json({ ok: true, stars, points, achievements: await achievementsOf(env, l.id) });
+}
+
+// GET /api/exam/history?learner_id= — загвар шалгалтын сүүлийн 10 дүн (level: '1-1' бүтэн, '1-1L' сонсох, '1-1R' унших)
+export async function examHistory(request, env, user) {
+  const l = await ownLearner(env, user, new URL(request.url).searchParams.get('learner_id'));
+  if (!l) return err('learner', 404);
+  const r = await env.DB.prepare("SELECT level, score, max_score, duration_s, at FROM quiz_results WHERE learner_id = ?1 AND quiz_type = 'exam' ORDER BY at DESC, id DESC LIMIT 10").bind(l.id).all();
+  return json({ items: r.results });
 }
 
 // Шагналууд: нөхцөлийг өгөгдлөөс шууд тооцно
