@@ -333,6 +333,15 @@ const PLACE_CARD = (ub) => ({
   buttons: LEVEL_BTNS,
 });
 const WHICH_CARD = () => ({ reply: "Нэг товч дарахад л тохирох номыг хэлж өгье 😊\n(эсвэл «1–4», «5–6» гэж бичээрэй)\n\n👉 Та аль нь вэ?", buttons: LEVEL_BTNS });
+const APP_ONLY_CARD = () => ({
+  reply: `Болно оо 👍 Аппыг номгүй, дангаар нь авч болно. Эзэн маань энд бичиж, кодыг тань өгнө.\n\n${promoOn() ? "🎁 Номтой хамт авбал апп ҮНЭГҮЙ\n\n" : ""}👉 Та аль түвшний аппыг авах вэ?`,
+  buttons: [],
+});
+const ABROAD_CARD = () => ({
+  reply: "Гадаад руу шууд хүргэдэггүй 🙏\nКарго эсвэл Монголоос очих хүнээр авах боломжийг эзэн маань энд хариулна.\n\n👉 Та аль хотод байгаа вэ?",
+  buttons: [],
+});
+const BUY = "(?:авъя|авья|авя|авна|авмаар байна|захиалъя|захиалья|захиална|a[vw](?:ya|iya|ie|ii|y|na)|a[vw]maar bai?na|zahialy?a|zahialna)";
 const APP_CARD = () => ({
   reply: `📱 Номын үгсийг утсаараа цээжлэх апп: дуудлага сонсоно, флэш карт, тоглоомоор давтана.\n\n${promoOn() ? "🎁 Номтой хамт ҮНЭГҮЙ\n" : ""}👀 50 үгийг кодгүй үзээрэй: ${META.APP}\n\n👉 Та аль түвшинд сурч байна вэ?`,
   buttons: LEVEL_BTNS,
@@ -345,6 +354,10 @@ function quickFlow(text, lastBot) {
   if (t === "дөнгөж эхэлсэн") return levelCard("b1", true);
   if (t.length <= 90 && /дөнгөж|анхан|анхлан|эхлэн|эхэлж|dungu?j|dongoj|anhan|anhlan/.test(t) && /(аль|ямар)( ном)? ?(нь|ном)|(ali|ymar|yamar)( nom)? ?(ni|n|nom)\b/.test(t) &&
     !/хүргэ|апп|бичиг|захиал|pdf|hurge|\bapp|bichig|zahial/.test(t)) return levelCard("b1", true);
+  // Худалдан авах гэж байгаа хүнд үнэ, холбоосыг шууд өгнө.
+  if (new RegExp(`^(ном|nom|нэг ном|neg nom) ?${BUY}$`).test(t)) return String(lastBot || "").includes("❌") ? ORDER_CARD() : { reply: withLink(allBlock()), buttons: LEVEL_BTNS };
+  if (t.length <= 70 && /апп|\bapp/.test(t) && /номгүй|дангаар|nomgui|nomguigeer|dangaar/.test(t)) return APP_ONLY_CARD();
+  if (t.length <= 90 && /хятадад|хятад руу|гадаад|солонгос|бээжин|h[yi]a?tadad|h[yi]a?tad ruu|gadaad|solongos|beejin/.test(t) && /хүргэ|явуул|илгээ|hurge|yvuul|yavuul|ywuul|yawuul|ilgee/.test(t)) return ABROAD_CARD();
   if (t === "ажлын орчуулга") return levelCard("work");
   if (t === "бизнес") return bookCard("biz");
   if (t === "уул уурхай") return bookCard("mine");
@@ -356,7 +369,7 @@ function quickFlow(text, lastBot) {
   if (/^(би аль түвшний ном авах вэ\? яаж сонгох вэ\?|аль ном надад тохирох вэ\??)$/.test(t)) return WHICH_CARD();
   if (/^(номтой хамт ирдэг үнэгүй сурах апп гэж юу вэ|сурах апп гэж юу вэ\??$)/.test(t)) return APP_CARD();
   // Зөвхөн түвшин: өөр зүйл ярьж байсан бол (захиалга г.м.) AI-д үлдээнэ.
-  const lv = t.match(/^(hsk|хск)? ?([1-9])(?: ?- ?([1-9]))?$/);
+  const lv = t.replace(new RegExp(` ?${BUY}$`), "").match(/^(hsk|хск)? ?([1-9])(?: ?[- ] ?([1-9]))?$/);
   if (lv && (lv[1] || lv[3]) && (!lastBot || LEVEL_BTNS.includes(String(text).trim()) || /түвшин|аль ном|аль нь|tuvshin|tuwshin|1–4|1-4/i.test(lastBot))) {
     const a = +lv[2], b = +(lv[3] || lv[2]);
     if (b < a) return null;
@@ -1021,7 +1034,7 @@ function dmGate(env, sender) {
 function finishReply(o) {
   let reply = tidyAsk(addPromo(o.reply));
   const one = reply.includes("❌") && Object.keys(SAMPLE_TAG).find((id) => reply.includes(`${PROMO.BOOKS[id].icon} ${PROMO.BOOKS[id].name} ном + 📱`));
-  if (one && /👉[^\n]*аль түвшин[^\n]*$/.test(reply)) return { reply: reply.replace(/👉[^\n]*$/, ASK_SAMPLE), buttons: buttonsFor(one) };
+  if (one && /👉[^\n]*(аль түвшин|дөнгөж эхэл|эхлэн сур)[^\n]*$/.test(reply)) return { reply: reply.replace(/👉[^\n]*$/, ASK_SAMPLE), buttons: buttonsFor(one) };
   return { reply, buttons: reply.includes("аль түвшинд сурч") ? LEVEL_BTNS : o.buttons };
 }
 
