@@ -12,7 +12,7 @@ const EX_LET = 'ABCDEF';
 const EX = { on: false, tok: null, papers: new Map(), clips: null };
 // Нүүр, тоглоомын хуудсан дахь «Шалгалтын бэлтгэл» мөрүүд
 const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK загвар шалгалт', desc: 'Сонсох, унших хэсэг, цагтай. HSK 1–4' }];
-const prepRows = () => (hasApp() && S.learner ? `<h2>Шалгалтын бэлтгэл</h2>${PREP.map((x) => `<a class="card favrow" href="${x.href}"><span class="fr-h">${x.ico}</span><span class="fr-t"><b>${x.name}</b><small>${x.desc}</small></span><span class="arr">›</span></a>`).join('')}` : '');
+const prepRows = () => (hasApp() && S.learner ? `<h2>Шалгалтын бэлтгэл</h2>${PREP.map((x) => `<a class="card favrow" href="${x.href}"><span class="fr-h">${x.ico}</span><span class="fr-t"><b>${x.name}</b><small>${x.desc}</small></span><span class="arr">›</span></a>`).join('')}${planRow()}` : '');
 
 const exKey = () => 'ug_exam_' + S.learner.id;
 const exLoad = () => { try { return JSON.parse(localStorage[exKey()] || '{}'); } catch { return {}; } };

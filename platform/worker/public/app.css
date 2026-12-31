@@ -368,3 +368,15 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .expt{margin-bottom:12px}.expt>div:first-child{display:flex;justify-content:space-between;margin-bottom:4px}.expt .bar{margin:0}.expt .lo{color:var(--red)}
 .exw summary{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:32px}.exw summary .zh{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.exw .btn.sm{margin:10px 0 0}.exan{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.exok{color:var(--g);font-weight:700}
 .exc .row{margin-top:8px}.exc .row .btn{padding-left:8px;padding-right:8px;font-size:15px}.exb:has(em){padding-right:44px}
+
+/* ---- Шалгалтын төлөвлөгөө (plan.js) ---- */
+.chips.wrap{flex-wrap:wrap}.pl-q{display:block;margin-top:14px}
+.pl-ds{display:grid;gap:8px;margin:12px 0}.pl-d{display:grid;grid-template-columns:1fr auto 74px;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pl-d.on{border-color:var(--g);background:var(--g2)}.pl-d b,.pl-d small{display:block}.pl-d small{color:var(--mut);font-size:12px}.pl-n{text-align:right}
+.pl-t{font-style:normal;font-size:12px;font-weight:700;text-align:center;padding:4px 6px;border-radius:8px;background:#dff3e8;color:#1f6b49}.pl-t.m{background:#e3edfb;color:#24569c}.pl-t.h{background:#fdeed2;color:#8a5600}.pl-t.x{background:#fde1de;color:#a3281c}
+.pl-big{display:flex;justify-content:center;gap:36px}.pl-big b{display:block;font-size:44px;line-height:1.1;color:var(--g)}.pl-big span{color:var(--mut);font-size:14px}.pl-top .bar{margin:14px 0 4px}
+.pl-slow{border:2px solid #e7a33c}.pl-tl{list-style:none;margin:0;padding:0}.pl-tl li{position:relative;padding:0 0 18px 26px}.pl-tl li:last-child{padding-bottom:0}
+.pl-tl li::before{content:'';position:absolute;left:3px;top:5px;width:12px;height:12px;border-radius:50%;border:3px solid var(--g);background:var(--card);box-sizing:border-box}.pl-tl li:not(:last-child)::after{content:'';position:absolute;left:8px;top:20px;bottom:-3px;width:2px;background:var(--line)}
+.pl-tl .ok::before,.pl-tl .end::before{background:var(--g)}.pl-tl time{color:var(--mut);font-size:13px}.pl-tl b,.pl-tl small{display:block}.pl-tl small{color:var(--mut)}
+@media (prefers-color-scheme:dark){.pl-t{background:#1d3d2e;color:#8fe0b6}.pl-t.m{background:#1f3350;color:#a9c9f7}.pl-t.h{background:#46340f;color:#f5cd84}.pl-t.x{background:#4d211d;color:#ffb3aa}}
+.msg.w{color:#8a5600}@media (prefers-color-scheme:dark){.msg.w{color:#f5cd84}}

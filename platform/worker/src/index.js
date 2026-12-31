@@ -9,7 +9,7 @@ import { json, err, timingSafeEqual, readJson } from './util.js';
 import { currentUser, accessOf, register, login, codeLogin, logout, me, addLearner, activate, favoritesGet, favoritesSet, updateLearner, changePassword, setPhoto, getPhoto } from './auth.js';
 import { adminRoute, vocabEdits } from './admin.js';
 import { orderPaid } from './hooks.js';
-import { cardsState, cardsReview, cardsMissed } from './cards.js';
+import { cardsState, cardsReview, cardsMissed, setPlan } from './cards.js';
 import { quizResult, quizSummary, leaderboard, examHistory } from './games.js';
 import { runBackup, listBackups } from './backup.js';
 import { liveCreate, liveSocket, LiveRoom } from './live.js';
@@ -228,6 +228,10 @@ export default {
         if (m === 'GET' && path === '/api/quiz/summary') return quizSummary(request, env, user);
         if (m === 'GET' && path === '/api/exam/history') return examHistory(request, env, user);
         if (m === 'GET' && path === '/api/leaderboard') return leaderboard(request, env, user);
+      }
+      if (m === 'POST' && path === '/api/plan') {
+        if (user.role !== 'admin' && !(await accessOf(env, user.id)).app) return err('no_access', 403);
+        return setPlan(env, user, body);
       }
       if (m === 'GET' || m === 'POST') {
         if (path === '/api/cards/state' || path === '/api/cards/review' || path === '/api/cards/missed') {

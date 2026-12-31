@@ -51,10 +51,11 @@ export async function cardsState(request, env, user) {
   if (!l) return err('learner', 404);
   const today = ubDate();
   const weekAgo = ubDate(Date.now() - 6 * 86400e3);
-  const [prog, week, streak] = await Promise.all([
+  const [prog, week, streak, plan] = await Promise.all([
     env.DB.prepare('SELECT vocab_id, due_at, interval_days FROM flashcard_progress WHERE learner_id = ?1 AND card_type = ?2').bind(l.id, CT).all(),
     env.DB.prepare('SELECT date, new_words, reviews, learned, points, goal_met FROM learning_progress WHERE learner_id = ?1 AND date >= ?2 ORDER BY date').bind(l.id, weekAgo).all(),
     streakOf(env, l.id),
+    env.DB.prepare('SELECT v FROM meta WHERE k = ?1').bind('plan:' + l.id).first(),
   ]);
   const now = sqlTime(Date.now());
   const rows = prog.results;
@@ -62,10 +63,25 @@ export async function cardsState(request, env, user) {
   const t = week.results.find((x) => x.date === today) || { date: today, new_words: 0, reviews: 0, learned: 0, points: 0, goal_met: 0 };
   const total = await env.DB.prepare('SELECT COALESCE(SUM(points),0) AS p FROM learning_progress WHERE learner_id = ?1').bind(l.id).first();
   return json({
-    today: t, goal: l.daily_goal, streak, week: week.results, points_total: total.p,
+    plan: plan ? JSON.parse(plan.v) : null, today: t, goal: l.daily_goal, streak, week: week.results, points_total: total.p,
     due: due.slice(0, 300).map((r) => r.vocab_id), due_count: due.length,
     seen: rows.map((r) => r.vocab_id), learned_total: rows.filter((r) => r.interval_days >= LEARNED_DAYS).length,
   });
+}
+
+// POST /api/plan {learner_id, plan: {lv, from, date, at} | null, goal?}: шалгалтын төлөвлөгөө (meta 'plan:<learner>') + өдрийн зорилго
+export async function setPlan(env, user, body) {
+  const l = await ownLearner(env, user, body.learner_id);
+  if (!l) return err('learner', 404);
+  const k = 'plan:' + l.id, p = body.plan;
+  if (p === null) { await env.DB.prepare('DELETE FROM meta WHERE k = ?1').bind(k).run(); return json({ ok: true }); }
+  const lv = +(p && p.lv), from = +(p && p.from), goal = +body.goal;
+  if (!Number.isInteger(lv) || !Number.isInteger(from) || from < 1 || lv > 6 || from > lv || !/^20\d\d-\d\d-\d\d$/.test(p.date) || !(Date.parse(p.date) > Date.now() - 86400e3) || !/^20\d\d-\d\d-\d\d$/.test(p.at) || !Number.isInteger(goal) || goal < 5 || goal > 100) return err('plan');
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO meta(k, v) VALUES(?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, JSON.stringify({ lv: String(lv), from: String(from), date: p.date, at: p.at })),
+    env.DB.prepare('UPDATE learners SET daily_goal = ?2 WHERE id = ?1').bind(l.id, goal),
+  ]);
+  return json({ ok: true });
 }
 
 // POST /api/cards/review {learner_id, results:[{vocab_id, grade}]}

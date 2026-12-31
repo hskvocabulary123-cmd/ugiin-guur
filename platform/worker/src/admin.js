@@ -39,6 +39,7 @@ export async function adminRoute(request, env, path, actor, body) {
     if (u.role === 'admin' || uid === actor.id) return err('cannot_delete_admin', 409);
     const L = 'SELECT id FROM learners WHERE user_id = ?1';
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM meta WHERE k IN (SELECT 'plan:' || id FROM learners WHERE user_id = ?1)").bind(uid),
       env.DB.prepare(`DELETE FROM favorites WHERE learner_id IN (${L})`).bind(uid),
       env.DB.prepare(`DELETE FROM flashcard_progress WHERE learner_id IN (${L})`).bind(uid),
       env.DB.prepare(`DELETE FROM quiz_results WHERE learner_id IN (${L})`).bind(uid),

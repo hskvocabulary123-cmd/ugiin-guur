@@ -574,7 +574,7 @@ function bindMe() {
         ${l.photo_v ? '<button type="button" class="btn sm ghost" id="ePhDel">Зураг устгах</button>' : ''}</div>
       <p class="small" style="margin:4px 0 0">Зураг «Шилдэг» жагсаалтад бусдад харагдана. Нүүрээ харуулахыг хүсэхгүй бол аватар сонгоорой.</p>
       <label>Аватар <small>(зураггүй үед)</small></label>${avGrid(l.avatar)}
-      <label>Өдрийн зорилго (шинэ үг)</label><select id="eG">${[5, 10, 15, 20, 30, 50].map((n) => `<option ${n === l.daily_goal ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <label>Өдрийн зорилго (шинэ үг)</label><select id="eG">${[...new Set([5, 10, 15, 20, 30, 50, l.daily_goal])].sort((a, b) => a - b).map((n) => `<option ${n === l.daily_goal ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <button class="btn">Хадгалах</button></form>`;
     let av = l.avatar || UG_AV[0];
     document.querySelectorAll('[data-av]').forEach((x) => (x.onclick = () => { av = x.dataset.av; document.querySelectorAll('[data-av]').forEach((y) => y.classList.toggle('on', y === x)); }));
@@ -630,7 +630,7 @@ async function render() {
   const nav = $('#nav');
   if (r !== 'live') liveStop();
   examStop();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -648,6 +648,7 @@ async function render() {
   if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc', qs.get('src') === 'fav');
   if (r === 'live') return viewLive(parts);
   if (r === 'exam') return viewExam(parts);
+  if (r === 'plan') return viewPlan();
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');

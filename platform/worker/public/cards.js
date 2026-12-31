@@ -37,6 +37,7 @@ async function refreshToday() {
   const say = document.getElementById('mcSay'); if (say) say.textContent = mascotLine(0);
   const tmp = document.createElement('div'); tmp.innerHTML = homeToday();
   el.replaceWith(...tmp.children);
+  planRefresh();
   const lv = document.getElementById('lvls'); if (lv) lv.innerHTML = levelTiles();
 }
 
@@ -64,6 +65,7 @@ async function viewCards() {
     <button class="btn" id="go">${c.due_count || left ? `▶ Эхлэх (${Math.min(c.due_count, 30)} давтах + ${left} шинэ)` : '➕ 5 нэмэлт шинэ үг'}</button>
     ${c.due_count || left ? '<button class="btn ghost" id="go5">➕ Зөвхөн 5 шинэ үг</button>' : ''}
   </div>
+  ${planRow()}
   ${favRow()}
   ${weekChart(c)}
   <p class="small">«Мэднэ» гэвэл үг улам урт хугацааны дараа дахин гарна (1 → 3 → 7 → … хоног). «Мэдэхгүй» гэвэл 10 минутын дараа дахин гарна. 7+ хоногийн зайтай болсон үгийг «сурсан» гэж тооцно.</p>`;
