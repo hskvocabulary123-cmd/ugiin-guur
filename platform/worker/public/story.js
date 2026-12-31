@@ -2,7 +2,7 @@
 // Түүх: { ico,t,p,m, l:[{t:[хэрчсэн үг…],p,m}], g:{үг:[пиньинь,утга,vocab id|0]}, q:[{z,m,o:[[ханз,пиньинь]],k}] }
 'use strict';
 const ST = { idx: new Map(), d: null, id: '', i: 0, tok: null, py: true, mn: false, lv: null };
-const ST_LV = ['1', '2', '3', '4'];
+const ST_LV = ['1', '2', '3', '4', '5', '6'];
 const stKey = () => 'ug_story_' + S.learner.id;
 const stDone = () => { try { return JSON.parse(localStorage[stKey()] || '{}'); } catch { return {}; } };
 const stBtn = () => { const b = $('#stPlay'); if (b) b.textContent = ST.tok ? '⏸ Зогсоох' : ST.i > 0 ? '▶ Үргэлжлүүлж сонсох' : '▶ Бүгдийг сонсох'; };
@@ -14,12 +14,12 @@ async function viewStory(parts) {
   storyStop();
   if (!hasApp() || !S.learner) { app().innerHTML = `<h1>📖 Богино түүх</h1>${lockBanner()}`; return; }
   const open = ST_LV.filter(lvOpen);
-  if (!open.length) { app().innerHTML = '<h1>📖 Богино түүх</h1><div class="empty">Түүхүүд HSK 1–4 түвшний үгээр бичигдсэн. HSK 1–4 номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
+  if (!open.length) { app().innerHTML = '<h1>📖 Богино түүх</h1><div class="empty">Түүхүүд HSK 1–6 түвшний үгээр бичигдсэн. HSK 1–4 эсвэл HSK 5–6 номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = location.hash;
   try {
-    const m = /^([1-4])-(\d+)$/.exec(parts[1] || '');
-    if (m && open.includes(m[1])) { const d = await api(`/exam/${m[1]}-s${m[2]}.json?v=1`); if (location.hash === here) stRead(d, m[1], +m[2]); return; }
-    for (const l of open) if (!ST.idx.has(l)) ST.idx.set(l, (await api(`/exam/${l}-s0.json?v=1`)).s);
+    const m = /^([1-6])-(\d+)$/.exec(parts[1] || '');
+    if (m && open.includes(m[1])) { const d = await api(`/exam/${m[1]}-s${m[2]}.json?v=2`); if (location.hash === here) stRead(d, m[1], +m[2]); return; }
+    for (const l of open) if (!ST.idx.has(l)) ST.idx.set(l, (await api(`/exam/${l}-s0.json?v=2`)).s);
   } catch (e) { if (location.hash !== here) return; app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = () => viewStory(parts); return; }
   if (location.hash !== here) return;
   if (!open.includes(ST.lv)) ST.lv = open.includes(fcLv()) ? fcLv() : open[0];

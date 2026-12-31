@@ -2,20 +2,21 @@
 // Бүлэг: { id:'757-1462', t:'товч ялгаа', w:[{h,i,p,e,z:[ханз,пиньинь],m}], q:[[ [өгүүлбэр（）,пиньинь], орчуулга, зөв, [сонголтууд] ]] }
 'use strict';
 const CF = { d: new Map(), lv: null, qs: [], i: 0, ok: 0, wrong: [], key: '' };
-const CF_LV = ['1', '2', '3', '4', '5'];
+const CF_LV = ['1', '2', '3', '4', '5', '6'];
 const cfKey = () => 'ug_confus_' + S.learner.id;
 const cfDone = () => { try { return JSON.parse(localStorage[cfKey()] || '{}'); } catch { return {}; } };
 async function cfLoad(lv) {
-  if (!CF.d.has(lv)) CF.d.set(lv, (await api(`/exam/${lv}-c1.json?v=1`)).g.map((g) => ({ ...g, lv })));
+  if (!CF.d.has(lv)) CF.d.set(lv, (await api(`/exam/${lv}-c1.json?v=2`)).g.map((g) => ({ ...g, lv })));
   return CF.d.get(lv);
 }
 const cfAll = async () => (await Promise.all(CF_LV.filter(lvOpen).map(cfLoad))).flat();
+const cfNorm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '').normalize('NFC');
 const cfSay = (z) => `<button class="ibtn" data-say="${esc(z)}" aria-label="Сонсох">🔊</button>`;
 
 async function viewConfus(parts, qs) {
   if (!hasApp() || !S.learner) { app().innerHTML = `<h1>🔍 Андуурдаг үгс</h1>${lockBanner()}`; return; }
   const open = CF_LV.filter(lvOpen);
-  if (!open.length) { app().innerHTML = '<h1>🔍 Андуурдаг үгс</h1><div class="empty">Энэ хэсэг HSK 1–5 түвшний үгтэй. Номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
+  if (!open.length) { app().innerHTML = '<h1>🔍 Андуурдаг үгс</h1><div class="empty">Энэ хэсэг HSK 1–6 түвшний үгтэй. Номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
   let all; try { all = await cfAll(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = () => viewConfus(parts, qs); return; }
   if (route().parts[0] !== 'confus') return;
@@ -28,7 +29,10 @@ async function viewConfus(parts, qs) {
   <div class="chips">${open.map((l) => `<button class="chip ${CF.lv === l ? 'on' : ''}" data-cfl="${l}">HSK ${l}</button>`).join('')}</div>
   <a class="card favrow big" href="#/confus/mix"><span class="fr-h">🎯</span><span class="fr-t"><b>Холимог дасгал</b><small>HSK ${CF.lv}-ийн хосуудаас 10 асуулт</small></span><span class="arr">›</span></a>
   <p class="small">Бүрэн зөв хийсэн: ${n} / ${list.length}</p>
-  ${list.map((x) => `<a class="card cfr" href="#/confus/${x.id}"><span class="cf-w zh">${x.w.map((w) => esc(w.h)).join('<i>·</i>')}</span><small>${esc(x.t)}</small>${done[x.id] != null ? `<em class="${done[x.id] === 100 ? 'ok' : ''}">${done[x.id] === 100 ? '✓' : done[x.id] + '%'}</em>` : ''}</a>`).join('')}`;
+  <input type="search" id="cfS" placeholder="Үг хайх: ханз, пиньинь, монгол" aria-label="Андуурдаг үг хайх" autocomplete="off" autocapitalize="off"><div id="cfL"></div>`;
+  const row = (x) => `<a class="card cfr" href="#/confus/${x.id}"><span class="cf-w zh">${x.w.map((w) => esc(w.h)).join('<i>·</i>')}</span><small>${esc(x.t)}</small>${done[x.id] != null ? `<em class="${done[x.id] === 100 ? 'ok' : ''}">${done[x.id] === 100 ? '✓' : done[x.id] + '%'}</em>` : ''}</a>`;
+  const show = () => { const k = cfNorm($('#cfS').value.trim()), r = k ? all.filter((x) => x.w.some((w) => cfNorm(w.h + ' ' + w.p + ' ' + w.p.replace(/[\s’']/g, '') + ' ' + w.e).includes(k)) || cfNorm(x.t).includes(k)) : list; $('#cfL').innerHTML = r.map(row).join('') || '<div class="empty">Ийм үг алга. Өөр үгээр хайж үзээрэй.</div>'; };
+  $('#cfS').oninput = show; show();
   document.querySelectorAll('[data-cfl]').forEach((b) => (b.onclick = () => { CF.lv = b.dataset.cfl; viewConfus(['confus'], qs); }));
 }
 function cfGroup(g, all) {

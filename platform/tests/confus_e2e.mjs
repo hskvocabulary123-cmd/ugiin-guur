@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const { DATA, DARK, W } = process.env, OUT = process.argv[2];
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../worker/public');
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json' };
-const posts = [], hist = []; let levels = ['1', '2', '3', '4', '5'];
+const posts = [], hist = []; let levels = ['1', '2', '3', '4', '5', '6'];
 const srv = http.createServer((q, s) => {
   const u = new URL(q.url, 'http://x'), json = (o, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
   let raw = ''; q.on('data', (d) => (raw += d)); q.on('end', () => {
@@ -38,8 +38,8 @@ const bn = (t) => p.locator('.btn', { hasText: t }).first();
 
 
 p.setDefaultTimeout(8000); const go = async (u, sel) => { await p.goto(B + '/#/' + u); await p.waitForSelector(sel); };
-await go('games', 'a[href="#/confus"]'); await p.click('a[href="#/confus"]'); await p.waitForSelector('.cfr'); check('hub at level 1', (await p.locator('.cfr').count()) === 12); await wide('hub'); await shot('01-hub');
-await p.click('[data-cfl="4"]'); await p.waitForSelector('a[href="#/confus/757-1462"]'); await p.click('a[href="#/confus/757-1462"]'); await p.waitForSelector('.cf-c');
+await go('games', 'a[href="#/confus"]'); await p.click('a[href="#/confus"]'); await p.waitForSelector('.cfr'); check('hub at level 1', (await p.locator('.cfr').count()) === 13); await wide('hub'); await shot('01-hub');
+await p.fill('#cfS', 'huifu'); check('search: pinyin without tones, any level', (await p.textContent('#cfL')).includes('恢复')); await p.fill('#cfS', 'zzz'); check('search: nothing found', (await p.locator('#cfL .empty').count()) === 1); await p.fill('#cfS', '恢复'); await wide('search'); await shot('01b-search'); await p.fill('#cfS', ''); await p.click('[data-cfl="4"]'); await p.waitForSelector('a[href="#/confus/757-1462"]'); await p.click('a[href="#/confus/757-1462"]'); await p.waitForSelector('.cf-c');
 check('group: 2 words, explained, linked', (await p.locator('.cf-c').count()) === 2 && (await p.textContent('.cf-t')).includes('理解') && (await p.locator('.cf-ex mark').count()) === 2); await wide('group'); await shot('02-group');
 await p.click('a[href$="/test"]'); await p.waitForSelector('[data-cfo]'); await shot('03-q');
 const pick = async (right) => { const [k, o] = await p.evaluate(() => CF.qs[CF.i].q.slice(2)); await p.click(`[data-cfo="${right ? k : o.find((x) => x !== k)}"]`); };
@@ -51,5 +51,5 @@ await p.click('a[href="#/confus/mix"]'); for (let i = 0; i < 10; i++) { await p.
 await go('word/757', '.cf-in'); check('word page links to its pairs', (await p.locator('.cf-in .cfr').count()) === 1);
 // Бүх бүлэг, бүх асуулт: байрлал, өгөгдөл
 const all = await p.evaluate(async () => { const a = await cfAll(), out = []; for (const g of a) { cfGroup(g, a); const x = document.querySelector('#app'); if (x.scrollWidth > x.clientWidth) out.push(g.id); for (const q of g.q) { CF.qs = [{ g, q }]; CF.i = 0; CF.key = g.id; cfAsk(); if (x.scrollWidth > x.clientWidth) out.push(q[0][0]); if (!q[3].includes(q[2]) || !q[0][0].includes('（）')) out.push('bad ' + q[0][0]); } } return { n: a.length, q: a.reduce((s, g) => s + g.q.length, 0), out }; }); check('every group and question fits', !all.out.length, all.out.join()); console.log(all.n, 'groups', all.q, 'questions');
-levels = ['mine']; await p.goto(B + '/#/'); await p.reload(); await go('confus', '.empty'); check('no HSK level: explains', (await p.textContent('#app')).includes('HSK 1–5'));
+levels = ['mine']; await p.goto(B + '/#/'); await p.reload(); await go('confus', '.empty'); check('no HSK level: explains', (await p.textContent('#app')).includes('HSK 1–6'));
 check('no page errors', !errs.length, errs.join('|')); console.log(ok, 'pass', bad, 'fail'); await br.close(); srv.close();
