@@ -45,7 +45,7 @@ const CONFIG = {
   MAX_HISTORY_CHARS: 6000,       // түүхийн нийт дээд урт
   MAX_BODY_BYTES: 20000,         // хүсэлтийн биеийн дээд хэмжээ
   TIMEOUT_MS: 25000,             // нэг оролдлогын timeout
-  HEDGE_AFTER_MS: 4000,          // үндсэн model үүнээс удвал нөөц model-оос зэрэг асууж, түрүүлсэн хариуг өгнө (0 = унтраах)
+  HEDGE_AFTER_MS: 2500,          // үндсэн model үүнээс удвал нөөц model-оос зэрэг асууж, түрүүлсэн хариуг өгнө (0 = унтраах)
   MAX_RETRIES: 2,                // түр зуурын алдаанд дахин оролдох дээд тоо
   BACKOFF_BASE_MS: 700,          // exponential backoff: 700ms, 1400ms (+ санамсаргүй)
   MAX_RETRY_WAIT_MS: 4000,       // Google «N секунд хүлээ» гэвэл үүнээс урт бол хүлээхгүй
@@ -684,7 +684,7 @@ const META = {
   APP_ID: "1697906432044357",  // «Үгийн гүүр AI» app: энэ app-аар илгээсэн echo = ботынх
   HISTORY_MESSAGES: 12,       // AI-д өгөх өмнөх мессежийн тоо (inbox-оос тухай бүр уншина)
   HISTORY_DAYS: 7,
-  HISTORY_TIMEOUT_MS: 3000,
+  HISTORY_TIMEOUT_MS: 1500,
   BUTTON_WAIT_MS: 200,        // товч дарсан бол цуглуулж хүлээхгүй
   MAX_EVENTS: 5,              // нэг webhook дуудлагад боловсруулах мессежийн дээд тоо
   MAX_REPLY_CHARS: 1900,      // нэг мессежийн дээд урт (урт бол 2 хэсэгт хуваана)
@@ -694,8 +694,11 @@ const META = {
   AUTOMATION_PREFIXES: ["сайн байна уу! 😊 «үгийн гүүр» hsk 3.0", "сайн байна уу? 😊🎄", "сайн байна уу! 😊 сэтгэгдэл"],   // админ бичих бүрт тухайн хүнд бот 10 минут чимээгүй (сүүлийн мессежээс тоолно)
   BOT_MID_TTL_SEC: 3600,      // ботын илгээсэн мессежийн id-г echo-оос ялгахад хадгалах хугацаа
   // Нэг хүний дараалсан мессежүүдийг цуглуулж НЭГ хариу өгнө (DmGate). env DM_BATCH="false" бол унтарна.
-  BATCH_WAIT_MS: 7000,        // сүүлийн мессежээс хойш хүлээх хугацаа
-  BATCH_MAX_WAIT_MS: 25000,   // эхний мессежээс хойш хамгийн ихдээ хүлээх хугацаа
+  // 2026-12-31 хэрэглэгч «яагаад ийм удаан» гэсэн: 7 сек → 0,8–1,5 сек. Хүлээж/бодож байхад ирсэн мессежийг нийлүүлнэ (superseded).
+  BATCH_WAIT_MS: 1500,        // сүүлийн мессежээс хойш хүлээх хугацаа
+  QUICK_WAIT_MS: 800,         // AI-гүй шууд хариулах бүтэн асуулт («une hed», «1-4»)
+  HELLO_WAIT_MS: 4000,        // зөвхөн мэндэлсэн бол асуултаа бичихийг нь хүлээнэ
+  BATCH_MAX_WAIT_MS: 12000,   // эхний мессежээс хойш хамгийн ихдээ хүлээх хугацаа
   GREETED_MS: 24 * 3600 * 1000, // энэ хугацаанд хариулсан хүнтэй дахин мэндлэхгүй; дараа нь төлөв устана
   MAX_MIDS: 50,               // давхардал шалгахад хүн бүрт хадгалах мессежийн id-ийн тоо
   ECHO_WAIT_MS: 2500,         // echo ирэхэд ботын mid хадгалагдаж амжаагүй байж болох тул хүлээх
@@ -944,6 +947,15 @@ async function answerDm(env, channel, text, instruction, history = []) {
 // дараалан бичих үед AI мессеж бүрт тусдаа хариулж байсан. Durable Object нь хүн бүрт ганц тул
 // зэрэг ирсэн хүсэлтэд ч давхардал гарахгүй (KV үүнийг баталж чадахгүй).
 // Мессежийн текстийг зөвхөн хариулах хүртэл хэдэн секунд хадгална; дараа нь id, цаг л үлдэнэ.
+// Сүүлийн мессежээс хойш хэр хүлээх вэ
+function waitFor(pending) {
+  const all = pending.filter(Boolean).join("\n"), last = pending[pending.length - 1] || "";
+  if (/^[^\p{L}]*(сайн\s*(байна|бна|бн)?\s*(уу|у)|сайн|мэнд|sain\s*(baina|bna|bn)?\s*(uu|u)?|sn\s*bnu+|hi|hello|hey|你好|您好)[^\p{L}]*$/iu.test(all)) return META.HELLO_WAIT_MS;
+  return last && (quickFlow(last, null) || quickPrice(last)) ? META.QUICK_WAIT_MS : META.BATCH_WAIT_MS;
+}
+// Өмнөх яриа хамаарахгүй хариу (түвшний товч, үнийн асуулт): түүх уншихгүй, шууд илгээнэ.
+const standalone = (t) => LEVEL_BTNS.includes(t) || /^(🛒|🚚|🏙|🚌|💼|⛏️|🏗️)/u.test(t) && !!quickFlow(t, null) || !quickFlow(t, null) && !!quickPrice(t);
+
 export class DmGate extends DurableObject {
   async load() {
     return (await this.ctx.storage.get("s")) || { mids: [], sent: [], pending: [], first: 0, last: 0, pausedUntil: 0 };
@@ -976,7 +988,7 @@ export class DmGate extends DurableObject {
     s.sender = sender;
     s.channel = channel;
     await this.save(s);
-    await this.ctx.storage.setAlarm(Math.max(now, Math.min(now + (isButton ? META.BUTTON_WAIT_MS : META.BATCH_WAIT_MS), s.first + META.BATCH_MAX_WAIT_MS)));
+    await this.ctx.storage.setAlarm(Math.max(now, Math.min(now + (isButton ? META.BUTTON_WAIT_MS : waitFor(s.pending)), s.first + META.BATCH_MAX_WAIT_MS)));
     return true;
   }
 
@@ -987,6 +999,14 @@ export class DmGate extends DurableObject {
     if (sec) s.pending = [];
     await this.save(s);
   }
+  // Танихгүй echo ирлээ (админ байж магадгүй): шалгаж дуустал хариу илгээхгүй.
+  async hold(ms) {
+    const s = await this.load();
+    s.holdUntil = Date.now() + ms;
+    await this.save(s);
+  }
+  async held() { return Math.max(0, ((await this.load()).holdUntil || 0) - Date.now()); }
+
   async isPaused() { return (await this.load()).pausedUntil > Date.now(); }
 
   // Ботын илгээсэн текстийн hash: echo буцаж ирэхэд админы мессежээс ялгана.
@@ -1016,7 +1036,16 @@ export class DmGate extends DurableObject {
     s.pending = [];
     await this.save(s);
     try {
-      if (await answerAndSendDm(this.env, s.channel, s.sender, texts, greeted)) await this.markReplied();
+      // AI бодож байхад шинэ мессеж ирвэл энэ хариуг илгээхгүй, бүгдийг нийлүүлж НЭГ хариу өгнө.
+      const superseded = async () => {
+        const cur = await this.load();
+        if (!cur.pending.length || Date.now() - s.first >= META.BATCH_MAX_WAIT_MS) return false;
+        cur.pending = [...texts, ...cur.pending];
+        cur.first = s.first;
+        await this.save(cur);
+        return true;
+      };
+      if (await answerAndSendDm(this.env, s.channel, s.sender, texts, greeted, superseded)) await this.markReplied();
     } catch (e) {
       console.log(JSON.stringify({ evt: "dm_batch_error", name: e && e.name }));
     }
@@ -1050,7 +1079,7 @@ function firstReply(reply) {
 }
 
 // texts: нэг хүний дараалсан мессежүүд. Нэг хариу илгээнэ. Илгээсэн бол true.
-async function answerAndSendDm(env, channel, sender, texts, greeted) {
+async function answerAndSendDm(env, channel, sender, texts, greeted, superseded) {
   if (await isPaused(env, sender)) {   // админ энэ хүнтэй ярьж байна
     console.log(JSON.stringify({ evt: "dm_paused", channel }));
     return false;
@@ -1063,8 +1092,18 @@ async function answerAndSendDm(env, channel, sender, texts, greeted) {
     console.log(JSON.stringify({ evt: "dm_first_greeting", channel, reason: "no_text", ok }));
     return ok;
   }
-  const history = await fetchHistory(env, channel, sender, texts);
+  const alone = standalone(question.trim());
+  // «Бичиж байна…» заагч (Meta sender_action): AI бодож байхыг хүнд харуулна. Амжилтгүй бол хамаагүй.
+  if (!alone) graphPost(env, "me/messages", { recipient: { id: sender }, sender_action: "typing_on" }, "typing_error").catch(() => {});
+  const history = alone ? [] : await fetchHistory(env, channel, sender, texts);
+  const histMs = Date.now() - t0;
   const a = await answerDm(env, channel, question, greeted ? DM_INSTRUCTION + FOLLOWUP_INSTRUCTION : DM_INSTRUCTION, history);
+  const gate = dmGate(env, sender), held = gate ? await gate.held() : 0;
+  if (held) await new Promise((r) => setTimeout(r, held + 200));   // админ бичсэн эсэх тодортол
+  if (superseded && (await superseded())) {
+    console.log(JSON.stringify({ evt: "dm_merged_with_newer", channel }));
+    return false;
+  }
   if (!a.ok) {
     // Gemini ажиллахгүй үед хариу илгээхгүй: мессеж inbox-д үлдэж, эзэн өөрөө хариулна.
     console.log(JSON.stringify({ evt: "dm_ai_error", channel, code: a.err && a.err.code, ms: Date.now() - t0 }));
@@ -1082,7 +1121,7 @@ async function answerAndSendDm(env, channel, sender, texts, greeted) {
   const reply = greeted ? a.reply : firstReply(a.reply);
   const parts = splitReply(reply, META.MAX_REPLY_CHARS);
   for (let i = 0; i < parts.length; i++) if (await sendMetaText(env, { id: sender }, parts[i], i === parts.length - 1 ? a.buttons : null)) sent++;
-  console.log(JSON.stringify({ evt: "dm_ok", channel, model: a.model, msgs: texts.length, hist: history.length, btn: (a.buttons || []).length, parts: sent, ms: Date.now() - t0 }));
+  console.log(JSON.stringify({ evt: "dm_ok", channel, model: a.model, msgs: texts.length, hist: history.length, btn: (a.buttons || []).length, parts: sent, histMs, ms: Date.now() - t0 }));
   return sent > 0;
 }
 
@@ -1105,6 +1144,8 @@ async function handleEcho(env, ev, msg, channel) {
     return;
   }        // манай бот (Messenger)
   if (await isBotEcho(env, user, msg)) return;
+  const gate = dmGate(env, user);
+  if (gate) await gate.hold(META.ECHO_WAIT_MS + 500);
   await new Promise((r) => setTimeout(r, META.ECHO_WAIT_MS));          // Send API хариу хадгалагдаж амжаагүй байж болно
   if (await isBotEcho(env, user, msg)) return;
   await setPause(env, user, META.HUMAN_PAUSE_SEC);

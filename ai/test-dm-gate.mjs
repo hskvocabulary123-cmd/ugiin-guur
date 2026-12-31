@@ -1,12 +1,14 @@
 import http from 'http'; import crypto from 'crypto'; import {spawn} from 'child_process';
-let hist={}, badBtn=false, sends=[], gem=[], gemText='Хариу', gemDelay=300, slowMain=false, failFb=false;
+let typing=0, hist={}, badBtn=false, sends=[], gem=[], gemText='Хариу', gemDelay=300, slowMain=false, failFb=false;
 http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{const j=b?JSON.parse(b):{};
  if(q.url.includes('generateContent')){gem.push(j);const slow=slowMain&&q.url.includes('3.5-flash-lite');await new Promise(z=>setTimeout(z,slow?12000:gemDelay));if(failFb&&q.url.includes('3.1-flash-lite')){r.statusCode=503;return r.end('{}')}r.setHeader('content-type','application/json');r.end(JSON.stringify({candidates:[{content:{parts:[{text:gemText}]},finishReason:'STOP'}]}));}
  else if(q.url.includes('/conversations')){const u=new URL(q.url,'http://x').searchParams.get('user_id');r.setHeader('content-type','application/json');if(!hist[u]){r.statusCode=400;return r.end('{"error":{"code":3}}')}r.end(JSON.stringify({data:[{messages:{data:hist[u].map(([w,m],i)=>({message:m,from:{id:w==='u'?u:'PAGE'},created_time:new Date(Date.now()-i*1000-1000).toISOString()}))}}]}));}
  else if(badBtn&&j.message?.quick_replies){r.statusCode=400;r.end('{}')}
+ else if(j.sender_action){typing++;r.end('{}')}
  else{sends.push(j);r.setHeader('content-type','application/json');r.end(JSON.stringify({recipient_id:j.recipient?.id,message_id:'b'+sends.length}));}})}).listen(9911);
 const S='s'.repeat(32), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const post=(ev)=>{const b=JSON.stringify({object:'instagram',entry:[{id:'PAGE',messaging:[ev]}]});return fetch('http://127.0.0.1:8799/meta/webhook',{method:'POST',body:b,headers:{'X-Hub-Signature-256':'sha256='+crypto.createHmac('sha256',S).update(b).digest('hex')}}).then(r=>r.status)};
+const of0=u=>sends.filter(x=>x.recipient.id===u).length;
 let n=0; const msg=(u,t,mid)=>post({sender:{id:u},recipient:{id:'PAGE'},message:{mid:mid||'m'+(++n),text:t}});
 const echo=(u,t)=>post({sender:{id:'PAGE'},recipient:{id:u},message:{mid:'e'+(++n),is_echo:true,text:t}});
 let bad=0; const ok=(c,l)=>{console.log(c?'PASS':'FAIL',l);if(!c)bad++}; const reset=()=>{sends=[];gem=[]};
@@ -19,11 +21,14 @@ await msg('A','hurgelt hed we'); await sleep(8500); ok(sends.length===1&&JSON.st
 reset(); gemText='[NO_REPLY]'; await msg('A','zugeere'); await sleep(8500); ok(gem.length===1&&sends.length===0,'талархал → чимээгүй'); gemText='Хариу';
 reset(); await msg('B','sain uu'); await sleep(800); await echo('B','Admin bn, bi hariulya'); await sleep(9500); ok(sends.length===0,'админ бичвэл бот чимээгүй');
 await msg('B','бот'); await sleep(8500); ok(sends.length===1,'«бот» гэхэд сэргэнэ');
-reset(); await msg('C','aaa'); await sleep(7600); gemDelay=2500; await sleep(0); await msg('D','q1'); await sleep(8000); await msg('D','q2'); await sleep(11500); gemDelay=300; ok(sends.filter(x=>x.recipient.id==='D').length===2,'AI бодож байхад ирсэн шинэ мессеж алдагдахгүй'); 
+reset(); gemDelay=2500; await msg('D','q1'); await sleep(2800); await msg('D','q2'); await sleep(6500); gemDelay=300; ok(of0('D')===1&&JSON.stringify(gem.at(-1).contents).includes('q1\\nq2'),'AI бодож байхад ирсэн мессеж нийлж → 1 хариу: '+of0('D'));
+reset(); let tt=Date.now(); await msg('S1','une hed we'); while(!of0('S1')&&Date.now()-tt<9000)await sleep(50); const q1=Date.now()-tt; tt=Date.now(); await msg('S2','nom bnuu'); while(!of0('S2')&&Date.now()-tt<9000)await sleep(50); const q2=Date.now()-tt; ok(q1<1800&&q2<3000&&typing>0,'хурд: бэлэн хариу '+q1+' ms, AI '+q2+' ms');
+reset(); await msg('S3','sain bna uu'); await sleep(2500); await msg('S3','une hed we'); await sleep(6000); ok(of0('S3')===1,'мэндчилгээ, дараа нь асуулт → 1 хариу: '+of0('S3'));
+reset(); await msg('S4','nom bnuu'); await sleep(900); await echo('S4','Bi hariulya'); await sleep(6000); ok(of0('S4')===0,'админ зэрэг бичвэл бот чимээгүй');
 reset(); const pb={sender:{id:'E'},recipient:{id:'PAGE'},postback:{mid:'p1',title:'t',payload:'Q:Үнэ?'}}; await Promise.all([post(pb),post(pb)]); await sleep(2500); ok(sends.length===1,'товчны давхар event → 1: '+sends.length);
 ok(/^Сайн байна уу/.test(sends[0].message.text)&&sends[0].message.text.includes('hskvocabulary123-cmd.github.io'),'анхны товч: мэндчилгээ+линк');
 reset(); await post({...pb,postback:{...pb.postback,mid:'p2'}}); await sleep(1500); ok(sends.length===1&&sends[0].message.text.split('github.io').length===2&&!sends[0].message.text.startsWith('Сайн'),'2 дахь товч: үнэ, линк нэг удаа, дахин мэндлэхгүй');
-reset(); for(let i=0;i<8;i++){await msg('F','m'+i);await sleep(4000)} await sleep(9000); ok(sends.length===2,'32 сек тасралтгүй бичихэд 2 хариу: '+sends.length);
+reset(); for(let i=0;i<8;i++){await msg('F','m'+i);await sleep(1000)} await sleep(4000); ok(of0('F')===1,'8 мессеж дараалан → 1 хариу: '+of0('F'));
 // Анхны хариу (зэрэг): мэндчилгээ + холбоос
 const L='hskvocabulary123-cmd.github.io', of=u=>sends.filter(x=>x.recipient.id===u).map(x=>x.message.text);
 reset(); gemText='Үнэ 44,000₮.';
@@ -58,7 +63,7 @@ gemText='Толь:\n[[PRICE mine]]'; await msg('R4','uurhai'); await sleep(8500)
 gem=[]; const [a,ms]=await c({message:'HSK 5 хэд вэ?'}); ok(a.includes('❌ 94,000₮ ➡️ ✅ 51,000₮')&&gem.length===0,'сайтын чат: шууд хариу '+ms+' ms');
 gemText='AI хариу'; const [b]=await c({messages:[{role:'user',content:'uul uurhai'},{role:'assistant',content:'...'},{role:'user',content:'hed we'}]}); ok(b==='AI хариу'&&gem.length===1,'яриа дундах «hed we» AI-д очно');}
 {const c=async(m)=>{const t=Date.now();const j=await (await fetch('http://127.0.0.1:8799/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m})})).json();return [j.reply||'',Date.now()-t,j.usage&&j.usage.model]};
-slowMain=true; gemText='нөөц'; const [a,ms,mo]=await c('аль ном тохирох вэ'); ok(a==='нөөц'&&ms>3800&&ms<6500&&mo==='gemini-3.1-flash-lite','үндсэн AI удвал нөөц AI хариулна: '+ms+' ms');
+slowMain=true; gemText='нөөц'; const [a,ms,mo]=await c('аль ном тохирох вэ'); ok(a==='нөөц'&&ms>2300&&ms<5000&&mo==='gemini-3.1-flash-lite','үндсэн AI удвал нөөц AI хариулна: '+ms+' ms');
 failFb=true; const [b,ms2]=await c('аль ном тохирох вэ?'); ok(b==='нөөц'&&ms2>11000&&ms2<14000,'нөөц AI унавал үндсэн хариуг хүлээнэ: '+ms2+' ms'); slowMain=failFb=false;}
 // Яриаг үргэлжлүүлэх: түүх, товч, бэлэн карт
 {const B=u=>(sends.filter(x=>x.recipient.id===u).at(-1)?.message.quick_replies||[]).map(b=>b.title), last=u=>of(u).at(-1)||'';
