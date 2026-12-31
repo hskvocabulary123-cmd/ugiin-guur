@@ -21,6 +21,8 @@
   };
   const grid = (sz) => `<svg class="sk-grid" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100" stroke="#e9c9c4" stroke-width=".6" stroke-dasharray="2 2" fill="none"/><rect x=".5" y=".5" width="99" height="99" fill="none" stroke="#d9a59d" stroke-width="1"/></svg>`;
 
+  window.UG_HZ = { loadLib, charData, grid, HAN };
+
   // Алхам бүрийн жижиг зураг: өмнөх зурлагууд цэнхэр, шинэ зурлага улаан (харанхуй горимд ч харагдана)
   function steps(d) {
     const T = 'translate(0,900) scale(1,-1)';

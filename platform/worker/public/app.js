@@ -33,12 +33,12 @@ const PRODUCTS = [
   { id: 'build', name: 'Барилга · Зам · Гүүрийн толь', sub: 'Толь бичиг', c: '#5f6f69' },
 ];
 const SHOP = 'https://hskvocabulary123-cmd.github.io/ugiin-guur/';
-const AVATARS = ['🐼', '🐯', '🐰', '🦊', '🐨', '🐸', '🦁', '🐧'];
 // Профайл зураг байвал зураг, үгүй бол амьтны дүрс. x: {id, avatar, photo_v} эсвэл шилдгийн мөр {avatar, photo}
 function avHtml(x, size = 28) {
   const src = x && (x.photo || (x.photo_v ? `/api/photo/${x.id}?v=${x.photo_v}` : null));
   return src ? `<img class="av-img" src="${esc(src)}" alt="" width="${size}" height="${size}" loading="lazy" style="width:${size}px;height:${size}px">`
-    : `<span class="av-emo" style="font-size:${Math.round(size * 0.8)}px">${esc((x && x.avatar) || '🐼')}</span>`;
+    : avDrawn(x && x.avatar) ? avHead(x && x.avatar, size, size >= 44)
+    : `<span class="av-emo" style="font-size:${Math.round(size * 0.8)}px">${esc(x.avatar)}</span>`;
 }
 // Сонгосон зургийг төвөөс нь дөрвөлжин тайрч 160×160 JPEG болгоно (≈10 KB)
 async function photoDataUrl(file) {
@@ -225,7 +225,7 @@ function header() {
   const u = S.me.user, l = S.learner;
   const sel = S.me.learners.length > 1
     ? `<select id="lsel" aria-label="Профайл">${S.me.learners.map((x) => `<option value="${x.id}" ${l && x.id === l.id ? 'selected' : ''}>${esc(x.nickname)}</option>`).join('')}</select>` : '';
-  return `<div class="top"><div class="avatar">${avHtml(l, 48)}</div>
+  return `<div class="top"><button type="button" class="avatar" data-avpick aria-label="Аватар солих">${avHtml(l, 48)}</button>
     <div class="who"><small class="small">Сайн байна уу,</small><b>${esc(l ? l.nickname : u.name)}!</b></div>${sel}</div>`;
 }
 function lockBanner() {
@@ -313,11 +313,13 @@ async function wordOfDay() {
 function viewHome() {
   const open = hasApp();
   return `${header()}${lockBanner()}
-  ${open && S.learner ? homeToday() : ''}
+  ${open && S.learner ? homeMascot() + homeToday() : ''}
   ${installCard()}
-  <div class="feats four">
+  <div class="feats six">
     <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Карт</b></a>
     <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тоглоом</b></a>
+    <a class="feat" href="#/write"><div class="ico">✍️</div><b>Ханз бичих</b></a>
+    <a class="feat" href="#/fav"><div class="ico">❤️</div><b>Дуртай үгс</b></a>
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b></a>
     <a class="feat" href="#/progress"><div class="ico">📈</div><b>Ахиц</b></a>
   </div>
@@ -391,7 +393,7 @@ async function fillWords() {
     rows.sort((a, b) => b.sc - a.sc || a.id - b.id);
   }
   const total = rows.length;
-  const head = `<div class="count">${W.q ? `«${esc(W.q)}» — ` : ''}${total.toLocaleString('en')} үг${W.lv === 'hist' && total ? ' · <button class="linkbtn" id="hclr">Түүх цэвэрлэх</button>' : ''}</div>`;
+  const head = `<div class="count">${W.q ? `«${esc(W.q)}» — ` : ''}${total.toLocaleString('en')} үг${W.lv === 'hist' && total ? ' · <button class="linkbtn" id="hclr">Түүх цэвэрлэх</button>' : ''}</div>${W.lv === 'fav' && total && hasApp() ? '<a class="btn favgo" href="#/fav">❤ Дуртай үгсээрээ карт, тоглоом тоглох</a>' : ''}`;
   if (!total) { res.innerHTML = head + `<div class="empty">${W.lv === 'fav' && !W.q ? 'Дуртай үг алга. Үгийн хажуугийн ♡ товчийг дараарай.' : W.lv === 'hist' && !W.q ? 'Одоохондоо үзсэн үг алга. Үг дээр дарж үзэхэд энд хадгалагдана.' : 'Үг олдсонгүй.'}</div>`; return; }
   res.innerHTML = head + rows.slice(0, W.shown).map((r) => wordRow(S.words.get(r.id), W.q, r.ex)).join('') +
     (total > W.shown ? `<button class="more" id="more">Дахиад харах (${(total - W.shown).toLocaleString('en')})</button>` : '');
@@ -569,11 +571,11 @@ function bindMe() {
       <label>Профайл зураг</label><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">${avHtml(l, 56)}
         <label class="btn sm ghost" style="margin:0;cursor:pointer">📷 Зураг сонгох<input type="file" id="ePh" accept="image/*" hidden></label>
         ${l.photo_v ? '<button type="button" class="btn sm ghost" id="ePhDel">Зураг устгах</button>' : ''}</div>
-      <p class="small" style="margin:4px 0 0">Зураг «Шилдэг» жагсаалтад бусдад харагдана. Нүүрээ харуулахыг хүсэхгүй бол дүрс сонгоорой.</p>
-      <label>Дүрс <small>(зураггүй үед)</small></label><div class="chips" id="eAv">${AVATARS.map((a) => `<button type="button" class="chip ${a === (l.avatar || '🐼') ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
+      <p class="small" style="margin:4px 0 0">Зураг «Шилдэг» жагсаалтад бусдад харагдана. Нүүрээ харуулахыг хүсэхгүй бол аватар сонгоорой.</p>
+      <label>Аватар <small>(зураггүй үед)</small></label>${avGrid(l.avatar)}
       <label>Өдрийн зорилго (шинэ үг)</label><select id="eG">${[5, 10, 15, 20, 30, 50].map((n) => `<option ${n === l.daily_goal ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <button class="btn">Хадгалах</button></form>`;
-    let av = l.avatar || '🐼';
+    let av = l.avatar || UG_AV[0];
     document.querySelectorAll('[data-av]').forEach((x) => (x.onclick = () => { av = x.dataset.av; document.querySelectorAll('[data-av]').forEach((y) => y.classList.toggle('on', y === x)); }));
     $('#ePh').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -626,7 +628,7 @@ async function render() {
   const r = parts[0] || 'home';
   const nav = $('#nav');
   if (r !== 'live') liveStop();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', play: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -636,10 +638,12 @@ async function render() {
   nav.classList.remove('hide');
   if (r === 'words') return viewWords(qs);
   if (r === 'word') return viewWord(parts[1]);
-  if (r === 'cards') return viewCards();
+  if (r === 'cards') return qs.get('src') === 'fav' ? startFavCards() : viewCards();
+  if (r === 'fav') return viewFav();
+  if (r === 'write') return viewWrite();
   if (r === 'soon') { app().innerHTML = viewSoon(); return; }
   if (r === 'games') return viewGames();
-  if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc');
+  if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc', qs.get('src') === 'fav');
   if (r === 'live') return viewLive(parts);
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
@@ -655,6 +659,8 @@ async function render() {
 window.UG_MYCODE = () => { const e = S.me && S.me.access.entitlements.find((x) => x.source === 'code' && x.ref); return e ? e.ref : ''; };
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-install]')) return installApp();
+  if (e.target.closest('[data-avpick]')) return avatarDlg();
+  const pet = e.target.closest('[data-pet]'); if (pet) return petMascot(pet);
   if (e.target.closest('[data-applink]')) { const u = window.UG_HANDOFF(); try { navigator.clipboard.writeText(u).then(() => toast('Холбоос хуулагдлаа. Зөвхөн өөртөө ашиглаарай.'), () => toast(T.server)); } catch { toast(T.server); } return; }
   const s = e.target.closest('[data-say]'); if (s) { e.preventDefault(); return s.dataset.aid ? play(+s.dataset.aid, +s.dataset.ao || 0, s.dataset.say) : say(s.dataset.say); }
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); return toggleFav(+f.dataset.fav); }

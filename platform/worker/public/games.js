@@ -6,6 +6,8 @@ const GAMES = [
   { id: 'puzzle', ico: '🧱', name: 'Өгүүлбэр угсрах', desc: 'Хэсгүүдийг зөв дараалуул' },
   { id: 'listen', ico: '🎧', name: 'Сонсоод сонгох', desc: 'Сонсоод зөв ханзыг ол' },
   { id: 'blank', ico: '✏️', name: 'Хоосон нөхөх', desc: 'Өгүүлбэрт тохирох үг' },
+  { id: 'write', ico: '✍️', name: 'Ханз бичих', desc: 'Утгаар нь ханзыг цээжээр бич' },
+  { id: 'trace', ico: '🖌️', name: 'Бичих дасгал', desc: 'Үзэх, дагаж зурах, цээжээр' },
   { id: 'timed', ico: '⏱️', name: '60 секунд', desc: 'Аль болох олон зөв хариул' },
 ];
 const QN = 10;
@@ -48,6 +50,7 @@ async function viewGames() {
   <div class="feats">${GAMES.map((g) => { const b = qs.by_type[g.id];
     return `<a class="feat" href="#/play/${g.id}"><div class="ico">${g.ico}</div><b>${g.name}</b><small>${g.desc}</small>
       ${b ? `<div class="small" style="margin-top:4px">${starStr(b.best_stars)} · ${b.plays} удаа</div>` : ''}</a>`; }).join('')}</div>
+  ${favRow()}
   ${lb.prev && lb.prev.top.length ? `<h2>👑 Өнгөрсөн 7 хоногийн ялагчид</h2>
   <div class="card"><div class="podium">${[1, 0, 2].map((i) => lb.prev.top[i]).filter(Boolean).map((x) => `<div class="pd r${x.rank}${x.me ? ' me' : ''}">
     <div class="pd-av">${avHtml(x, x.rank === 1 ? 64 : 52)}<i>${['🥇', '🥈', '🥉'][x.rank - 1]}</i></div><b>${esc(x.nickname)}</b><small>${x.points} оноо</small>${lbDel(x)}</div>`).join('')}</div>
@@ -120,21 +123,24 @@ function puzzleQ(w) {
   return { kind: 'puzzle', w, s, parts, end, py };
 }
 
-async function startGame(type) {
+async function startGame(type, fav) {
   if (!(await needGames())) return;
   stopTimer();
   const lv = fcLv();
   app().innerHTML = '<div class="empty">Бэлдэж байна…</div>';
-  try { await loadLevel(lv); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+  try { fav ? await loadFavs() : await loadLevel(lv); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+  if (route().parts[0] !== 'play') return; // ачаалах хооронд өөр хуудас руу орсон
   const rnd = type === 'daily' ? seeded(ubDateClient(Date.now()) + '|' + lv) : Math.random;
-  const pool = poolOf(lv);
-  Object.assign(G, { type, lv, i: 0, score: 0, max: 0, t0: Date.now(), qs: [], done: false, missed: new Set() });
-  if (type === 'match') { G.rounds = [pickN(pool, 5, rnd), pickN(pool, 5, rnd)]; G.max = 10; return showMatch(); }
+  const pool = fav ? favWords() : poolOf(lv);
+  if (fav && pool.length < favMin(type)) { location.hash = '#/fav'; return; }
+  Object.assign(G, { type, fav: !!fav, lv: fav ? 'fav' : lv, i: 0, score: 0, max: 0, t0: Date.now(), qs: [], done: false, missed: new Set() });
+  if (type === 'write' || type === 'trace') return startWrite(type, pool);
+  if (type === 'match') { G.rounds = [pickN(pool, 5, rnd), pickN(pool, 5, rnd)]; G.max = G.rounds[0].length + G.rounds[1].length; return showMatch(); }
   if (type === 'puzzle') { G.qs = pickN(pool.filter((w) => w.s.some((x) => x.z)), 30, rnd).map(puzzleQ).filter(Boolean).slice(0, 5); G.max = G.qs.length;
-    if (!G.max) { app().innerHTML = '<div class="empty">Энэ толинд жишээ өгүүлбэр байхгүй тул өгүүлбэр угсрах тоглоом тоглох боломжгүй. Өөр тоглоом сонгоно уу.<br><a class="more" href="#/games">Буцах</a></div>'; return; }
+    if (!G.max) { app().innerHTML = '<div class="empty">Эдгээр үгэнд угсрах жишээ өгүүлбэр алга. Өөр тоглоом сонгоно уу.<br><a class="more" href="' + gHome() + '">Буцах</a></div>'; return; }
     return showQ(); }
   if (type === 'timed') { G.pool = pool; G.left = 60; G.qs = [choiceQ('mc', pickN(pool, 1)[0], rnd)]; startTimer(); return showQ(); }
-  const kinds = type === 'daily' ? ['mc', 'listen', 'blank', 'mc', 'listen', 'blank', 'mc', 'mc', 'listen', 'blank'] : Array(QN).fill(type);
+  const kinds = type === 'daily' ? ['mc', 'listen', 'blank', 'mc', 'listen', 'blank', 'mc', 'mc', 'listen', 'blank'] : Array(Math.min(QN, pool.length)).fill(type);
   const ws = pickN(pool.filter((w) => w.s.some((x) => x.z && x.z.includes(w.h))), QN, rnd);
   const ws2 = pickN(pool, QN, rnd);
   G.qs = kinds.map((k, i) => choiceQ(k, k === 'blank' ? ws[i] || ws2[i] : ws2[i], rnd)).map((q) => (q.kind === 'blank' && !exampleWith(q.w) ? choiceQ('mc', q.w, rnd) : q));
@@ -146,9 +152,10 @@ async function startGame(type) {
 function startTimer() { stopTimer(); G.timer = setInterval(() => { G.left--; const el = $('#tleft'); if (el) el.textContent = G.left; if (G.left <= 0) { stopTimer(); finishGame(); } }, 1000); }
 function stopTimer() { if (G.timer) clearInterval(G.timer); G.timer = null; }
 
+const gHome = () => (G.fav ? '#/fav' : G.type === 'write' || G.type === 'trace' ? '#/write' : '#/games');
 function gbar() {
-  if (G.type === 'timed') return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/games" style="flex:none;margin:0">✕</a><div class="timer">⏱️ <b id="tleft">${G.left}</b> с</div><span class="small" style="flex:none">✔ ${G.score}</span></div><div class="pyrow">${pyBtn()}</div>`;
-  return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/games" style="flex:none;margin:0">✕</a><div class="bar" style="margin:0"><i style="width:${Math.round((G.i / G.max) * 100)}%"></i></div><span class="small" style="flex:none">${G.i}/${G.max}</span></div><div class="pyrow">${pyBtn()}</div>`;
+  if (G.type === 'timed') return `<div class="row" style="margin-bottom:10px"><a class="back" href="${gHome()}" style="flex:none;margin:0">✕</a><div class="timer">⏱️ <b id="tleft">${G.left}</b> с</div><span class="small" style="flex:none">✔ ${G.score}</span></div><div class="pyrow">${pyBtn()}</div>`;
+  return `<div class="row" style="margin-bottom:10px"><a class="back" href="${gHome()}" style="flex:none;margin:0">✕</a><div class="bar" style="margin:0"><i style="width:${Math.round((G.i / G.max) * 100)}%"></i></div><span class="small" style="flex:none">${G.i}/${G.max}</span></div><div class="pyrow">${pyBtn()}</div>`;
 }
 
 function showQ() {
@@ -172,11 +179,11 @@ function answer(k) {
   if (!q.audio) play(q.w.id, 0, q.w.h);
   const next = () => {
     G.i++;
-    if (G.type === 'timed') { if (G.left > 0) { G.qs.push(choiceQ('mc', pickN(G.pool, 1)[0], Math.random)); showQ(); } return; }
+    if (G.type === 'timed') { if (G.left > 0) { G.qs.push(choiceQ('mc', pickN(G.pool.length > 1 ? G.pool.filter((w) => w !== q.w) : G.pool, 1)[0], Math.random)); showQ(); } return; }
     showQ();
   };
   if (G.type === 'timed') { setTimeout(next, ok ? 350 : 900); return; }
-  $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Буруу'}</div><div class="small"><span class="zh" style="font-size:20px">${esc(q.w.h)}</span> ${esc(q.w.p)} — ${esc(meanings(q.w, 2))}</div>${q.s ? `<div class="ex"><div class="z zh">${esc(q.s.z)}</div><div class="zp">${esc(q.s.zp)}</div></div>` : ''}`;
+  $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${mascot(S.learner.avatar, 64, ok ? 'happy' : 'sad')}${ok ? '✔ Зөв!' : '✘ Буруу'}</div><div class="small ansrow"><span class="zh" style="font-size:20px">${esc(q.w.h)}</span> ${esc(q.w.p)} — ${esc(meanings(q.w, 2))} ${favBtn(q.w.id)}</div>${q.s ? `<div class="ex"><div class="z zh">${esc(q.s.z)}</div><div class="zp">${esc(q.s.zp)}</div></div>` : ''}`;
   $('#acts').innerHTML = '<button class="btn" id="nx">Дараах →</button>';
   $('#nx').onclick = next;
 }
@@ -228,7 +235,7 @@ function showPuzzle(q) {
     const built = picked.map((i) => q.parts[i]).join('');
     const ok = built === q.parts.join('');
     if (ok) G.score++; else G.missed.add(q.w.id);
-    $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Зөв хариулт:'}</div><div class="ex"><div class="z zh">${esc(q.s.z)}</div><div class="zp">${esc(q.s.zp)}</div></div>`;
+    $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${mascot(S.learner.avatar, 64, ok ? 'happy' : 'sad')}${ok ? '✔ Зөв!' : '✘ Зөв хариулт:'}</div><div class="ex"><div class="z zh">${esc(q.s.z)}</div><div class="zp">${esc(q.s.zp)}</div></div>`;
     play(q.w.id, q.s.o, q.s.z);
     $('#acts').innerHTML = '<button class="btn" id="nx">Дараах →</button>';
     $('#nx').onclick = () => { G.i++; showQ(); };
@@ -251,14 +258,14 @@ async function finishGame() {
   if (missed.length) { try { missedN = (await api('/api/cards/missed', { learner_id: S.learner.id, ids: missed })).added; } catch {} }
   const fresh = r && S.qs ? r.achievements.filter((a) => a.got && !before.has(a.id)) : [];
   if (r) S.qs = null;
-  app().innerHTML = `<div class="card hero done"><div style="font-size:54px">${starStr(stars)}</div>
+  app().innerHTML = `<div class="card hero done">${mascot(S.learner.avatar, 120, stars ? 'happy' : 'sad')}<div style="font-size:44px">${starStr(stars)}</div>
     <h1>${stars === 3 ? 'Гайхалтай!' : stars === 2 ? 'Сайн байна!' : stars === 1 ? 'Болж байна!' : 'Дахин оролдоорой!'}</h1>
     <p class="sub">${gname(G.type)} · ${G.score}/${max} зөв${G.type === 'timed' ? ' · 60 секундэд' : ''}</p>
     ${r ? `<p><b>+${r.points} оноо</b></p>` : `<p class="msg e">${esc(errMsg)}</p>`}
     ${missedN ? `<p class="small">🔁 Алдсан ${missedN} үгийг <a href="#/cards">флэш карт</a>-ын давталтад нэмлээ.</p>` : ''}
     ${fresh.length ? `<div class="newach">🎉 Шинэ шагнал: ${fresh.map((a) => `<span class="pill on">${a.icon} ${esc(a.name)}</span>`).join(' ')}</div>` : ''}
-    ${G.type === 'daily' ? '' : `<button class="btn" id="again">🔁 Дахин тоглох</button>`}<a class="btn ghost" href="#/games" style="text-decoration:none">🎮 Тоглоомууд</a></div>`;
-  const ag = $('#again'); if (ag) ag.onclick = () => startGame(G.type);
+    ${G.type === 'daily' ? '' : `<button class="btn" id="again">🔁 Дахин тоглох</button>`}<a class="btn ghost" href="${gHome()}" style="text-decoration:none">${G.fav ? '❤ Дуртай үгс' : gHome() === '#/write' ? '✍️ Ханз бичих' : '🎮 Тоглоомууд'}</a></div>`;
+  const ag = $('#again'); if (ag) ag.onclick = () => startGame(G.type, G.fav);
 }
 
 // ---------- Миний ахиц ----------

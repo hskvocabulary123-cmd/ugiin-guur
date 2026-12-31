@@ -2,7 +2,7 @@
 import { json, err } from './util.js';
 import { ubDate } from './cards.js';
 
-export const QUIZ_TYPES = ['mc', 'match', 'puzzle', 'listen', 'blank', 'timed', 'daily'];
+export const QUIZ_TYPES = ['mc', 'match', 'puzzle', 'listen', 'blank', 'timed', 'write', 'trace', 'daily'];
 const DAILY_BONUS = 20;
 
 async function ownLearner(env, user, id) {
@@ -33,7 +33,8 @@ export async function quizResult(env, user, body) {
   const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM quiz_results WHERE learner_id = ?1 AND at > datetime('now', '-1 hour')").bind(l.id).first();
   if (n.n >= 120) return err('rate_limited', 429);
   const stars = starsOf(score, max);
-  const points = score * 2 + (type === 'daily' ? DAILY_BONUS : 0);
+  // Ханз бичих нь нэг үгэнд олон зурлага шаарддаг тул оноо нь хоёр дахин
+  const points = score * (type === 'write' || type === 'trace' ? 4 : 2) + (type === 'daily' ? DAILY_BONUS : 0);
   await env.DB.batch([
     env.DB.prepare('INSERT INTO quiz_results(learner_id, quiz_type, level, score, max_score, stars, duration_s) VALUES(?1,?2,?3,?4,?5,?6,?7)').bind(l.id, type, level, score, max, stars, dur),
     env.DB.prepare(`INSERT INTO learning_progress(learner_id, date, points) VALUES(?1,?2,?3)
@@ -45,7 +46,7 @@ export async function quizResult(env, user, body) {
 // Шагналууд: нөхцөлийг өгөгдлөөс шууд тооцно
 export async function achievementsOf(env, lid) {
   const [q, lp, lr] = await env.DB.batch([
-    env.DB.prepare("SELECT COUNT(*) AS plays, COALESCE(SUM(score = max_score), 0) AS perfect, COALESCE(SUM(quiz_type = 'daily'), 0) AS daily, COUNT(DISTINCT quiz_type) AS kinds FROM quiz_results WHERE learner_id = ?1").bind(lid),
+    env.DB.prepare("SELECT COUNT(*) AS plays, COALESCE(SUM(score = max_score), 0) AS perfect, COALESCE(SUM(quiz_type = 'daily'), 0) AS daily, COALESCE(SUM(quiz_type IN ('write', 'trace')), 0) AS writes, COUNT(DISTINCT quiz_type) AS kinds FROM quiz_results WHERE learner_id = ?1").bind(lid),
     env.DB.prepare('SELECT COALESCE(SUM(points), 0) AS points, COUNT(*) AS days, COALESCE(MAX(new_words), 0) AS best_day FROM learning_progress WHERE learner_id = ?1 AND (reviews > 0 OR points > 0)').bind(lid),
     // Үзсэн, сурсан хоёрыг нэг уншилтаар (өмнө нь хоёр удаа бүтэн тоолдог байсан). Бодит мөрөөс тоолох тул зөрөхгүй.
     env.DB.prepare('SELECT COUNT(*) AS seen, COALESCE(SUM(interval_days >= 7), 0) AS learned FROM flashcard_progress WHERE learner_id = ?1').bind(lid),
@@ -60,6 +61,7 @@ export async function achievementsOf(env, lid) {
     ['perfect10', '🌟', '10 удаа төгс', Q.perfect >= 10],
     ['all_kinds', '🎮', 'Бүх тоглоом', Q.kinds >= 6],
     ['daily7', '📅', '7 өдрийн сорил', Q.daily >= 7],
+    ['write10', '✍️', '10 удаа ханз бичсэн', Q.writes >= 10],
     ['words50', '🃏', '50 үг үзсэн', seen >= 50],
     ['words500', '📚', '500 үг үзсэн', seen >= 500],
     ['learned100', '🧠', '100 үг сурсан', L.learned >= 100],
@@ -127,6 +129,6 @@ export async function leaderboard(request, env, user) {
   cur = cur.slice(0, 20);
   const first = (s) => String(s || '').trim().split(/\s+/)[0].slice(0, 12);
   const adm = user.role === 'admin';
-  const row = (x, i) => ({ rank: i + 1, nickname: first(x.nickname), avatar: x.avatar || '🐼', photo: x.photo_v ? `/api/photo/${x.id}?v=${x.photo_v}` : null, points: x.points, me: x.id === lid, ...(adm ? { lid: x.id } : {}) });
+  const row = (x, i) => ({ rank: i + 1, nickname: first(x.nickname), avatar: x.avatar || '🐴', photo: x.photo_v ? `/api/photo/${x.id}?v=${x.photo_v}` : null, points: x.points, me: x.id === lid, ...(adm ? { lid: x.id } : {}) });
   return json({ week_start: c.ws, top: cur.map(row), prev: { week_start: c.pws, top: c.prev.map(row) } });
 }

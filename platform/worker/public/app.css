@@ -266,6 +266,31 @@ select{padding:10px;border:1.5px solid var(--line);border-radius:10px;font:15px 
 }
 @media (prefers-reduced-motion:reduce){.lbd .lrow{transition:none}}
 
+.verdict{display:flex;align-items:center;justify-content:center;gap:6px}.done .mc{margin:0 auto 6px}.hero>.mc{margin:0 auto}
+.ansrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px}
+button.avatar{border:0;padding:0;cursor:pointer}
+.hm{display:flex;align-items:flex-end;gap:14px;margin:0 6px -5px;position:relative}.hm-m{border:0;background:none;padding:0;cursor:pointer;flex:none}
+.hm-b{position:relative;background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:26px;flex:1;min-width:0;font-size:16px;line-height:1.4}
+.hm-b::before{content:"";position:absolute;left:-9px;bottom:16px;border:solid transparent;border-width:7px 10px 7px 0;border-right-color:var(--card)}
+.hm-b .linkbtn{display:block;font-size:13px;margin-top:4px;min-height:28px}
+.avgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.avgrid button{border:2px solid transparent;background:none;border-radius:14px;padding:6px 2px;cursor:pointer;color:var(--ink);font:600 12px/1.3 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px}
+.avgrid button.on{border-color:var(--g);background:var(--g2)}
+.av-prev{display:flex;justify-content:center}.avdlg{gap:12px;max-height:100%;overflow:auto}
+.feats.six{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.feats.six .feat{padding:12px 4px;text-align:center}.feats.six .feat b{font-size:14px}
+.feat.off{opacity:.5}
+.favrow{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);margin-top:14px}.fr-h{font-size:28px;line-height:1}.fr-t{flex:1;min-width:0}.fr-t b{display:block;font-size:17px}.fr-t small{color:var(--mut)}.favrow .arr{font-size:26px;color:var(--mut)}
+.favrow.big{background:#1f5a43;color:#fff;margin-top:0}.favrow.big small,.favrow.big .arr{color:#cfe6da}
+.favgo{text-align:center;text-decoration:none;margin:0 0 12px}
+/* Ханз бичих (write.js) */
+.wrc .row{margin-top:12px}.wrc .btn{text-align:center;text-decoration:none}.wrc-t{display:flex;gap:12px}.wrc-t>span{font-size:30px;line-height:1.2}.wrc-t b{font-size:18px}.wrc-t p{margin:2px 0 0;color:var(--mut)}
+.wr{padding:14px}.wr .wr-f{padding:0;gap:2px}.wr .fm{font-size:21px;line-height:1.3}.wr-p{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px}.wr+#acts{position:static}.wr-p .fhp{margin:0}
+.wr-s{display:flex;justify-content:center;gap:6px;margin:4px 0 8px}.wr-s span{width:42px;height:42px;border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:28px;line-height:1;color:var(--mut)}
+.wr-s .on{border-color:var(--g);background:var(--g2)}.wr-s .dn{color:var(--ink);border-color:var(--g)}
+.wr-st{display:flex;justify-content:center;gap:6px;margin-bottom:8px}.wr-st i{font-style:normal;font-size:13px;color:var(--mut);padding:3px 8px;border-radius:99px;background:var(--bg)}.wr-st .on{background:var(--g);color:#fff;font-weight:700}.wr-st .dn{color:var(--g)}
+.wr-pad{position:relative;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none}.wr-pad>*{position:absolute;inset:0}#wrP svg{display:block;touch-action:none}
+.wr-m{min-height:26px;margin-top:6px;color:var(--mut)}.wr-m .bad{color:var(--red)}.wr-m .ok{color:var(--g)}
+
 /* Харанхуй горим: утас харанхуй горимд байхад апп өөрөө харанхуй болно (хөтөч албадан харлуулахгүй) */
 @media (prefers-color-scheme:dark){
 :root{--g:#5cc794;--g2:#1d3b2e;--ink:#e9f0ed;--mut:#a3b3ac;--bg:#0f1513;--card:#1a2321;--line:#2e3a36;--red:#ff6b6f}
@@ -283,7 +308,7 @@ input,select,textarea,.chip,.opt,.mt,.pc,.ach,.pytog{background:#1a2321;color:va
 .soon,.banner{background:#3a2e14;color:#f5dca8}.banner a{color:#ffd27a}
 mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .opt.ok,.mt.ok{background:#173a26;border-color:#2f9e5b}.opt.bad,.mt.bad{background:#3d1a1b;border-color:var(--red)}
-.verdict.ok{color:#4fd08a}
+.verdict.ok{color:#4fd08a}.wr-st .on{color:#0f1513}
 .mt.sel{background:#16303d;border-color:var(--l5)}.built .pc{background:#16303d;border-color:#2b5a73}
 .daily{background:linear-gradient(135deg,#2e2614,#3a2a14)}
 .note-buy{background:#17291f;border-color:#2b4a37}
@@ -294,3 +319,27 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 [style*="background:#fff8e1"]{background:#3a2e14!important;color:var(--ink)}
 [style*="background:#f6faf8"]{background:#25302d!important}
 }
+
+/* Хөдөлгөөнт аватар (mascot.js) */
+.mc{display:block;flex:none;overflow:visible}.mc-hd{overflow:hidden}
+.mc .mc-h,.mc .mc-m2,.mc .mc-m3{display:none}
+.mc[data-mood=happy] .mc-n,.mc[data-mood=happy] .mc-m1,.mc[data-mood=sad] .mc-m1{display:none}
+.mc[data-mood=happy] .mc-h,.mc[data-mood=happy] .mc-m2,.mc[data-mood=sad] .mc-m3{display:inline}
+.mc-all{transform-origin:60px 120px}.mc-head{transform-origin:60px 80px}
+.mc.live .mc-blink{animation:mcBlink 4.2s infinite}
+.mc.live .mc-ear{animation:mcEar 5s ease-in-out infinite}
+.mc.live .mc-all{animation:mcBreath 2.6s ease-in-out infinite}
+.mc.live .mc-head{animation:mcHead 5.2s ease-in-out infinite}
+.mc.live .mc-arm{animation:mcWave 5.2s ease-in-out infinite}
+.mc.live[data-mood=happy] .mc-all{animation:mcJump .62s cubic-bezier(.3,.7,.4,1) 3}
+.mc.live[data-mood=happy] .mc-arm{animation:mcCheer .31s ease-in-out infinite alternate}
+.mc.live[data-mood=sad] .mc-head{animation:none;transform:translateY(3px) rotate(-7deg)}
+.mc.live[data-mood=sad] .mc-arm{animation:none;transform:rotate(75deg)}
+@keyframes mcBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes mcEar{0%,82%,100%{transform:rotate(0)}86%,94%{transform:rotate(-9deg)}90%{transform:rotate(5deg)}}
+@keyframes mcBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.015,.975)}}
+@keyframes mcHead{0%,55%,100%{transform:rotate(0)}65%,85%{transform:rotate(5deg)}}
+@keyframes mcWave{0%,58%,92%,100%{transform:rotate(0)}64%,74%,84%{transform:rotate(-24deg)}69%,79%{transform:rotate(10deg)}}
+@keyframes mcJump{0%,100%{transform:translateY(0) scale(1.05,.93)}20%{transform:translateY(-6px) scale(.97,1.05)}50%{transform:translateY(-16px)}}
+@keyframes mcCheer{from{transform:rotate(-30deg)}to{transform:rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.mc *{animation:none!important}}

@@ -34,6 +34,7 @@ async function refreshToday() {
   try { await loadState(); } catch { return; }
   const el = document.querySelector('.today');
   if (!el || route().parts[0]) return;
+  const say = document.getElementById('mcSay'); if (say) say.textContent = mascotLine(0);
   const tmp = document.createElement('div'); tmp.innerHTML = homeToday();
   el.replaceWith(...tmp.children);
   const lv = document.getElementById('lvls'); if (lv) lv.innerHTML = levelTiles();
@@ -63,6 +64,7 @@ async function viewCards() {
     <button class="btn" id="go">${c.due_count || left ? `▶ Эхлэх (${Math.min(c.due_count, 30)} давтах + ${left} шинэ)` : '➕ 5 нэмэлт шинэ үг'}</button>
     ${c.due_count || left ? '<button class="btn ghost" id="go5">➕ Зөвхөн 5 шинэ үг</button>' : ''}
   </div>
+  ${favRow()}
   ${weekChart(c)}
   <p class="small">«Мэднэ» гэвэл үг улам урт хугацааны дараа дахин гарна (1 → 3 → 7 → … хоног). «Мэдэхгүй» гэвэл 10 минутын дараа дахин гарна. 7+ хоногийн зайтай болсон үгийг «сурсан» гэж тооцно.</p>`;
   document.querySelectorAll('[data-fclv]').forEach((b) => (b.onclick = () => { localStorage.ug_fc_lv = b.dataset.fclv; document.querySelectorAll('[data-fclv]').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -96,7 +98,7 @@ async function startSession(newN, withDue) {
   // давтах ба шинэ үгийг холино
   const r = items.filter((x) => !x.isNew), n = items.filter((x) => x.isNew), q = [];
   while (r.length || n.length) { if (r.length) q.push(r.shift()); if (r.length) q.push(r.shift()); if (n.length) q.push(n.shift()); }
-  Object.assign(FC, { q: q.map((x) => ({ ...x, type: pickType(S.words.get(x.id)), again: false })), i: 0, pending: [], right: 0, wrong: 0, points: 0, newCount: fresh.length, busy: false });
+  Object.assign(FC, { q: q.map((x) => ({ ...x, type: pickType(S.words.get(x.id)), again: false })), i: 0, pending: [], right: 0, wrong: 0, points: 0, newCount: fresh.length, busy: false, fav: false });
   showCard();
 }
 
@@ -118,7 +120,7 @@ const meanings = (w, k = 2) => w.s.slice(0, k).map((s) => s.mn).filter(Boolean).
 
 function progressBar() {
   const t = FC.q.length, d = FC.i;
-  return `<div class="row" style="margin-bottom:10px"><a class="back" href="#/cards" onclick="event.preventDefault();render()" style="flex:none;margin:0;font-size:22px;padding:4px 10px" aria-label="Гарах">✕</a>
+  return `<div class="row" style="margin-bottom:10px"><a class="back" ${FC.fav ? 'href="#/fav"' : 'href="#/cards" onclick="event.preventDefault();render()"'} style="flex:none;margin:0;font-size:22px;padding:4px 10px" aria-label="Гарах">✕</a>
     <div class="bar" style="margin:0"><i style="width:${Math.round((d / t) * 100)}%"></i></div><span class="small" style="flex:none">${d}/${t}</span></div>`;
 }
 
@@ -147,7 +149,7 @@ function showCard() {
 function backHtml(w) {
   const s = w.s[0] || {};
   return `<div class="backside"><div class="bh"><span class="zh">${esc(w.h)}</span> <span class="p">${esc(w.p)}</span>
-    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button></div>
+    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button>${favBtn(w.id)}</div>
     ${w.s.slice(0, 3).map((x) => `<div><span class="pos"><span class="zh">${esc(x.pos)}</span> ${esc(POS[x.pos] || '')}</span> <b>${esc(x.mn)}</b></div>`).join('')}
     ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div class="z zh">${esc(s.z)}</div><button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}">🔊</button></div><div class="zp">${esc(s.zp)}</div><div class="zm">${esc(s.zm)}</div></div>` : ''}</div>`;
 }
@@ -167,7 +169,7 @@ function pick(k) {
   // «Pinyin → ханз» асуултад хариулсны дараа pinyin-ийг ил гаргана
   document.querySelectorAll('[data-pyr]').forEach((x) => { x.textContent = x.dataset.pyr; });
   FC.flipped = true;
-  $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${ok ? '✔ Зөв!' : '✘ Буруу'}</div>` + backHtml(FC.card.w);
+  $('#back').innerHTML = `<div class="verdict ${ok ? 'ok' : 'bad'}">${mascot(S.learner.avatar, 64, ok ? 'happy' : 'sad')}${ok ? '✔ Зөв!' : '✘ Буруу'}</div>` + backHtml(FC.card.w);
   if (FC.card.it.type !== 'D') play(FC.card.w.id, 0, FC.card.w.h);
   $('#acts').innerHTML = `<button class="btn" id="nx">Дараах →</button>`;
   $('#nx').onclick = () => grade(ok ? 2 : 0);
@@ -177,8 +179,9 @@ function grade(g) {
   if (FC.busy) return;
   const { it } = FC.card;
   if (!it.again) {
-    FC.pending.push({ vocab_id: it.id, grade: g });
-    FC.points += [2, 5, 10][g];
+    // Дуртай үгийн чөлөөт давталт: цаг нь болоогүй үгийн давтах хуваарийг урагшлуулахгүй, мэдэхгүй бол л өнөөдрийн давталтад оруулна
+    if (!it.free) { FC.pending.push({ vocab_id: it.id, grade: g }); FC.points += [2, 5, 10][g]; }
+    else if (g === 0) api('/api/cards/missed', { learner_id: S.learner.id, ids: [it.id] }).catch(() => {});
     g === 0 ? FC.wrong++ : FC.right++;
   }
   // мэдэхгүй/дахин давтах үгийг энэ хичээлийн төгсгөлд нэг удаа дахин асууна
@@ -205,13 +208,14 @@ async function finish() {
   const tot = FC.right + FC.wrong, pct = tot ? FC.right / tot : 0;
   const stars = pct >= 0.9 ? 3 : pct >= 0.6 ? 2 : 1;
   const t = FC.last && FC.last.today, g = (S.cs && S.cs.goal) || 10;
-  app().innerHTML = `<div class="card hero done"><div style="font-size:54px">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+  app().innerHTML = `<div class="card hero done">${mascot(S.learner.avatar, 120, 'happy')}<div style="font-size:44px">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
     <h1>${pct >= 0.9 ? 'Гайхалтай!' : pct >= 0.6 ? 'Сайн байна!' : 'Сайн хичээлээ!'}</h1>
     <p class="sub">${tot} карт · ${FC.right} мэдсэн · ${FC.wrong} мэдээгүй · +${FC.points} оноо</p>
     ${t ? `<p>🔥 ${FC.last.streak} өдөр дараалан · Өнөөдөр шинэ үг ${t.new_words}/${g}${t.new_words >= g ? ' 🎉' : ''}</p>` : ''}
     ${ok ? '' : `<p class="msg e">Зарим хариу хадгалагдсангүй. <button class="btn sm" id="retry">Дахин хадгалах</button></p>`}
-    <button class="btn" id="more5">➕ Дахиад 5 шинэ үг</button><a class="btn ghost" href="#/" style="text-decoration:none">🏠 Нүүр</a></div>`;
-  $('#more5').onclick = async () => { try { await loadState(); } catch {} startSession(5, false); };
+    ${FC.fav ? '<button class="btn" id="favmore">🔁 Дуртай үгсээ үргэлжлүүлэх</button><a class="btn ghost" href="#/fav" style="text-decoration:none">❤ Дуртай үгс</a>' : '<button class="btn" id="more5">➕ Дахиад 5 шинэ үг</button>'}<a class="btn ghost" href="#/" style="text-decoration:none">🏠 Нүүр</a></div>`;
+  const fm = $('#favmore'); if (fm) fm.onclick = startFavCards;
+  const m5 = $('#more5'); if (m5) m5.onclick = async () => { try { await loadState(); } catch {} startSession(5, false); };
   const rt = $('#retry'); if (rt) rt.onclick = finish;
 }
 
