@@ -93,5 +93,8 @@ x=await chat('анхлан суралцагч','HSK 1–4 тохирно.\n[[PRI
 x=await chat('HSK 4 shalgalt','Тус болно! Өмнөх түвшний үгс [[PRICE b1]] номонд бүрэн багтсан.\n\n👉 Шалгалтаа хэзээ өгөх вэ?\n[[BTN b1]]'); ok(x.reply.startsWith('Тус болно! Өмнөх түвшний үгс HSK 1–4 номонд бүрэн багтсан.\n\n📗')&&x.reply.includes('44,000₮')&&/өгөх вэ\?$/.test(x.reply),'үнэ өгүүлбэрийг таслахгүй');
 for(const m of ['Номгүйгээр апп дангаар нь авч болох уу','Hyatadad bga yma, hurgelt yvuulah uu']){x=await chat(m,'z');ok(x.reply.includes('m.me/1451350451393444')&&!x.reply.includes(' энд '),'сайтад хуудас руу бичүүлнэ «'+m+'»');}
 reset(); await msg('W1','app dangaar ni avch boloh uu'); await sleep(3000); ok(of('W1').join('').includes('Эзэн маань энд бичиж'),'Instagram дээр эзэн энд хариулна');
+x=await chat('app dotor yu bdag ve','HSK загвар шалгалт бий.\n[[BTN none]]'); ok(x.reply.includes('HSK жишиг шалгалт')&&JSON.stringify(gem[0].systemInstruction).includes('153 бүлэг'),'жишиг шалгалт гэж хэлнэ, шинэ боломж зааварт орсон');
+x=await chat('сурах апп гэж юу вэ?','z'); ok(gem.length===0&&x.reply.includes('жишиг шалгалт')&&x.buttons.length===5,'аппын карт');
+x=await chat('hsk4 tus boloh uu','Тус болно.\n[[PRICE b1]]\n👉 Шалгалтаа хэзээ өгөх вэ?'); ok(x.buttons.length===3,'үнийн хэсэгтэй хариунд товч заавал');
 console.log(last('V4'));}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
