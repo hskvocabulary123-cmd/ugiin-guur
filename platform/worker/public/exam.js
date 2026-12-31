@@ -43,11 +43,9 @@ async function exPaper(id) {
   for (const p of d.parts) for (const g of p.g) { g.part = p; for (const q of g.q) q.n = ++n; sec[p.s].push(g); }
   d.sec = sec; d.id = id; EX.papers.set(id, d); return d;
 }
-async function exClips(id) {
+async function exClips(id, pct) {
   if (EX.clips && EX.clips.id === id) return EX.clips.m;
-  const r = await fetch(`/exam/${id}.bin?v=1`, { credentials: 'same-origin' }).catch(() => { throw new Error('offline'); });
-  if (!r.ok) throw new Error('server');
-  const buf = await r.arrayBuffer(), dv = new DataView(buf), n = dv.getUint16(0, true), m = new Map(); let off = 2 + 6 * n;
+  const buf = await netBuf(`/exam/${id}.bin?v=1`, pct), dv = new DataView(buf), n = dv.getUint16(0, true), m = new Map(); let off = 2 + 6 * n;
   for (let i = 0; i < n; i++) { const o = dv.getUint16(2 + 6 * i, true), len = dv.getUint32(4 + 6 * i, true); m.set(o, URL.createObjectURL(new Blob([buf.slice(off, off + len)], { type: 'audio/mpeg' }))); off += len; }
   if (EX.clips) EX.clips.m.forEach((u) => URL.revokeObjectURL(u));
   EX.clips = { id, m }; return m;
@@ -94,8 +92,8 @@ async function exStart(id, mode, run) {
   const tok = (EX.tok = {});
   // iPhone: товч дарсан мөчид тоглуулагчийг нээж өгнө
   if (mode[0] === 'L') { player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; player.play().catch(() => {}); }
-  app().innerHTML = '<div class="empty">Шалгалт бэлдэж байна…</div>';
-  try { const d = await exPaper(id); if (mode[0] === 'L' && !(run && run.sec !== 'L')) await exClips(id); if (EX.tok !== tok) return; EX.d = d; }
+  app().innerHTML = '<div class="empty">Шалгалт бэлдэж байна…<p class="small" id="exLd"></p></div>';
+  try { const d = await exPaper(id); if (mode[0] === 'L' && !(run && run.sec !== 'L')) await exClips(id, (n) => { const el = $('#exLd'); if (el && EX.tok === tok) el.textContent = `Дуу татаж байна: ${n}%`; }); if (EX.tok !== tok) return; EX.d = d; }
   catch (e) { if (EX.tok !== tok) return; app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button> <button class="more" id="exBk">Буцах</button></div>`; $('#retry').onclick = () => exStart(id, mode, run); $('#exBk').onclick = () => viewExam(['exam']); return; }
   Object.assign(EX, { on: true, id, mode, sec: run ? run.sec : mode[0], i: run ? run.i : 0, ans: run ? run.ans : {}, left: run ? run.left : EX.d.min['LRW'.indexOf(mode[0])] * 60, dur: run ? run.dur || 0 : 0, t0: 0, partSeen: null });
   $('#nav').classList.add('hide');

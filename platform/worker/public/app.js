@@ -64,15 +64,26 @@ const T = { credentials: 'Утас эсвэл нууц үг буруу байн�
 
 // ---------- API ----------
 async function api(path, body, keep) {
-  let r; const ac = new AbortController(), tm = keep ? 0 : setTimeout(() => ac.abort(), 30000); // сүлжээ гацвал мөнхөд хүлээхгүй
+  let r, j; const ac = new AbortController(), tm = keep ? 0 : setTimeout(() => ac.abort(), 30000); // сүлжээ гацвал мөнхөд хүлээхгүй
   try {
     r = await fetch(path, { signal: ac.signal, ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keep } : { credentials: 'same-origin' }) });
+    j = await r.json().catch((e) => { if (r.ok) throw e; return {}; });
   } catch { throw new Error('offline'); } finally { clearTimeout(tm); }
-  const j = await r.json().catch(() => ({}));
   // Ашиглаж байх үед нэвтрэлт дууссан (өөр төхөөрөмжөөс орсон): шалтгааныг нь харуулж нэвтрэх хуудас руу
   if (r.status === 401 && j.error === 'unauthorized' && S.me && !path.startsWith('/api/me')) { S.me = null; S.signedOut = true; delete localStorage.ug_in; setTimeout(render, 0); }
   if (!r.ok) throw new Error(j.error || 'server');
   return j;
+}
+// Том файл (дуу) татах: idle мс турш өгөгдөл ирэхгүй бол зогсоно, удаан ч ирсээр байвал хүлээнэ
+async function netBuf(url, pct, idle = 20000) {
+  const ac = new AbortController(); let tm; const tick = () => { clearTimeout(tm); tm = setTimeout(() => ac.abort(), idle); };
+  try {
+    tick(); const r = await fetch(url, { credentials: 'same-origin', signal: ac.signal }); if (!r.ok) throw new Error('server');
+    if (!r.body || !r.body.getReader) return await r.arrayBuffer();
+    const all = +r.headers.get('content-length') || 0, rd = r.body.getReader(), ps = []; let n = 0;
+    for (;;) { tick(); const { done, value } = await rd.read(); if (done) break; ps.push(value); n += value.length; if (pct && all) pct(Math.min(100, Math.round((n / all) * 100))); }
+    return await new Blob(ps).arrayBuffer();
+  } catch (e) { throw e.message === 'server' ? e : new Error('offline'); } finally { clearTimeout(tm); }
 }
 const tmsg = (e) => T[e && e.message] || T.server;
 let toastT;
@@ -179,8 +190,7 @@ function say(text) {
 const AUD = new Map();
 function audioPack(id) {
   if (id > 11000) return Promise.reject(new Error('no_audio'));
-  if (!AUD.has(id)) AUD.set(id, fetch('/audio/' + id + '.bin?v=1', { credentials: 'same-origin' })
-    .then((r) => { if (!r.ok) throw new Error('no_audio'); return r.arrayBuffer(); })
+  if (!AUD.has(id)) AUD.set(id, netBuf('/audio/' + id + '.bin?v=1', null, 8000)
     .then((buf) => {
       const dv = new DataView(buf), n = dv.getUint16(0, true), m = new Map();
       let off = 2 + 6 * n;
@@ -463,7 +473,7 @@ async function viewWord(id) {
 let BOOKS = null;
 const money = (n) => Number(n || 0).toLocaleString('en') + '₮';
 async function loadBooks() {
-  if (!BOOKS) BOOKS = await fetch('/books/books.json?v=3').then((r) => { if (!r.ok) throw new Error('server'); return r.json(); });
+  if (!BOOKS) BOOKS = await api('/books/books.json?v=3');
   return BOOKS;
 }
 function viewLibrary() {
@@ -485,7 +495,7 @@ async function renderLibrary() {
       ${own.has(b.id) ? '<span class="pill on">✓ Танд байгаа</span>' : ''}
     </div>
     <details class="bkd"><summary>Танилцуулга</summary><p>${esc(b.desc || '')}</p>${b.specs ? `<p class="small">📐 ${esc(b.specs)}</p>` : ''}</details>
-    <a class="btn bkb" href="${esc(shop)}" target="_blank" rel="noopener">🛒 ${b.preorder ? 'Захиалах' : 'Худалдаж авах'}</a>
+    <a class="btn bkb${own.has(b.id) ? ' ghost' : ''}" href="${esc(shop)}" target="_blank" rel="noopener">🛒 ${own.has(b.id) ? 'Дахин нэгийг авах' : b.preorder ? 'Захиалах' : 'Худалдаж авах'}</a>
   </div>`).join('')}
   <p class="small">Худалдан авалт, төлбөр «Үгийн гүүр» вэб сайт дээр хийгдэнэ. HSK эсвэл бизнесийн ном авбал хүргэлт үнэгүй. Зөвхөн уул уурхай, барилгын толь авбал ${money(d.delivery)}.</p>`;
 }
@@ -530,7 +540,7 @@ function bindAuth() {
     $('#tP').textContent = pw ? 'Номын кодоор нэвтрэх' : 'Нууц үгээр нэвтрэх'; $('#mA').textContent = ''; };
   $('#cd').oninput = (e) => { e.target.value = e.target.value.toUpperCase(); };
   $('#fA').onsubmit = async (e) => {
-    e.preventDefault(); $('#bA').disabled = true;
+    e.preventDefault(); const bt = $('#bA').textContent; $('#bA').disabled = true; $('#bA').textContent = 'Нэвтэрч байна…';
     try {
       const r = pw ? await api('/api/auth/login', { phone: $('#ph').value, password: $('#pw').value, device_id: DEV })
         : await api('/api/auth/code', { phone: $('#ph').value, code: $('#cd').value, device_id: DEV });
@@ -540,7 +550,7 @@ function bindAuth() {
       if (r.devices_signed_out) toast('Нэг аккаунтаар 2 төхөөрөмж орно. Хамгийн удаан ашиглаагүй төхөөрөмжөөс гаргалаа.');
       await loadMe(); if (route().parts[0] !== 'live') location.hash = '#/'; render(); // тэмцээний холбоосоор ирсэн бол тэндээ үлдэнэ
       if (usedCode) saveCodeDlg(usedPhone, usedCode);
-    } catch (x) { const m = $('#mA'); m.textContent = tmsg(x); m.className = 'msg e'; $('#bA').disabled = false; }
+    } catch (x) { const m = $('#mA'); m.textContent = tmsg(x); m.className = 'msg e'; $('#bA').disabled = false; $('#bA').textContent = bt; }
   };
 }
 
@@ -713,6 +723,8 @@ function navSave() {
   try { sessionStorage.ug_nav = JSON.stringify([...NAV.pos]); } catch { /* санах ой дүүрсэн бол зөвхөн энэ нээлтэд ажиллана */ }
 }
 NAV.key = navKey();
+// Хажуу тийш гүйдэг мөрөнд сонгосон товчийг харагдуулна
+new MutationObserver(() => document.querySelectorAll('#app .chips').forEach((c) => { if (c.dataset.seen || !c.clientWidth) return; c.dataset.seen = 1; const b = c.querySelector('.chip.on'); if (b) { const d = b.getBoundingClientRect().right - c.getBoundingClientRect().right + 24; if (d > 0) c.scrollLeft += d; } })).observe(app(), { childList: true, subtree: true });
 window.addEventListener('hashchange', async () => {
   navSave();
   const key = NAV.key = navKey(), back = NAV.back = NAV.pos.get(key) || null;
