@@ -430,6 +430,7 @@ async function viewWord(id) {
       ${isAdm() ? `<div class="adm-ed" id="ed-${w.id}-${s.o}"><button class="btn sm ghost" data-edsense="${w.id}:${s.o}">✎ Засах</button>${s.ed ? ' <span class="pill">✎ засварласан</span>' : ''}</div>` : ''}</div>`).join('')}</div>
   `;
   if (window.mountStrokes) mountStrokes();
+  cfWord(id);
 }
 
 function viewSoon() {
@@ -630,7 +631,7 @@ async function render() {
   const nav = $('#nav');
   if (r !== 'live') liveStop();
   examStop();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -649,6 +650,7 @@ async function render() {
   if (r === 'live') return viewLive(parts);
   if (r === 'exam') return viewExam(parts);
   if (r === 'plan') return viewPlan();
+  if (r === 'confus') return viewConfus(parts, qs);
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');

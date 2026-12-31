@@ -2,7 +2,7 @@
 import { json, err } from './util.js';
 import { ubDate } from './cards.js';
 
-export const QUIZ_TYPES = ['mc', 'match', 'puzzle', 'listen', 'blank', 'timed', 'write', 'trace', 'daily', 'exam'];
+export const QUIZ_TYPES = ['mc', 'match', 'puzzle', 'listen', 'blank', 'timed', 'write', 'trace', 'daily', 'exam', 'confus'];
 const DAILY_BONUS = 20;
 
 async function ownLearner(env, user, id) {

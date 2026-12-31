@@ -380,3 +380,11 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .pl-tl .ok::before,.pl-tl .end::before{background:var(--g)}.pl-tl time{color:var(--mut);font-size:13px}.pl-tl b,.pl-tl small{display:block}.pl-tl small{color:var(--mut)}
 @media (prefers-color-scheme:dark){.pl-t{background:#1d3d2e;color:#8fe0b6}.pl-t.m{background:#1f3350;color:#a9c9f7}.pl-t.h{background:#46340f;color:#f5cd84}.pl-t.x{background:#4d211d;color:#ffb3aa}}
 .msg.w{color:#8a5600}@media (prefers-color-scheme:dark){.msg.w{color:#f5cd84}}
+
+/* ---- Андуурдаг үгс (confus.js) ---- */
+.cfr{display:block;position:relative;text-decoration:none;color:var(--ink);padding-right:58px}.cfr small{display:block;color:var(--mut);margin-top:2px}.cf-w{font-size:24px}.cf-w i{font-style:normal;color:var(--mut);margin:0 8px}
+.cfr em{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-style:normal;font-weight:700;color:var(--mut)}.cfr em.ok{color:var(--g);font-size:22px}
+.cf-h{font-size:32px;margin:6px 0 12px}.cf-t{background:var(--g2);box-shadow:none}.cf-top{display:flex;align-items:center;gap:12px}.cf-top a{font-size:32px;color:var(--ink);text-decoration:none}.cf-top .p{flex:1;color:var(--g);font-weight:600}
+.cf-ex{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:10px}.cf-ex>div{flex:1;min-width:0}.cf-ex .zh{font-size:20px}.app mark,.cf-ex mark,.cf-q mark{background:none;color:var(--g);font-weight:700}
+.cf-q #cfZ{font-size:25px;line-height:1.5}.cf-fb{margin-top:14px;padding:12px 14px;border-radius:14px;background:#fdecea;color:var(--ink)}.cf-fb.ok{background:#e3f6ea}.cf-fb p{margin:6px 0 0;font-size:15px}.cf-q .row{margin-top:12px}
+@media (prefers-color-scheme:dark){.cf-fb{background:#46231f}.cf-fb.ok{background:#1d3d2e}}
