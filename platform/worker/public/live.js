@@ -152,7 +152,7 @@ function liveSetup(again) {
   document.body.classList.remove('live-on', 'live-host');
   const c = liveCfg();
   const chips = (key, list, cur) => `<div class="chips wrap">${list.map(([v, n]) => `<button type="button" class="chip ${String(v) === String(cur) ? 'on' : ''}" data-lc="${key}" data-v="${v}">${n}</button>`).join('')}</div>`;
-  app().innerHTML = `<a class="back" href="#/games">← Тоглоомууд</a><h1>🏆 Ангийн тэмцээн</h1><p class="sub">Сурагчид утсаараа орж зэрэг хариулна. Асуулт бүрийн дараа байр нь солигдоно.</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>🏆 Ангийн тэмцээн</h1><p class="sub">Сурагчид утсаараа орж зэрэг хариулна. Асуулт бүрийн дараа байр нь солигдоно.</p>
   <div class="card"><b>Түвшин</b>${chips('lv', LEVELS.filter((l) => lvOpen(l.id)).map((l) => [l.id, l.name]), fcLv())}
     <b class="lh">Асуултын төрөл</b>${chips('kind', LV_KINDS, c.kind)}
     <b class="lh">Асуултын тоо</b>${chips('n', [5, 10, 15, 20, 30].map((x) => [x, x]), c.n)}

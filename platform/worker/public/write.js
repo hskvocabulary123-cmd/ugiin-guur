@@ -5,9 +5,9 @@ const WR = { hw: null, tok: null };
 const WR_N = { write: 5, trace: 3 };
 
 function viewWrite() {
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>✍️ Ханз бичих</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>✍️ Ханз бичих</h1>${lockBanner()}`; return; }
   const n = favIds().length;
-  app().innerHTML = `<h1>✍️ Ханз бичих</h1><p class="sub">Хуруугаараа зурлага бүрийг дарааллаар нь зурна.</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>✍️ Ханз бичих</h1><p class="sub">Хуруугаараа зурлага бүрийг дарааллаар нь зурна.</p>
   <div class="card"><b>Түвшин</b><div class="chips">${LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-glv="${l.id}">${l.name}</button>`).join('')}</div></div>
   <div class="card wrc"><div class="wrc-t"><span>🖌️</span><div><b>Бичих дасгал</b><p>Зурлагыг үзээд, дагаж зураад, эцэст нь цээжээр бичнэ. ${WR_N.trace} үг.</p></div></div>
     <div class="row"><a class="btn" href="#/play/trace">Эхлэх</a>${n ? '<a class="btn ghost" href="#/play/trace?src=fav">❤ Хадгалсан үгс</a>' : ''}</div></div>

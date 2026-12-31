@@ -46,13 +46,13 @@ async function viewCards() {
   if (!S.me) { location.hash = '#/'; return; }
   FC.card = null;
   const saving = FC.pending.length ? flush() : FC.saving;
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>Флэш карт</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>Флэш карт</h1>${lockBanner()}`; return; }
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
   try { await saving; await loadState(); } catch (e) { if (here()) errBox(e); return; }
   if (!here()) return;
   const c = S.cs, g = c.goal, nw = c.today.new_words;
   const left = Math.max(0, g - nw);
-  app().innerHTML = `<h1>🃏 Флэш карт</h1><p class="sub">${esc(S.learner.nickname)} · 🔥 ${c.streak} өдөр дараалан</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>🃏 Флэш карт</h1><p class="sub">${esc(S.learner.nickname)} · 🔥 ${c.streak} өдөр дараалан</p>
   <div class="stats">
     <div class="stat"><b>${nw}/${g}</b><span>🆕 Өнөөдөр шинэ</span></div>
     <div class="stat"><b>${c.due_count}</b><span>🔁 Давтах</span></div>

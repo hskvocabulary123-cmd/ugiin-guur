@@ -55,11 +55,11 @@ async function exClips(id) {
 
 // ---------- Шалгалтын жагсаалт ----------
 async function viewExam(parts) {
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>📝 HSK загвар шалгалт</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📝 HSK загвар шалгалт</h1>${lockBanner()}`; return; }
   examStop(); stopTimer();
   if (parts[1] && parts[2] === 'dun') return exReview(parts[1]);
   const st = exLoad(), run = st.run && EXAMS.find((x) => x.id === st.run.id);
-  app().innerHTML = `<h1>📝 HSK загвар шалгалт</h1><p class="sub">Жинхэнэ шалгалт шиг бичлэг сонсож, хугацаатай уншиж, бичнэ. Төгсгөлд нь сул тал, давтах үгсийг тань харуулна.</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📝 HSK загвар шалгалт</h1><p class="sub">Жинхэнэ шалгалт шиг бичлэг сонсож, хугацаатай уншиж, бичнэ. Төгсгөлд нь сул тал, давтах үгсийг тань харуулна.</p>
   ${run ? `<div class="card exrun"><b>Дутуу шалгалт: HSK ${run.lv}</b><p class="small">${EX_SEC[st.run.sec][1]} хэсэг дээр зогссон.</p><div class="row"><button class="btn" id="exCont">Үргэлжлүүлэх</button><button class="btn ghost" id="exDrop">Устгах</button></div></div>` : ''}
   ${EXAMS.map((x) => { const open = lvOpen(x.lv), last = (st.last || {})[x.id];
     return `<div class="card exc"><div class="exc-t"><span class="badge b${x.lv}">HSK ${x.lv}</span><div><b>${x.n[0] + x.n[1] + x.n[2]} асуулт, ${x.min[0] + x.min[1] + x.min[2]} минут орчим</b><small>Сонсох ${x.n[0]} · Унших ${x.n[1]}${x.n[2] ? ` · Бичих ${x.n[2]}` : ''}</small></div>${last && last.p != null ? `<span class="exp">${last.p}%<small>сүүлд</small></span>` : ''}</div>

@@ -37,7 +37,7 @@ function planRow() {
 function planRefresh() { const el = document.getElementById('planRow'); if (el) el.outerHTML = planRow(); }
 
 async function viewPlan() {
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>📅 Шалгалтын төлөвлөгөө</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📅 Шалгалтын төлөвлөгөө</h1>${lockBanner()}`; return; }
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
   try { await loadState(); } catch (e) { if (here()) errBox(e); return; }
   if (!here()) return;
@@ -53,7 +53,7 @@ function planForm() {
   const dates = HSK_DATES.filter((d) => d[0] > today), own = PL.date && !dates.some((d) => d[0] === PL.date);
   const tag = (n) => { const [t, c] = planPace(n); return `<em class="pl-t ${c}">${t}</em>`; };
   const c = PL.date ? planCalc(PL) : null;
-  app().innerHTML = `<h1>📅 Шалгалтын төлөвлөгөө</h1>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📅 Шалгалтын төлөвлөгөө</h1>
   <div class="card"><b>1. Ямар түвшний шалгалт өгөх вэ?</b><div class="chips wrap">${PLAN_LV.map((l) => `<button class="chip ${PL.lv === l ? 'on' : ''}" data-plv="${l}">HSK ${l}</button>`).join('')}</div>
     ${PL.lv === '1' ? '' : `<b class="pl-q">2. Аль түвшний үгнээс эхлэх вэ?</b><p class="small">Доод түвшний үгийг сайн мэддэг бол алгасаж болно.</p><div class="chips wrap">${PLAN_LV.filter((l) => +l <= +PL.lv).map((l) => `<button class="chip ${PL.from === l ? 'on' : ''}" data-pfr="${l}">HSK ${l}</button>`).join('')}</div>`}</div>
   <div class="card"><b>${PL.lv === '1' ? 2 : 3}. Хэзээ өгөх вэ?</b><p class="small">Олон улсын HSK-ийн 2027 оны албан ёсны өдрүүд. Өөрийн төвд тухайн өдөр шалгалт авах эсэхийг заавал лавлаарай.</p>
@@ -90,7 +90,7 @@ function planShow() {
     ...(off ? [[off[1], 'Цаасаар өгөх бүртгэл хаагдана'], [off[2], 'Компьютероор өгөх бүртгэл хаагдана']].filter((x) => x[0] >= today).map((x) => [x[0], li(dMn(x[0]), x[1], 'Төв нь эрт хааж болох тул өмнө нь бүртгүүлээрэй')]) : []),
     ...(c.rev && c.revFrom >= today ? [[c.revFrom, li(dMn(c.revFrom), 'Зөвхөн давталт', `Сүүлийн ${c.rev} өдөр шинэ үг үзэхгүй${exam ? '. Загвар шалгалт өгөөрэй' : ''}`)]] : []),
     [p.date, li(dMn(p.date), `HSK ${p.lv} шалгалт`, '', 'end')]];
-  app().innerHTML = `<h1>📅 HSK ${p.lv} шалгалт</h1><p class="sub">${dMn(p.date, true)}, ${dWd(p.date)}</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📅 HSK ${p.lv} шалгалт</h1><p class="sub">${dMn(p.date, true)}, ${dWd(p.date)}</p>
   ${c.days < 0 ? '<div class="card hero"><h1>Шалгалтын өдөр өнгөрсөн</h1><p>Дүн ямар гарсан бэ? Дараагийн түвшиндээ шинэ төлөвлөгөө гаргаарай.</p></div>' : `<div class="card hero pl-top"><div class="pl-big"><div><b>${c.days}</b><span>өдөр үлдсэн</span></div><div><b>${c.left ? c.per : '✓'}</b><span>${c.left ? 'шинэ үг өдөрт' : 'үгээ дуусгасан'}</span></div></div>
     <div class="bar"><i style="width:${pc}%"></i></div><p class="small">${done} / ${c.total} үг үзсэн (${pc}%)</p>
     ${c.left ? `<p>${c.need ? `Өнөөдөр ${nw ? 'дахиад ' : ''}<b>${c.need}</b> шинэ үг үзнэ.` : '🎉 Өнөөдрийн шинэ үгээ үзчихлээ.'}${S.cs.due_count ? ` Давтах ${S.cs.due_count} үг байна.` : ''}</p>` : `<p>Одоо давталт, загвар шалгалт хамгийн чухал.${S.cs.due_count ? ` Давтах ${S.cs.due_count} үг байна.` : ''}</p>`}

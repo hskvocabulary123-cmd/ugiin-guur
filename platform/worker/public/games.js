@@ -37,13 +37,18 @@ async function viewGames() {
   stopTimer();
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
   let qs, lb;
-  try { [qs, lb] = await Promise.all([loadSummary(), api('/api/leaderboard?learner_id=' + S.learner.id)]); }
-  catch (e) { if (here()) errBox(e); return; }
-  if (!here()) return;
+  // Оноо, чансаа ачаалагдаагүй ч дасгалын жагсаалт нээгдэнэ
+  const none = (d) => (e) => { err = err || e; return d; }; let err = null;
+  [qs, lb] = await Promise.all([loadSummary().catch(none(null)), api('/api/leaderboard?learner_id=' + S.learner.id).catch(none(null))]);
+  if (!here() || !S.me) return;
+  if (!qs) qs = { by_type: {}, points_total: null, daily_today: null }; if (!lb) lb = { top: null };
   const d = qs.daily_today;
-  app().innerHTML = `<h1>🎮 Тест, тоглоом</h1><p class="sub">${esc(S.learner.nickname)} · ⭐ ${qs.points_total} оноо</p>
+  app().innerHTML = `<h1>🎯 Дасгал, тоглоом</h1><p class="sub">${esc(S.learner.nickname)}${qs.points_total == null ? '' : ` · ⭐ ${qs.points_total} оноо`}</p>
+  ${err ? `<div class="card"><b>Оноо, чансаа ачаалсангүй</b><p class="small">${esc(tmsg(err))}</p><button class="btn sm ghost" id="retry">Дахин оролдох</button></div>` : ''}
   <div class="card lcta"><b>🏆 Ангийн тэмцээн</b><p>Багш тоглоом нээнэ, сурагчид утсаараа орж зэрэг хариулна.</p>
     <div class="row"><a class="btn y" href="#/live/host">Тэмцээн нээх</a><a class="btn w" href="#/live">Кодоор орох</a></div></div>
+  <a class="card favrow" href="#/cards"><span class="fr-h">🃏</span><span class="fr-t"><b>Флэш карт</b><small>Шинэ үг сурах, сурснаа давтах</small></span><span class="arr">›</span></a>
+  <h2>Тоглоом, тест</h2>
   <div class="card"><b>Түвшин</b><div class="chips">${LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-glv="${l.id}">${l.name}</button>`).join('')}</div></div>
   <div class="card daily"><div class="row"><div><b style="font-size:18px">📅 Өдрийн сорил</b>
     <div class="small">${d ? `Өнөөдөр хийсэн: ${d.score}/${d.max_score} ${starStr(d.stars)}` : '10 асуулт · +20 урамшуулал · өдөрт 1 удаа'}</div></div>
@@ -58,10 +63,11 @@ async function viewGames() {
     <div class="pd-av">${avHtml(x, x.rank === 1 ? 64 : 52)}<i>${['🥇', '🥈', '🥉'][x.rank - 1]}</i></div><b>${esc(x.nickname)}</b><small>${x.points} оноо</small>${lbDel(x)}</div>`).join('')}</div>
     <p class="small" style="text-align:center">${esc(wkRange(lb.prev.week_start))}${lb.prev.top.some((x) => x.me) ? ' · 🎉 Та ялагчдын нэг боллоо!' : ''}</p></div>` : ''}
   <h2>🏆 Энэ 7 хоногийн шилдэг</h2>
-  <div class="card">${lb.top.length ? `<ol class="lb">${lb.top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="rk">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>${avHtml(x, 32)}<b>${esc(x.nickname)}</b>${lbDel(x)}<span class="pt">${x.points}</span></li>`).join('')}</ol>` : '<p class="small">Энэ долоо хоногт хараахан оноо цуглуулаагүй байна. Түрүүлээрэй!</p>'}
+  <div class="card">${!lb.top ? '<p class="small">Чансаа ачаалсангүй.</p>' : lb.top.length ? `<ol class="lb">${lb.top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="rk">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>${avHtml(x, 32)}<b>${esc(x.nickname)}</b>${lbDel(x)}<span class="pt">${x.points}</span></li>`).join('')}</ol>` : '<p class="small">Энэ долоо хоногт хараахан оноо цуглуулаагүй байна. Түрүүлээрэй!</p>'}
     <p class="small">Оноо: флэш карт болон тоглоомоор цуглуулна. Даваа гараг бүр шинээр эхэлнэ. Зөвхөн нэрийн эхний үг харагдана.</p></div>
   <a class="btn ghost" href="#/progress" style="text-align:center;text-decoration:none">📈 Миний ахиц, шагналууд</a>`;
   document.querySelectorAll('[data-glv]').forEach((b) => (b.onclick = () => { localStorage.ug_fc_lv = b.dataset.glv; document.querySelectorAll('[data-glv]').forEach((x) => x.classList.toggle('on', x === b)); }));
+  if (err) $('#retry').onclick = viewGames;
   const dp = $('[data-play="daily"]'); if (dp) dp.onclick = () => { location.hash = '#/play/daily'; };
   document.querySelectorAll('[data-phdel]').forEach((b) => (b.onclick = async () => {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Устгах уу?'; return; }

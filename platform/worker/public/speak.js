@@ -90,9 +90,9 @@ async function spPlay(us) {
 // ---------- Дэлгэц ----------
 async function viewSpeak(parts) {
   speakStop();
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>🎤 Дуудлага</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>🎤 Дуудлага</h1>${lockBanner()}`; return; }
   const here = location.hash, id = +parts[1] || 0; app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-  const open = LEVELS_SP().filter(lvOpen); if (!open.length) { app().innerHTML = '<h1>🎤 Дуудлага</h1><div class="empty">Энэ хэсэг HSK түвшний үгтэй. Номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
+  const open = LEVELS_SP().filter(lvOpen); if (!open.length) { app().innerHTML = '<a class="back" href="#/games">← Дасгал</a><h1>🎤 Дуудлага</h1><div class="empty">Энэ хэсэг HSK түвшний үгтэй. Номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
   if (!open.includes(SPK.lv)) SPK.lv = open.includes(fcLv()) ? fcLv() : open[0];
   try { await loadLevel(id ? lvOfId(id).id : SPK.lv); } catch (e) { if (location.hash !== here) return; app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = () => viewSpeak(parts); return; }
   if (location.hash !== here) return;
@@ -103,7 +103,7 @@ async function viewSpeak(parts) {
 const LEVELS_SP = () => ['1', '2', '3', '4', '5', '6', '7-9'];
 function spShow() {
   speakStop(); const w = SPK.ws[SPK.i], syl = w.p.split('/')[0].split(/[\s'’\-]+/).flatMap((t) => (pySplit(t) || [[0, t.length]]).map(([a, b]) => t.slice(a, b))).filter(Boolean); SPK.md = spModelCurve(syl); SPK.model = null;
-  app().innerHTML = `${SPK.one ? '<a class="back" href="javascript:history.back()">← Буцах</a>' : `<h1>🎤 Дуудлага</h1><div class="chips">${SPK.open.map((l) => `<button class="chip ${SPK.lv === l ? 'on' : ''}" data-spl="${l}">HSK ${l}</button>`).join('')}</div><p class="small">${SPK.i + 1} / ${SPK.ws.length}</p>`}
+  app().innerHTML = `${SPK.one ? '<a class="back" href="javascript:history.back()">← Буцах</a>' : `<a class="back" href="#/games">← Дасгал</a><h1>🎤 Дуудлага</h1><div class="chips">${SPK.open.map((l) => `<button class="chip ${SPK.lv === l ? 'on' : ''}" data-spl="${l}">HSK ${l}</button>`).join('')}</div><p class="small">${SPK.i + 1} / ${SPK.ws.length}</p>`}
   <div class="card hero sp"><div class="h zh">${esc(w.h)}</div><div class="p">${esc(w.p)}</div><div class="small">${esc((w.s[0] || {}).mn || '')}</div>
     <div class="sp-t">${syl.map((s) => `<span><b>${esc(s)}</b>${spTone(s) ? spTone(s) + '-р аялга: ' : ''}${SP_TONE[spTone(s)]}</span>`).join('')}</div>
     <div id="spC" class="sp-c"></div><p id="spMsg" class="small" aria-live="polite">Эхлээд жишээг сонсоод, дараа нь микрофон дарж хэлээрэй.</p>

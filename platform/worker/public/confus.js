@@ -14,9 +14,9 @@ const cfNorm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300\u0301\u0
 const cfSay = (z) => `<button class="ibtn" data-say="${esc(z)}" aria-label="Сонсох">🔊</button>`;
 
 async function viewConfus(parts, qs) {
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>🔍 Андуурдаг үгс</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>🔍 Андуурдаг үгс</h1>${lockBanner()}`; return; }
   const open = CF_LV.filter(lvOpen);
-  if (!open.length) { app().innerHTML = '<h1>🔍 Андуурдаг үгс</h1><div class="empty">Энэ хэсэг HSK 1–6 түвшний үгтэй. Номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
+  if (!open.length) { app().innerHTML = '<a class="back" href="#/games">← Дасгал</a><h1>🔍 Андуурдаг үгс</h1><div class="empty">Энэ хэсэг HSK 1–6 түвшний үгтэй. Номоо бүртгүүлэхэд нээгдэнэ.<br><a class="more" href="#/library">Ном үзэх</a></div>'; return; }
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
   let all; try { all = await cfAll(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = () => viewConfus(parts, qs); return; }
   if (route().parts[0] !== 'confus') return;
@@ -25,7 +25,7 @@ async function viewConfus(parts, qs) {
   if (g) return parts[2] === 'test' ? cfStart(shuffle(g.q.map((q) => ({ g, q }))), g.id) : cfGroup(g, all);
   if (!open.includes(CF.lv)) CF.lv = open.includes(fcLv()) ? fcLv() : open[0];
   const list = all.filter((x) => x.lv === CF.lv), done = cfDone(), n = list.filter((x) => done[x.id] === 100).length;
-  app().innerHTML = `<h1>🔍 Андуурдаг үгс</h1><p class="sub">Монголоор адилхан орчуулагддаг ч хэрэглээ нь өөр үгс.</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>🔍 Андуурдаг үгс</h1><p class="sub">Монголоор адилхан орчуулагддаг ч хэрэглээ нь өөр үгс.</p>
   <div class="chips">${open.map((l) => `<button class="chip ${CF.lv === l ? 'on' : ''}" data-cfl="${l}">HSK ${l}</button>`).join('')}</div>
   <a class="card favrow big" href="#/confus/mix"><span class="fr-h">🎯</span><span class="fr-t"><b>Холимог дасгал</b><small>HSK ${CF.lv}-ийн хосуудаас 10 асуулт</small></span><span class="arr">›</span></a>
   <p class="small">Бүрэн зөв хийсэн: ${n} / ${list.length}</p>

@@ -459,11 +459,6 @@ async function viewWord(id) {
   cfWord(id);
 }
 
-function viewSoon() {
-  return `<h1>Удахгүй 🚀</h1><p class="sub">Тест, тоглоом, сонсгол, ахицын хэсэг дараагийн шатуудад нэмэгдэнэ.</p>
-  <div class="card"><b>🎮 Тест, тоглоом</b><p class="small">Сонголттой тест, хослуулах, өгүүлбэр угсрах, цагтай тест, өдрийн сорил. Оноо, од, шагнал.</p></div>
-  <a class="btn" href="#/cards" style="text-align:center;text-decoration:none">Одоо флэш картаар хичээллэх</a>`;
-}
 
 let BOOKS = null;
 const money = (n) => Number(n || 0).toLocaleString('en') + '₮';
@@ -557,8 +552,8 @@ function ubStamp(s) {
 function viewMe() {
   const d = S.me, a = d.access;
   return `<h1>${esc(d.user.name)} ${d.user.role === 'admin' ? '<span class="pill on">Админ</span>' : ''}</h1><p class="sub">${esc(d.user.phone)}</p>
-  <div class="card"><b>Эрх</b><div style="margin-top:6px">${d.user.role === 'admin' ? '<span class="pill on">✓ Админ: HSK 1–9 бүгд нээлттэй</span>' : a.app ? LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<span class="pill on">✓ ${l.name}${l.id === '7-9' && a.r79 && a.r79.length === 1 ? (a.r79[0][0] === 5401 ? ' (3-р боть)' : ' (4-р боть)') : ''}</span>`).join('') : '<span class="pill">🔒 Апп хаалттай</span>'}</div>
-    <div style="margin-top:6px">${a.books.length ? a.books.map((b) => `<span class="pill on">${esc((PRODUCTS.find((p) => p.id === b) || { name: b }).name)}</span>`).join('') : '<small class="small">Идэвхтэй ном алга</small>'}</div></div>
+  <div class="card"><b>Нээгдсэн түвшин</b><div style="margin-top:6px">${d.user.role === 'admin' ? '<span class="pill on">✓ Админ: HSK 1–9 бүгд нээлттэй</span>' : a.app ? LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<span class="pill on">✓ ${l.name}${l.id === '7-9' && a.r79 && a.r79.length === 1 ? (a.r79[0][0] === 5401 ? ' (3-р боть)' : ' (4-р боть)') : ''}</span>`).join('') : '<span class="pill">🔒 Апп хаалттай</span>'}</div>
+    <b style="display:block;margin-top:12px">Миний ном</b><div style="margin-top:6px">${a.books.length ? a.books.map((b) => `<span class="pill on">${esc((PRODUCTS.find((p) => p.id === b) || { name: b }).name)}</span>`).join('') : '<small class="small">Идэвхтэй ном алга</small>'}</div></div>
   <div class="card"><b>Номын код оруулах</b><p class="small" style="margin:4px 0 0">Ном худалдаж авсны дараа ирсэн UG-XXXX-XXXX код</p>
     <form id="fC"><input id="code" placeholder="UG-XXXX-XXXX" autocapitalize="characters" maxlength="14" style="margin-top:10px"><button class="btn">Идэвхжүүлэх</button><div id="mC" class="msg"></div></form></div>
   <div class="card"><b>Миний профайл</b>
@@ -658,7 +653,7 @@ async function render() {
   if (r !== 'live') liveStop();
   if (r !== 'play') stopTimer();
   examStop(); storyStop(); speakStop();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', story: 'cards', speak: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', cards: 'games', fav: 'games', write: 'games', play: 'games', exam: 'games', plan: 'games', confus: 'games', story: 'games', speak: 'games', live: 'games', progress: 'games' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -671,7 +666,6 @@ async function render() {
   if (r === 'cards') return qs.get('src') === 'fav' ? startFavCards() : viewCards();
   if (r === 'fav') return viewFav();
   if (r === 'write') return viewWrite();
-  if (r === 'soon') { app().innerHTML = viewSoon(); return; }
   if (r === 'games') return viewGames();
   if (r === 'play') return startGame(GAMES.some((g) => g.id === parts[1]) || parts[1] === 'daily' ? parts[1] : 'mc', qs.get('src') === 'fav');
   if (r === 'live') return viewLive(parts);
