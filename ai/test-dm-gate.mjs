@@ -96,5 +96,7 @@ reset(); await msg('W1','app dangaar ni avch boloh uu'); await sleep(3000); ok(o
 x=await chat('app dotor yu bdag ve','HSK загвар шалгалт бий.\n[[BTN none]]'); ok(x.reply.includes('HSK жишиг шалгалт')&&JSON.stringify(gem[0].systemInstruction).includes('153 бүлэг'),'жишиг шалгалт гэж хэлнэ, шинэ боломж зааварт орсон');
 x=await chat('сурах апп гэж юу вэ?','z'); ok(gem.length===0&&x.reply.includes('жишиг шалгалт')&&x.buttons.length===5,'аппын карт');
 x=await chat('hsk4 tus boloh uu','Тус болно.\n[[PRICE b1]]\n👉 Шалгалтаа хэзээ өгөх вэ?'); ok(x.buttons.length===3,'үнийн хэсэгтэй хариунд товч заавал');
+x=await chat('HSK 7-9-ийн жишиг шалгалт байгаа юу','z'); ok(gem.length===0&&x.reply.startsWith('Одоогоор байхгүй')&&x.buttons.length===3,'7–9 жишиг шалгалт байхгүй');
+x=await chat('hsk 4 shalgalt apptai yu','Тус болно. 👉 Та шалгалтаа хэзээ өгөх вэ?\n[[BTN b1]]'); ok(x.reply==='Тус болно.\n\n👉 Та шалгалтаа хэзээ өгөх вэ?','асуулт тусдаа мөрөнд');
 console.log(last('V4'));}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
