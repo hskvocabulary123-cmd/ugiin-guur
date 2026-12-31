@@ -208,7 +208,9 @@ document.addEventListener('pointerdown', () => {
   if (unlocked) return; unlocked = true;
   player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; player.play().catch(() => {});
 }, { capture: true });
-async function play(id, o, text) {
+async function play(id, o, text, p) {
+  const w = o ? null : S.words.get(id), r = o || !text ? null : pyRead(text, p || (w && w.h === text ? w.p : '')); // олон дуудлагатай ганц ханз
+  if (r && (voiceMode() === 'device' || PY_HG.has(text))) return pySay(r, text);
   if (voiceMode() === 'device' && text && 'speechSynthesis' in window && (zhVoice || speechSynthesis.getVoices().length === 0)) { say(text); return; }
   try {
     const m = await audioPack(id);
@@ -704,7 +706,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-avpick]')) return avatarDlg();
   const pet = e.target.closest('[data-pet]'); if (pet) return petMascot(pet);
   if (e.target.closest('[data-applink]')) { const u = window.UG_HANDOFF(); try { navigator.clipboard.writeText(u).then(() => toast('Холбоос хуулагдлаа. Зөвхөн өөртөө ашиглаарай.'), () => toast(T.server)); } catch { toast(T.server); } return; }
-  const s = e.target.closest('[data-say]'); if (s) { e.preventDefault(); return s.dataset.aid ? play(+s.dataset.aid, +s.dataset.ao || 0, s.dataset.say) : say(s.dataset.say); }
+  const s = e.target.closest('[data-say]'); if (s) { e.preventDefault(); return s.dataset.aid ? play(+s.dataset.aid, +s.dataset.ao || 0, s.dataset.say) : sayPy(s.dataset.say, s.dataset.sp); }
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); return toggleFav(+f.dataset.fav); }
   const c = e.target.closest('[data-lv]'); if (c) { W.lv = c.dataset.lv; W.shown = 50; document.querySelectorAll('[data-lv]').forEach((x) => x.classList.toggle('on', x === c)); fillWords(); }
 });

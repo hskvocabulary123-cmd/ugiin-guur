@@ -93,7 +93,7 @@ async function stPlay(i, all) {
 function stPop(el) {
   if (ST.tok) storyStop(); document.querySelectorAll('.stpop').forEach((x) => x.remove()); document.querySelectorAll('.stw.on').forEach((x) => x.classList.remove('on'));
   const w = el.dataset.stw, [p, m, id] = ST.d.g[w]; el.classList.add('on');
-  document.body.insertAdjacentHTML('beforeend', `<div class="stpop" role="dialog" aria-label="${esc(w)}"><div class="row"><b class="zh">${esc(w)}</b><span class="p">${esc(p)}</span>${cfSay(w)}<button class="ibtn" id="stX" aria-label="Хаах">✕</button></div><p>${esc(m)}</p>${id ? `<a class="more" href="#/word/${id}">Жишээ, зурлагыг харах</a>` : ''}</div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="stpop" role="dialog" aria-label="${esc(w)}"><div class="row"><b class="zh">${esc(w)}</b><span class="p">${esc(p)}</span>${cfSay(w, p)}<button class="ibtn" id="stX" aria-label="Хаах">✕</button></div><p>${esc(m)}</p>${id ? `<a class="more" href="#/word/${id}">Жишээ, зурлагыг харах</a>` : ''}</div>`);
   $('#stX').onclick = () => { document.querySelectorAll('.stpop').forEach((x) => x.remove()); el.classList.remove('on'); };
 }
 // ---------- Асуулт ----------

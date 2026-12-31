@@ -59,7 +59,7 @@ function planForm() {
   <div class="card"><b>${PL.lv === '1' ? 2 : 3}. Хэзээ өгөх вэ?</b><p class="small">Олон улсын HSK-ийн 2027 оны албан ёсны өдрүүд. Өөрийн төвд тухайн өдөр шалгалт авах эсэхийг заавал лавлаарай.</p>
     <div class="pl-ds">${dates.map(([d, a, b]) => { const n = planCalc({ lv: PL.lv, from: PL.from, date: d }); const late = b < today; return `<button class="pl-d ${PL.date === d ? 'on' : ''}" data-pd="${d}"><span><b>${dMn(d).replace('2027 оны ', '')}</b><small>${dWd(d)} · ${n.days} өдрийн дараа${late ? ' · бүртгэл хаагдсан' : ''}</small></span><span class="pl-n">${n.left ? `<b>${n.per} үг</b><small>өдөрт</small>` : '<b>✓</b>'}</span>${n.left ? tag(n.per) : ''}</button>`; }).join('')}</div>
     <label for="plD">Өөр өдөр</label><input type="date" id="plD" min="${dAdd(today, 1)}" max="${dAdd(today, 730)}" value="${own ? PL.date : ''}"></div>
-  ${c ? `<div class="card hero pl-sum">${!c.left ? '<h1>Бүх үгийг үзсэн байна</h1><p>Шалгалт хүртэл давталт, загвар шалгалтаа хийгээрэй.</p>' : `<h1>Өдөрт ${c.per} шинэ үг</h1><p>${c.left} үг үлдсэн, ${c.study} өдөр шинэ үг үзнэ${c.rev ? `, сүүлийн ${c.rev} өдөр зөвхөн давтана` : ''}.</p>
+  ${c ? `<div class="card hero pl-sum">${!c.left ? '<h1>Бүх үгийг үзсэн байна</h1><p>Шалгалт хүртэл давталт, жишиг шалгалтаа хийгээрэй.</p>' : `<h1>Өдөрт ${c.per} шинэ үг</h1><p>${c.left} үг үлдсэн, ${c.study} өдөр шинэ үг үзнэ${c.rev ? `, сүүлийн ${c.rev} өдөр зөвхөн давтана` : ''}.</p>
     ${c.per > PLAN_MAX ? '<p class="msg e">Энэ хугацаанд багтахгүй. Хожуу өдөр эсвэл доод түвшин сонгоорой.</p>' : c.per > 40 ? '<p class="msg w">Өдөрт 40-өөс олон шинэ үг тогтоох хэцүү, давтах үг ч хурдан хуримтлагдана. Боломжтой бол хожуу өдөр сонгоорой.</p>' : ''}
     ${c.shut.length ? `<p class="msg w">HSK ${c.shut.join(', ')}-ийн үг танд нээгдээгүй байна. <a href="#/library">Номыг нь харах</a></p>` : ''}`}
     <button class="btn" id="plS" ${c.per > PLAN_MAX ? 'disabled' : ''}>Төлөвлөгөөгөө хадгалах</button></div>` : ''}
@@ -88,19 +88,19 @@ function planShow() {
   // Замын зураг: [огноо, мөр], огноогоор эрэмбэлнэ
   const road = [...c.rows.map((r) => (r.left ? [r.end, li(dMn(r.end), `HSK ${r.id}-ийн үгсийг дуусгана`, `${r.left} үг үлдсэн`)] : ['', li('✓', `HSK ${r.id}-ийн үгсийг үзсэн`, `${r.n} үг`, 'ok')])),
     ...(off ? [[off[1], 'Цаасаар өгөх бүртгэл хаагдана'], [off[2], 'Компьютероор өгөх бүртгэл хаагдана']].filter((x) => x[0] >= today).map((x) => [x[0], li(dMn(x[0]), x[1], 'Төв нь эрт хааж болох тул өмнө нь бүртгүүлээрэй')]) : []),
-    ...(c.rev && c.revFrom >= today ? [[c.revFrom, li(dMn(c.revFrom), 'Зөвхөн давталт', `Сүүлийн ${c.rev} өдөр шинэ үг үзэхгүй${exam ? '. Загвар шалгалт өгөөрэй' : ''}`)]] : []),
+    ...(c.rev && c.revFrom >= today ? [[c.revFrom, li(dMn(c.revFrom), 'Зөвхөн давталт', `Сүүлийн ${c.rev} өдөр шинэ үг үзэхгүй${exam ? '. Жишиг шалгалт өгөөрэй' : ''}`)]] : []),
     [p.date, li(dMn(p.date), `HSK ${p.lv} шалгалт`, '', 'end')]];
   app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📅 HSK ${p.lv} шалгалт</h1><p class="sub">${dMn(p.date, true)}, ${dWd(p.date)}</p>
   ${c.days < 0 ? '<div class="card hero"><h1>Шалгалтын өдөр өнгөрсөн</h1><p>Дүн ямар гарсан бэ? Дараагийн түвшиндээ шинэ төлөвлөгөө гаргаарай.</p></div>' : `<div class="card hero pl-top"><div class="pl-big"><div><b>${c.days}</b><span>өдөр үлдсэн</span></div><div><b>${c.left ? c.per : '✓'}</b><span>${c.left ? 'шинэ үг өдөрт' : 'үгээ дуусгасан'}</span></div></div>
     <div class="bar"><i style="width:${pc}%"></i></div><p class="small">${done} / ${c.total} үг үзсэн (${pc}%)</p>
-    ${c.left ? `<p>${c.need ? `Өнөөдөр ${nw ? 'дахиад ' : ''}<b>${c.need}</b> шинэ үг үзнэ.` : '🎉 Өнөөдрийн шинэ үгээ үзчихлээ.'}${S.cs.due_count ? ` Давтах ${S.cs.due_count} үг байна.` : ''}</p>` : `<p>Одоо давталт, загвар шалгалт хамгийн чухал.${S.cs.due_count ? ` Давтах ${S.cs.due_count} үг байна.` : ''}</p>`}
+    ${c.left ? `<p>${c.need ? `Өнөөдөр ${nw ? 'дахиад ' : ''}<b>${c.need}</b> шинэ үг үзнэ.` : '🎉 Өнөөдрийн шинэ үгээ үзчихлээ.'}${S.cs.due_count ? ` Давтах ${S.cs.due_count} үг байна.` : ''}</p>` : `<p>Одоо давталт, жишиг шалгалт хамгийн чухал.${S.cs.due_count ? ` Давтах ${S.cs.due_count} үг байна.` : ''}</p>`}
     <a class="btn" href="#/cards" id="plGo" style="text-align:center;text-decoration:none">Үгээ үзэх</a></div>`}
   ${slow ? `<div class="card pl-slow"><b>Хуваариас бага зэрэг хоцорчээ</b><p class="small">Шалгалтдаа амжихын тулд өдөрт ${S.cs.goal} биш ${c.per} шинэ үг үзэх хэрэгтэй.</p><button class="btn" id="plUp">Өдрийн зорилгоо ${c.per} болгох</button></div>` : ''}
   ${c.days >= 0 && c.per > PLAN_MAX ? '<div class="card pl-slow"><b>Үлдсэн хугацаанд багтахгүй боллоо</b><p class="small">Хожуу өдөр эсвэл доод түвшин сонгож төлөвлөгөөгөө өөрчлөөрэй.</p></div>' : ''}
   ${c.shut.length && c.days >= 0 ? `<div class="card pl-slow"><b>HSK ${c.shut.join(', ')}-ийн үг нээгдээгүй байна</b><p class="small">Эдгээр үгийг аппаар үзэхийн тулд <a href="#/library">номыг нь</a> авах хэрэгтэй.</p></div>` : ''}
   ${c.days >= 0 ? `<h2>Замын зураг</h2><div class="card"><ul class="pl-tl">
     ${road.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map((x) => x[1]).join('')}</ul></div>` : ''}
-  ${exam && lvOpen(p.lv) ? `<a class="card favrow" href="#/exam"><span class="fr-h">📝</span><span class="fr-t"><b>HSK ${p.lv} загвар шалгалт</b><small>Одоо өгөөд сул талаа мэдэж аваарай</small></span><span class="arr">›</span></a>` : ''}
+  ${exam && lvOpen(p.lv) ? `<a class="card favrow" href="#/exam"><span class="fr-h">📝</span><span class="fr-t"><b>HSK ${p.lv} жишиг шалгалт</b><small>Одоо өгөөд сул талаа мэдэж аваарай</small></span><span class="arr">›</span></a>` : ''}
   <div class="row"><button class="btn ghost" id="plE">Өөрчлөх</button><button class="btn ghost" id="plDel">Устгах</button></div>
   <p class="small">«Үзсэн» гэдэг нь картаар нэг удаа ч болов үзсэн үг. Шалгалтын өдрүүдийн эх сурвалж: <a href="https://admin.chinesetest.cn/gonewcontent.do?id=51618992" target="_blank" rel="noopener">chinesetest.cn</a></p>`;
   const go = $('#plGo'); if (go) go.onclick = () => { if (cur) localStorage.ug_fc_lv = cur.id; };

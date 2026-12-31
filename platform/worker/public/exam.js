@@ -1,4 +1,4 @@
-// Үгийн гүүр — HSK 3.0 загвар шалгалт (сонсох, унших, бичих). Бүтэц: chinesetest.cn-ийн албан ёсны хуваарь.
+// Үгийн гүүр — HSK 3.0 жишиг шалгалт (сонсох, унших, бичих). Бүтэц: chinesetest.cn-ийн албан ёсны хуваарь.
 // Асуулт: /exam/<түвшин>-<дугаар>.json, дуу: .bin (audioPack-тай ижил бүтэц). Эрхийг Worker шалгана.
 'use strict';
 const EXAMS = [
@@ -20,7 +20,7 @@ const EX_WAIT = 15; // сонссоны дараа нэг асуултад ха�
 const EX_LET = 'ABCDEF';
 const EX = { on: false, tok: null, papers: new Map(), clips: null };
 // Нүүр, тоглоомын хуудсан дахь «Шалгалтын бэлтгэл» мөрүүд
-const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK загвар шалгалт', desc: 'Сонсох, унших, бичих хэсэг, цагтай. HSK 1–6' }, { href: '#/confus', ico: '🔍', name: 'Андуурдаг үгс', desc: '了解, 理解 хоёр юугаараа өөр вэ? Тайлбар, дасгал' }, { href: '#/story', ico: '📖', name: 'Богино түүх', desc: 'Түвшнийхээ үгээр бичсэн түүх унших, сонсох' }, { href: '#/speak', ico: '🎤', name: 'Дуудлага', desc: 'Үгээ бичээд, өнгө аялгаа жишээтэй харьцуулах' }];
+const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK жишиг шалгалт', desc: 'Сонсох, унших, бичих хэсэг, цагтай. HSK 1–6' }, { href: '#/confus', ico: '🔍', name: 'Андуурдаг үгс', desc: '了解, 理解 хоёр юугаараа өөр вэ? Тайлбар, дасгал' }, { href: '#/story', ico: '📖', name: 'Богино түүх', desc: 'Түвшнийхээ үгээр бичсэн түүх унших, сонсох' }, { href: '#/speak', ico: '🎤', name: 'Дуудлага', desc: 'Үгээ бичээд, өнгө аялгаа жишээтэй харьцуулах' }];
 const prepRows = () => (hasApp() && S.learner ? `<h2>Шалгалтын бэлтгэл</h2>${PREP.map((x) => `<a class="card favrow" href="${x.href}"><span class="fr-h">${x.ico}</span><span class="fr-t"><b>${x.name}</b><small>${x.desc}</small></span><span class="arr">›</span></a>`).join('')}${planRow()}` : '');
 
 const exKey = () => 'ug_exam_' + S.learner.id;
@@ -38,14 +38,14 @@ function examStop() {
 }
 async function exPaper(id) {
   if (EX.papers.has(id)) return EX.papers.get(id);
-  const d = await api(`/exam/${id}.json?v=1`);
+  const d = await api(`/exam/${id}.json?v=2`);
   let n = 0; const sec = { L: [], R: [], W: [] };
   for (const p of d.parts) for (const g of p.g) { g.part = p; for (const q of g.q) q.n = ++n; sec[p.s].push(g); }
   d.sec = sec; d.id = id; EX.papers.set(id, d); return d;
 }
 async function exClips(id, pct) {
   if (EX.clips && EX.clips.id === id) return EX.clips.m;
-  const buf = await netBuf(`/exam/${id}.bin?v=1`, pct), dv = new DataView(buf), n = dv.getUint16(0, true), m = new Map(); let off = 2 + 6 * n;
+  const buf = await netBuf(`/exam/${id}.bin?v=2`, pct), dv = new DataView(buf), n = dv.getUint16(0, true), m = new Map(); let off = 2 + 6 * n;
   for (let i = 0; i < n; i++) { const o = dv.getUint16(2 + 6 * i, true), len = dv.getUint32(4 + 6 * i, true); m.set(o, URL.createObjectURL(new Blob([buf.slice(off, off + len)], { type: 'audio/mpeg' }))); off += len; }
   if (EX.clips) EX.clips.m.forEach((u) => URL.revokeObjectURL(u));
   EX.clips = { id, m }; return m;
@@ -53,11 +53,11 @@ async function exClips(id, pct) {
 
 // ---------- Шалгалтын жагсаалт ----------
 async function viewExam(parts) {
-  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📝 HSK загвар шалгалт</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📝 HSK жишиг шалгалт</h1>${lockBanner()}`; return; }
   examStop(); stopTimer();
   if (parts[1] && parts[2] === 'dun') return exReview(parts[1]);
   const st = exLoad(), run = st.run && EXAMS.find((x) => x.id === st.run.id);
-  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📝 HSK загвар шалгалт</h1><p class="sub">Жинхэнэ шалгалт шиг бичлэг сонсож, хугацаатай уншиж, бичнэ. Төгсгөлд нь сул тал, давтах үгсийг тань харуулна.</p>
+  app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📝 HSK жишиг шалгалт</h1><p class="sub">Жинхэнэ шалгалт шиг бичлэг сонсож, хугацаатай уншиж, бичнэ. Төгсгөлд нь сул тал, давтах үгсийг тань харуулна.</p>
   ${run ? `<div class="card exrun"><b>Дутуу шалгалт: HSK ${run.lv}</b><p class="small">${EX_SEC[st.run.sec][1]} хэсэг дээр зогссон.</p><div class="row"><button class="btn" id="exCont">Үргэлжлүүлэх</button><button class="btn ghost" id="exDrop">Устгах</button></div></div>` : ''}
   ${EXAMS.map((x) => { const open = lvOpen(x.lv), last = (st.last || {})[x.id];
     return `<div class="card exc"><div class="exc-t"><span class="badge b${x.lv}">HSK ${x.lv}</span><div><b>${x.n[0] + x.n[1] + x.n[2]} асуулт, ${x.min[0] + x.min[1] + x.min[2]} минут орчим</b><small>Сонсох ${x.n[0]} · Унших ${x.n[1]}${x.n[2] ? ` · Бичих ${x.n[2]}` : ''}</small></div>${last && last.p != null ? `<span class="exp">${last.p}%<small>сүүлд</small></span>` : ''}</div>

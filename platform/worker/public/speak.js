@@ -85,7 +85,7 @@ const spVoice = (h) => new Promise((ok) => { if (!('speechSynthesis' in window))
 async function spPlay(us) {
   if (SPK.rec || SPK.tok) return; SPK.on = true; const w = SPK.ws[SPK.i], t = (SPK.pt = {});
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  try { for (const u of us) { if ( SPK.pt !== t || !SPK.on || SPK.ws[SPK.i] !== w) return; player.pause(); if (u === 'model' && !spClip()) { await spVoice(w.h); continue; } player.src = u === 'model' ? SPK.model : u; player.currentTime = 0; await new Promise((ok, no) => { player.onended = ok; player.onerror = no; player.play().catch(no); }); await new Promise((r) => setTimeout(r, 250)); } } catch (e) { if (SPK.pt === t && e && e.name === 'NotAllowedError') toast('Дуу эхэлсэнгүй. Дахин дарна уу.'); } finally { if (SPK.pt === t) player.onended = player.onerror = null; }
+  try { for (const u of us) { if ( SPK.pt !== t || !SPK.on || SPK.ws[SPK.i] !== w) return; player.pause(); const r = u === 'model' ? pyRead(w.h, w.p) : null; if (u === 'model' && !(r && r.clip) && !spClip()) { await spVoice(r ? r.z : w.h); continue; } player.src = r && r.clip ? r.clip : u === 'model' ? SPK.model : u; player.currentTime = 0; await new Promise((ok, no) => { player.onended = ok; player.onerror = no; player.play().catch(no); }); await new Promise((r) => setTimeout(r, 250)); } } catch (e) { if (SPK.pt === t && e && e.name === 'NotAllowedError') toast('Дуу эхэлсэнгүй. Дахин дарна уу.'); } finally { if (SPK.pt === t) player.onended = player.onerror = null; }
 }
 // ---------- Дэлгэц ----------
 async function viewSpeak(parts) {

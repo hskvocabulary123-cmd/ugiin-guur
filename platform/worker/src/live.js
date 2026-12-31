@@ -126,7 +126,7 @@ export class LiveRoom {
     if (m.phase === 'q') {
       const now = Date.now();
       Object.assign(d, { k: q.k, p: q.p, o: q.o, limit: m.limit, wait: Math.max(0, m.t0 - now), left: Math.max(0, this.end() - Math.max(now, m.t0)) });
-      if (host) { Object.assign(d, this.count()); d.say = q.k === 'listen' ? q.w.h : ''; d.id = q.k === 'listen' ? q.w.id : 0; }
+      if (host) { Object.assign(d, this.count()); d.say = q.k === 'listen' ? q.w.h : ''; d.id = q.k === 'listen' ? q.w.id : 0; if (q.k === 'listen') d.sp = q.w.p; }
       else d.picked = me.a ? me.a.k : null;
       return d;
     }

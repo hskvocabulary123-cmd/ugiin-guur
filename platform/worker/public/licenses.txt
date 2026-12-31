@@ -252,3 +252,8 @@ jsqr.min.js — jsQR v1.4.0 (https://github.com/cozmo/jsQR), minified, otherwise
    See the License for the specific language governing permissions and
    limitations under the License.
 
+================================================================
+Mandarin pinyin sounds (/py/*.mp3)
+Source: mp3-chinese-pinyin-sound (davinfifield), npm package @hanzikite/pinyin-mp3 1.0.0
+License: The Unlicense (public domain dedication), https://unlicense.org
+Trimmed, re-encoded; le5 and zhe5 shortened and pitch-adjusted.

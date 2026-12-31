@@ -296,7 +296,7 @@ function liveQuestion(d) {
     liveBind();
     document.querySelectorAll('[data-la]').forEach((b) => (b.onclick = () => { const k = +b.dataset.la; if (k !== d.picked && performance.now() < L.end) { d.picked = k; liveSend({ t: 'a', i: d.i, k }); livePicked(); } }));
     if (d.picked != null) livePicked();
-    if (d.say) { const say = () => play(d.id, 0, d.say); $('#lsay').onclick = say; say(); }
+    if (d.say) { const say = () => play(d.id, 0, d.say, d.sp); $('#lsay').onclick = say; say(); }
   };
   let on = false;
   const tick = () => {

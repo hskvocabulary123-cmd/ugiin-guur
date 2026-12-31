@@ -1,4 +1,4 @@
-// Локал шалгалт: HSK загвар шалгалт. API-г дуурайлгана. worker/public/exam/ доторх асуулт, дуу шаардлагатай (репод байхгүй).
+// Локал шалгалт: HSK жишиг шалгалт. API-г дуурайлгана. worker/public/exam/ доторх асуулт, дуу шаардлагатай (репод байхгүй).
 // DATA=platform/out node platform/tests/exam_e2e.mjs [зургийн хавтас]   (DARK=1, W=320, PART=1|2|3|4|5 сонголттой)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
@@ -94,7 +94,7 @@ await hub(); posts.length = 0; await p.click('[data-exgo="4-1"][data-m="W"]'); a
 check('HSK 4 writing only: no score sent, 6 to compare', !posts.some((x) => x[0] === '/api/quiz/result') && (await p.locator('.exmd').count()) === 6 && !(await p.textContent('.done')).includes('NaN')); await wide('writing result');
 await hub(); check('hub fine after unscored run', !(await p.textContent('#app')).match(/null|NaN/));
 await p.goto(B + '/#/games'); await p.waitForSelector('a[href="#/exam"]'); check('entry on games page', true);
-levels = []; await p.reload(); await p.goto(B + '/#/exam'); await p.waitForSelector('.lock, h1:has-text("загвар")'); check('locked without a book', !(await p.locator('[data-exgo]').count()));
+levels = []; await p.reload(); await p.goto(B + '/#/exam'); await p.waitForSelector('.lock, h1:has-text("жишиг")'); check('locked without a book', !(await p.locator('[data-exgo]').count()));
 }
 for (const [k, lv, R, W, tot] of [['4', '5', 35, 40, 70], ['5', '6', 40, 45, 80]]) if (PART.includes(k)) {
   levels = ['1', '2', '3', '4', '5', '6']; await p.reload(); await hub(); await p.click(`[data-exgo="${lv}-1"][data-m="LRW"]`);

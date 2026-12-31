@@ -11,7 +11,7 @@ async function cfLoad(lv) {
 }
 const cfAll = async () => (await Promise.all(CF_LV.filter(lvOpen).map(cfLoad))).flat();
 const cfNorm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '').normalize('NFC');
-const cfSay = (z) => `<button class="ibtn" data-say="${esc(z)}" aria-label="Сонсох">🔊</button>`;
+const cfSay = (z, p) => `<button class="ibtn" data-say="${esc(z)}"${p ? ` data-sp="${esc(p)}"` : ''} aria-label="Сонсох">🔊</button>`;
 
 async function viewConfus(parts, qs) {
   if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>🔍 Андуурдаг үгс</h1>${lockBanner()}`; return; }
@@ -38,7 +38,7 @@ async function viewConfus(parts, qs) {
 function cfGroup(g, all) {
   const list = all.filter((x) => x.lv === g.lv), nx = list[list.indexOf(g) + 1]; CF.lv = g.lv;
   app().innerHTML = `<a class="back" href="#/confus">← Буцах</a><h1 class="zh cf-h">${g.w.map((w) => esc(w.h)).join(' · ')}</h1><div class="card cf-t"><b>${esc(g.t)}</b></div>
-  ${g.w.map((w) => `<div class="card cf-c"><div class="cf-top"><a class="zh" href="#/word/${w.i}">${esc(w.h)}</a><span class="p">${esc(w.p)}</span>${cfSay(w.h)}</div><p>${esc(w.e)}</p>
+  ${g.w.map((w) => `<div class="card cf-c"><div class="cf-top"><a class="zh" href="#/word/${w.i}">${esc(w.h)}</a><span class="p">${esc(w.p)}</span>${cfSay(w.h, w.p)}</div><p>${esc(w.e)}</p>
     <div class="cf-ex"><div><div class="zh">${esc(w.z[0]).replaceAll(esc(w.h), `<mark>${esc(w.h)}</mark>`)}</div><div class="expy">${esc(w.z[1])}</div><div class="small">${esc(w.m)}</div></div>${cfSay(w.z[0])}</div></div>`).join('')}
   <a class="btn" href="#/confus/${g.id}/test" style="text-align:center;text-decoration:none">Дасгал хийх (${g.q.length})</a>
   ${nx ? `<a class="btn ghost" href="#/confus/${nx.id}" style="text-align:center;text-decoration:none">Дараагийнх: <span class="zh">${nx.w.map((w) => esc(w.h)).join(' · ')}</span></a>` : ''}`;
