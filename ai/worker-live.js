@@ -1467,7 +1467,7 @@ export default {
     const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
     const finish = (cand && cand.finishReason) || "";
     // Model заримдаа «https://hhttps://…» гэж холбоосыг эвддэг тул засна.
-    const out = dropLevelAsk(finishReply(takeButtons(fixLinks(extractText(data)))), cleaned.messages);
+    const out = dropLevelAsk(finishReply(takeButtons(toPlainText(fixLinks(extractText(data))))), cleaned.messages);
     let reply = out.reply;
 
     if (!reply) {
