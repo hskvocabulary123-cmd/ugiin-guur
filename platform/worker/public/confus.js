@@ -33,7 +33,7 @@ async function viewConfus(parts, qs) {
 }
 function cfGroup(g, all) {
   const list = all.filter((x) => x.lv === g.lv), nx = list[list.indexOf(g) + 1]; CF.lv = g.lv;
-  app().innerHTML = `<a class="back" href="#/confus" aria-label="Буцах">←</a><h1 class="zh cf-h">${g.w.map((w) => esc(w.h)).join(' · ')}</h1><div class="card cf-t"><b>${esc(g.t)}</b></div>
+  app().innerHTML = `<a class="back" href="#/confus">← Буцах</a><h1 class="zh cf-h">${g.w.map((w) => esc(w.h)).join(' · ')}</h1><div class="card cf-t"><b>${esc(g.t)}</b></div>
   ${g.w.map((w) => `<div class="card cf-c"><div class="cf-top"><a class="zh" href="#/word/${w.i}">${esc(w.h)}</a><span class="p">${esc(w.p)}</span>${cfSay(w.h)}</div><p>${esc(w.e)}</p>
     <div class="cf-ex"><div><div class="zh">${esc(w.z[0]).replaceAll(esc(w.h), `<mark>${esc(w.h)}</mark>`)}</div><div class="expy">${esc(w.z[1])}</div><div class="small">${esc(w.m)}</div></div>${cfSay(w.z[0])}</div></div>`).join('')}
   <a class="btn" href="#/confus/${g.id}/test" style="text-align:center;text-decoration:none">Дасгал хийх (${g.q.length})</a>

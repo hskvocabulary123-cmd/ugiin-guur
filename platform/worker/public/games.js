@@ -217,7 +217,8 @@ function showMatch() {
   }));
   document.querySelectorAll('[data-mr]').forEach((b) => (b.onclick = () => {
     const id = +b.dataset.mr;
-    if (st.sel == null || st.done.has(id)) return;
+    if (st.done.has(id)) return;
+    if (st.sel == null) return toast('Эхлээд зүүн талаас ханз сонгоно уу');
     if (id === st.sel) {
       st.done.add(id); if (!st.missed.has(id)) G.score++;
       document.querySelector(`[data-ml="${id}"]`).className = 'mt zh ok'; b.className = 'mt txt ok'; st.sel = null;
@@ -234,8 +235,9 @@ function showPuzzle(q) {
   if (order.every((v, i) => v === i) && order.length > 1) order.reverse();
   const picked = [];
   const draw = () => {
-    $('#built').innerHTML = picked.length ? picked.map((i) => `<span class="pc zh">${pzH(q.parts[i], q.py[i])}</span>`).join('') + (picked.length === q.parts.length ? esc(q.end) : '') : '<span class="small">Доорх хэсгүүдийг дарж өгүүлбэр угсар</span>';
+    $('#built').innerHTML = picked.length ? picked.map((i) => `<button type="button" class="pc zh" data-un="${i}">${pzH(q.parts[i], q.py[i])}</button>`).join('') + (picked.length === q.parts.length ? esc(q.end) : '') : '<span class="small">Доорх хэсгүүдийг дарж өгүүлбэр угсар</span>';
     document.querySelectorAll('[data-pc]').forEach((b) => (b.disabled = picked.includes(+b.dataset.pc)));
+    document.querySelectorAll('[data-un]').forEach((b) => (b.onclick = () => { if (!$('#chk')) return; picked.splice(picked.indexOf(+b.dataset.un), 1); draw(); })); // тавьсан хэсгээ дарж буцаана
   };
   app().innerHTML = `${gbar()}<div class="card fc"><div class="small">🧱 Өгүүлбэр угсрах</div><p class="fm" style="font-size:18px">${esc(q.s.zm)}</p>
     <div id="built" class="built"></div><div class="pieces">${order.map((i) => `<button class="pc zh" data-pc="${i}">${pzH(q.parts[i], q.py[i])}</button>`).join('')}</div>

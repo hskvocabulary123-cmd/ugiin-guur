@@ -32,7 +32,7 @@ async function viewStory(parts) {
 // ---------- Унших ----------
 function stRead(d, lv, n) {
   Object.assign(ST, { d, lv, id: `${lv}-s${n}`, n, i: 0, ans: [], t0: Date.now(), sent: false, py: localStorage.ug_st_py ? localStorage.ug_st_py === '1' : +lv < 3 });
-  app().innerHTML = `<a class="back" href="#/story" aria-label="Буцах">←</a><h1 class="st-h">${d.ico} <span class="zh">${esc(d.t)}</span></h1><p class="sub">${esc(d.p)} · ${esc(d.m)}</p>
+  app().innerHTML = `<a class="back" href="#/story">← Буцах</a><h1 class="st-h">${d.ico} <span class="zh">${esc(d.t)}</span></h1><p class="sub">${esc(d.p)} · ${esc(d.m)}</p>
   <div class="st-bar"><button class="btn" id="stPlay"></button><div class="row"><button class="chip" id="stPy">Пиньинь</button><button class="chip" id="stMn">Орчуулга</button></div></div>
   <div class="card st-t" id="stT">${d.l.map((l, i) => `<div class="stl" data-i="${i}"><button class="ibtn" data-stp="${i}" aria-label="Энэ өгүүлбэрийг сонсох">🔊</button><div><p class="zh">${l.t.map((w) => (d.g[w] ? `<span class="stw" role="button" tabindex="0" data-stw="${esc(w)}">${esc(w)}</span>` : esc(w))).join('')}</p><p class="expy">${esc(l.p)}</p><p class="stm">${esc(l.m)}</p></div></div>`).join('')}</div>
   <h2>Ойлгосон уу?</h2><div id="stQ">${d.q.map((q, i) => `<div class="card cf-q" data-q="${i}"><b class="zh st-q">${esc(q.z[0])}</b><div class="expy">${esc(q.z[1])}</div><p class="stm">${esc(q.m)}</p><div class="opts one">${q.o.map((o, k) => `<button class="opt txt" data-sto="${k}"><span class="zh">${esc(o[0])}</span> <span class="expy">${esc(o[1])}</span></button>`).join('')}</div></div>`).join('')}</div><div id="stE"></div>`;

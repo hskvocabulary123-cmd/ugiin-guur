@@ -1,7 +1,7 @@
 // Үгийн гүүр — флэш карт (3-р үе шат). app.js-ийн дараа ачаална.
 'use strict';
 const FC_TYPES = [
-  ['mix', '🎲 Холимог'], ['A', 'Ханз → утга'], ['B', 'Утга → ханз'], ['C', 'Pinyin → ханз'], ['D', '🔊 Сонсоод таах'], ['E', 'Өгүүлбэр нөхөх'],
+  ['mix', '🎲 Холимог'], ['A', 'Ханз → утга'], ['B', 'Утга → ханз'], ['C', 'Пиньинь → ханз'], ['D', '🔊 Сонсоод таах'], ['E', 'Өгүүлбэр нөхөх'],
 ];
 const FC = { st: null, q: [], i: 0, pending: [], sent: 0, right: 0, wrong: 0, points: 0, newCount: 0, card: null, flipped: false, picked: null, busy: false };
 S.cs = null; // сүүлийн cards/state
@@ -62,7 +62,7 @@ async function viewCards() {
     <div class="chips">${LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-fclv="${l.id}">${l.name}</button>`).join('')}</div>
     <b style="display:block;margin-top:12px">Картын төрөл</b>
     <div class="chips" style="flex-wrap:wrap">${FC_TYPES.map(([k, n]) => `<button class="chip ${fcType() === k ? 'on' : ''}" data-fct="${k}">${n}</button>`).join('')}</div>
-    <button class="btn" id="go">${c.due_count || left ? `▶ Эхлэх (${Math.min(c.due_count, 30)} давтах + ${left} шинэ)` : '➕ 5 нэмэлт шинэ үг'}</button>
+    <button class="btn" id="go">${c.due_count || left ? `▶ Эхлэх: ${[c.due_count ? `${Math.min(c.due_count, 30)} үг давтах` : '', left ? `${left} шинэ үг` : ''].filter(Boolean).join(', ')}` : '➕ 5 нэмэлт шинэ үг'}</button>
     ${c.due_count || left ? '<button class="btn ghost" id="go5">➕ Зөвхөн 5 шинэ үг</button>' : ''}
   </div>
   ${planRow()}
