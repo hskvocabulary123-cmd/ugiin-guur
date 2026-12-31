@@ -66,10 +66,10 @@ async function cfEnd() {
   <button class="btn" id="cfA">🔁 Дахин хийх</button><a class="btn ghost" href="#/confus${key === 'mix' ? '' : '/' + key}" style="text-align:center;text-decoration:none">${key === 'mix' ? 'Бүх хос' : 'Тайлбар руу буцах'}</a>`;
   $('#cfA').onclick = () => viewConfus(['confus', key, 'test'], new URLSearchParams());
   try {
-    const r = await api('/api/quiz/result', { learner_id: S.learner.id, quiz_type: 'confus', level: key === 'mix' ? CF.lv : null, score: ok, max_score: n, duration_s: Math.round((Date.now() - CF.t0) / 1000) }); S.qs = null;
+    const r = await saveQuiz({ learner_id: S.learner.id, quiz_type: 'confus', level: key === 'mix' ? CF.lv : null, score: ok, max_score: n, duration_s: Math.round((Date.now() - CF.t0) / 1000) }); S.qs = null;
     if (wrong.length) await api('/api/cards/missed', { learner_id: S.learner.id, ids: wrong });
     const e = $('#cfP'); if (e) e.innerHTML += `<br><b>+${r.points} оноо</b>${wrong.length ? '<br>🔁 Алдсан үгсийг карт давталтад нэмлээ.' : ''}`;
-  } catch (e) { const el = $('#cfP'); if (el) el.innerHTML += `<br>Дүн хадгалагдсангүй: ${esc(tmsg(e))}`; }
+  } catch (e) { const el = $('#cfP'); if (el) el.innerHTML += `<br>${esc(quizErr(e))}`; }
 }
 // Үгийн хуудсан дахь холбоос
 async function cfWord(id) {

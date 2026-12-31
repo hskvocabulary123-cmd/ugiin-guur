@@ -14,9 +14,9 @@ function favRow() {
 async function viewFav() {
   if (!hasApp() || !S.learner) { app().innerHTML = `<h1>Хадгалсан үгс</h1>${lockBanner()}`; return; }
   stopTimer(); if (FC.pending.length) flush();
-  app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-  try { await loadFavs(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = viewFav; return; }
-  if (route().parts[0] !== 'fav') return;
+  app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
+  try { await loadFavs(); } catch (e) { if (here()) errBox(e); return; }
+  if (!here()) return;
   const ws = favWords(), n = ws.length;
   if (!n) {
     app().innerHTML = `<h1>❤️ Хадгалсан үгс</h1><div class="card hero">${mascot(S.learner.avatar, 130)}<p style="font-size:18px;margin:12px 0 0">Одоохондоо хадгалсан үг алга.</p>
@@ -37,9 +37,9 @@ const FAV_N = 20;
 const favDone = new Set(); // энэ нээлтэд давтсан үгс дараагийн ээлжид сүүлд гарна
 async function startFavCards() {
   if (!hasApp() || !S.learner) { location.hash = '#/fav'; return; }
-  app().innerHTML = '<div class="empty">Үгс бэлдэж байна…</div>';
-  try { if (FC.pending.length) await flush(); await loadState(); await loadFavs(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><a class="more" href="#/fav">Буцах</a></div>`; return; }
-  if (route().parts[0] !== 'cards') return;
+  app().innerHTML = '<div class="empty">Үгс бэлдэж байна…</div>'; const here = stay();
+  try { if (FC.pending.length) await flush(); await loadState(); await loadFavs(); } catch (e) { if (here()) errBox(e); return; }
+  if (!here()) return;
   const due = new Set(S.cs.due), seen = new Set(S.cs.seen);
   let ws = shuffle(favWords());
   if (!ws.length) { location.hash = '#/fav'; return; }
@@ -48,7 +48,7 @@ async function startFavCards() {
   const rank = (w) => (favDone.has(w.id) ? 2 : 0) + (due.has(w.id) || !seen.has(w.id) ? 0 : 1);
   ws = ws.sort((a, b) => rank(a) - rank(b)).slice(0, FAV_N);
   ws.forEach((w) => favDone.add(w.id));
-  Object.assign(FC, { q: ws.map((w) => ({ id: w.id, isNew: !seen.has(w.id), free: seen.has(w.id) && !due.has(w.id), type: pickType(w), again: false })), i: 0, pending: [], right: 0, wrong: 0, points: 0, newCount: 0, busy: false, fav: true });
+  Object.assign(FC, { q: ws.map((w) => ({ id: w.id, isNew: !seen.has(w.id), free: seen.has(w.id) && !due.has(w.id), type: pickType(w), again: false })), i: 0, right: 0, wrong: 0, points: 0, newCount: 0, busy: false, fav: true });
   showCard();
 }
 

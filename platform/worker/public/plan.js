@@ -38,9 +38,9 @@ function planRefresh() { const el = document.getElementById('planRow'); if (el) 
 
 async function viewPlan() {
   if (!hasApp() || !S.learner) { app().innerHTML = `<h1>📅 Шалгалтын төлөвлөгөө</h1>${lockBanner()}`; return; }
-  app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-  try { await loadState(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
-  if (route().parts[0] !== 'plan') return;
+  app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
+  try { await loadState(); } catch (e) { if (here()) errBox(e); return; }
+  if (!here()) return;
   planNow() ? planShow() : planForm();
 }
 

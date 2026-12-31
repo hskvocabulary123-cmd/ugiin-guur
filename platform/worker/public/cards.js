@@ -47,9 +47,9 @@ async function viewCards() {
   FC.card = null;
   const saving = FC.pending.length ? flush() : FC.saving;
   if (!hasApp() || !S.learner) { app().innerHTML = `<h1>Флэш карт</h1>${lockBanner()}`; return; }
-  app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-  try { await saving; await loadState(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
-  if (route().parts[0] !== 'cards') return;
+  app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
+  try { await saving; await loadState(); } catch (e) { if (here()) errBox(e); return; }
+  if (!here()) return;
   const c = S.cs, g = c.goal, nw = c.today.new_words;
   const left = Math.max(0, g - nw);
   app().innerHTML = `<h1>🃏 Флэш карт</h1><p class="sub">${esc(S.learner.nickname)} · 🔥 ${c.streak} өдөр дараалан</p>
@@ -86,13 +86,14 @@ const ubDateClient = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10
 
 // ---------- Хичээл эхлүүлэх ----------
 async function startSession(newN, withDue) {
-  app().innerHTML = '<div class="empty">Үгс бэлдэж байна…</div>';
+  app().innerHTML = '<div class="empty">Үгс бэлдэж байна…</div>'; const here = stay();
   const c = S.cs;
   const due = withDue ? c.due.slice(0, 30) : [];
   try {
     const need = new Set([fcLv(), ...due.map((id) => (lvOfId(id) || {}).id).filter((x) => x && lvOpen(x))]);
     for (const l of need) await loadLevel(l);
-  } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+  } catch (e) { if (here()) errBox(e); return; }
+  if (!here()) return;
   const seen = new Set(c.seen);
   const fresh = (S.byLevel[fcLv()] || []).filter((r) => !r.x && !seen.has(r.id)).slice(0, newN).map((r) => r.id);
   const items = [...due.map((id) => ({ id, isNew: false })), ...fresh.map((id) => ({ id, isNew: true }))].filter((x) => S.words.has(x.id));
@@ -100,7 +101,7 @@ async function startSession(newN, withDue) {
   // давтах ба шинэ үгийг холино
   const r = items.filter((x) => !x.isNew), n = items.filter((x) => x.isNew), q = [];
   while (r.length || n.length) { if (r.length) q.push(r.shift()); if (r.length) q.push(r.shift()); if (n.length) q.push(n.shift()); }
-  Object.assign(FC, { q: q.map((x) => ({ ...x, type: pickType(S.words.get(x.id)), again: false })), i: 0, pending: [], right: 0, wrong: 0, points: 0, newCount: fresh.length, busy: false, fav: false });
+  Object.assign(FC, { q: q.map((x) => ({ ...x, type: pickType(S.words.get(x.id)), again: false })), i: 0, right: 0, wrong: 0, points: 0, newCount: fresh.length, busy: false, fav: false });
   showCard();
 }
 
@@ -113,10 +114,17 @@ function pickType(w, avoidMc) {
   if (avoidMc && 'CDE'.includes(t)) t = 'A';
   return t;
 }
+// Буруу сонголт: утга, дуудлага, ханз нь зөв хариулттай (мөн бие биетэйгээ) давхцахгүй байх ёстой, эс бөгөөс хоёр хариулт зөв болчихно
 function distractors(w, n = 3) {
-  const lv = lvOfId(w.id); const pool = (S.byLevel[lv ? lv.id : '1'] || []).map((r) => S.words.get(r.id)).filter((x) => x && x.h !== w.h && x.p !== w.p && x.h.length === w.h.length);
-  const alt = pool.length >= n ? pool : (S.byLevel[lv ? lv.id : '1'] || []).map((r) => S.words.get(r.id)).filter((x) => x && x.h !== w.h);
-  return shuffle(alt.slice()).slice(0, n);
+  const lv = lvOfId(w.id), pool = shuffle((S.byLevel[lv ? lv.id : '1'] || []).map((r) => S.words.get(r.id)).filter((x) => x && x.id !== w.id));
+  const out = [], keys = new Set(mnKeys(w)), len = [...w.h].length;
+  const clash = (x) => [w, ...out].some((o) => o.h === x.h || o.p === x.p) || mnKeys(x).some((k) => keys.has(k));
+  for (const same of [true, false]) for (const x of pool) {
+    if (out.length === n) return out;
+    if ((same && [...x.h].length !== len) || clash(x)) continue;
+    out.push(x); mnKeys(x).forEach((k) => keys.add(k));
+  }
+  return out;
 }
 const meanings = (w, k = 2) => w.s.slice(0, k).map((s) => s.mn).filter(Boolean).join('; ');
 
@@ -132,10 +140,10 @@ function showCard() {
   FC.card = { it, w }; FC.flipped = false; FC.picked = null;
   const tag = `<span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span>${it.isNew ? ' <span class="pill on">Шинэ</span>' : ''}`;
   let front = '', opts = null;
-  if (it.type === 'A') front = `<div class="fh zh${zLen(w.h)}">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button>`;
+  if (it.type === 'A') front = `<div class="fh zh${zLen(w.h)}">${esc(w.h)}</div><div class="fhp">${esc(w.p)}</div><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>`;
   else if (it.type === 'B') front = `<div class="fm">${esc(meanings(w))}</div><div class="small">${esc(w.s.map((s) => POS[s.pos] || s.pos).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</div>`;
   else if (it.type === 'C') { front = `<div class="fp">${esc(w.p)}</div><div class="small">Аль ханз вэ?</div>`; opts = shuffle([w, ...distractors(w)]); }
-  else if (it.type === 'D') { front = `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`; opts = shuffle([w, ...distractors(w)]); }
+  else if (it.type === 'D') { front = `<button class="ibtn big" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button><div class="small">Сонсоод зөв ханзыг сонго</div>`; opts = shuffle([w, ...distractors(w)]); }
   else if (it.type === 'E') { const s = exampleWith(w); front = blankHtml(w, s); opts = shuffle([w, ...distractors(w)]); }
   FC.opts = opts;
   app().innerHTML = `${progressBar()}<div class="pyrow">${pyBtn()}</div><div class="card fc">${tag}<div class="front">${front}</div>
@@ -151,9 +159,9 @@ function showCard() {
 function backHtml(w) {
   const s = w.s[0] || {};
   return `<div class="backside"><div class="bh"><span class="zh">${esc(w.h)}</span> <span class="p">${esc(w.p)}</span>
-    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0">🔊</button>${favBtn(w.id)}</div>
+    <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>${favBtn(w.id)}</div>
     ${w.s.slice(0, 3).map((x) => `<div><span class="pos"><span class="zh">${esc(x.pos)}</span> ${esc(POS[x.pos] || '')}</span> <b>${esc(x.mn)}</b></div>`).join('')}
-    ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div class="z zh">${esc(s.z)}</div><button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}">🔊</button></div><div class="zp">${esc(s.zp)}</div><div class="zm">${esc(s.zm)}</div></div>` : ''}</div>`;
+    ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div class="z zh">${esc(s.z)}</div><button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}" aria-label="Сонсох">🔊</button></div><div class="zp">${esc(s.zp)}</div><div class="zm">${esc(s.zm)}</div></div>` : ''}</div>`;
 }
 function flip() {
   if (FC.flipped) return;
@@ -182,7 +190,7 @@ function grade(g) {
   const { it } = FC.card;
   if (!it.again) {
     // Хадгалсан үгийн чөлөөт давталт: цаг нь болоогүй үгийн давтах хуваарийг урагшлуулахгүй, мэдэхгүй бол л өнөөдрийн давталтад оруулна
-    if (!it.free) { FC.pending.push({ vocab_id: it.id, grade: g }); FC.points += [2, 5, 10][g]; }
+    if (!it.free) { FC.pending.push({ vocab_id: it.id, grade: g }); fcKeep(); FC.points += [2, 5, 10][g]; }
     else if (g === 0) api('/api/cards/missed', { learner_id: S.learner.id, ids: [it.id] }).catch(() => {});
     g === 0 ? FC.wrong++ : FC.right++;
   }
@@ -193,20 +201,27 @@ function grade(g) {
   showCard();
 }
 // keep: апп хаагдаж, дэвсгэрт шилжих үед ч хүсэлт дуусна
+const fcKey = () => 'ug_fc_p_' + S.learner.id;
+// Илгээж амжаагүй хариуг утсанд хадгална: интернэтгүй байхад апп хаагдсан ч дараа нь илгээгдэнэ
+function fcKeep() { try { FC.pending.length ? (localStorage[fcKey()] = JSON.stringify(FC.pending)) : delete localStorage[fcKey()]; } catch { /* дүүрсэн */ } }
+function fcRestore() {
+  if (!S.learner || FC.pending.length) return;
+  try { const a = JSON.parse(localStorage[fcKey()] || '[]'); if (Array.isArray(a) && a.length) { FC.pending = a.filter((x) => Number.isInteger(x.vocab_id)); flush(); } } catch { delete localStorage[fcKey()]; }
+}
 function flush(keep) { return (FC.saving = flushNow(keep)); }
 async function flushNow(keep) {
   if (!FC.pending.length) return true;
-  const batch = FC.pending.splice(0, 50);
-  try { const r = await api('/api/cards/review', { learner_id: S.learner.id, results: batch }, keep); FC.last = r; return true; }
-  catch (e) { FC.pending.unshift(...batch); toast('Хадгалж чадсангүй: ' + tmsg(e)); return false; }
+  const batch = FC.pending.splice(0, 50); if (keep) fcKeep();
+  try { const r = await api('/api/cards/review', { learner_id: S.learner.id, results: batch }, keep); FC.last = r; fcKeep(); return true; }
+  catch (e) { FC.pending.unshift(...batch); fcKeep(); toast('Хадгалж чадсангүй: ' + tmsg(e)); return false; }
 }
 
 async function finish() {
-  app().innerHTML = '<div class="empty">Хадгалж байна…</div>';
+  app().innerHTML = '<div class="empty">Хадгалж байна…</div>'; const here = stay();
   FC.busy = true;
   let ok = true;
   while (FC.pending.length && ok) ok = await flush();
-  FC.busy = false;
+  FC.busy = false; if (!here()) return;
   const tot = FC.right + FC.wrong, pct = tot ? FC.right / tot : 0;
   const stars = pct >= 0.9 ? 3 : pct >= 0.6 ? 2 : 1;
   const t = FC.last && FC.last.today, g = (S.cs && S.cs.goal) || 10;
@@ -214,7 +229,7 @@ async function finish() {
     <h1>${pct >= 0.9 ? 'Гайхалтай!' : pct >= 0.6 ? 'Сайн байна!' : 'Сайн хичээлээ!'}</h1>
     <p class="sub">${tot} карт · ${FC.right} мэдсэн · ${FC.wrong} мэдээгүй · +${FC.points} оноо</p>
     ${t ? `<p>🔥 ${FC.last.streak} өдөр дараалан · Өнөөдөр шинэ үг ${t.new_words}/${g}${t.new_words >= g ? ' 🎉' : ''}</p>` : ''}
-    ${ok ? '' : `<p class="msg e">Зарим хариу хадгалагдсангүй. <button class="btn sm" id="retry">Дахин хадгалах</button></p>`}
+    ${ok ? '' : `<p class="msg e">Зарим хариу серверт хүрсэнгүй. Утсанд тань хадгалсан, холбогдмогц илгээнэ. <button class="btn sm" id="retry">Дахин хадгалах</button></p>`}
     ${FC.fav ? '<button class="btn" id="favmore">🔁 Хадгалсан үгсээ үргэлжлүүлэх</button><a class="btn ghost" href="#/fav" style="text-decoration:none">❤ Хадгалсан үгс</a>' : '<button class="btn" id="more5">➕ Дахиад 5 шинэ үг</button>'}<a class="btn ghost" href="#/" style="text-decoration:none">🏠 Нүүр</a></div>`;
   const fm = $('#favmore'); if (fm) fm.onclick = startFavCards;
   const m5 = $('#more5'); if (m5) m5.onclick = async () => { try { await loadState(); } catch {} startSession(5, false); };

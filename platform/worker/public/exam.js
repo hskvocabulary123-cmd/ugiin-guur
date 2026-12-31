@@ -240,7 +240,7 @@ async function exFinish() {
   delete o.run; o.last = { ...(o.last || {}), [id]: { mode, ans, p: n ? Math.round((ok / n) * 100) : null } }; exStore(o);
   app().innerHTML = '<div class="empty">Дүнг бодож байна…</div>';
   const tok = (EX.tok = {}); let res = null, added = 0, bad = '';
-  if (n) try { res = await api('/api/quiz/result', { learner_id: S.learner.id, quiz_type: 'exam', level: id + (mode.length > 1 ? '' : mode), score: ok, max_score: n, duration_s: dur }); S.qs = null; } catch (e) { bad = tmsg(e); }
+  if (n) try { res = await saveQuiz({ learner_id: S.learner.id, quiz_type: 'exam', level: id + (mode.length > 1 ? '' : mode), score: ok, max_score: n, duration_s: dur }); S.qs = null; } catch (e) { bad = quizErr(e); }
   if (r.words.length) { try { added = (await api('/api/cards/missed', { learner_id: S.learner.id, ids: r.words.slice(0, 50) })).added; } catch { /* дараа давтаж болно */ } }
   if (EX.tok === tok) exResult(d, mode, ans, { res, added, bad });
 }
@@ -258,7 +258,7 @@ async function exResult(d, mode, ans, x) {
   app().innerHTML = `<div class="card hero done">${mascot(S.learner.avatar, 110, pc >= 60 ? 'happy' : 'sad')}<h1>${n ? `HSK ${d.lv}: ${ok}/${n} зөв` : `HSK ${d.lv}: бичиж дууслаа`}</h1>
     <div class="exsc">${['L', 'R', 'W'].filter((s) => mode.includes(s) && r.sum(s)[1]).map((s) => { const [a, b] = r.sum(s); return `<div><b>${Math.round((a / b) * 100)}%</b><span>${EX_SEC[s][1]} ${a}/${b}</span></div>`; }).join('')}</div>
     <p class="small">${n ? 'Зөв хариултын хувь. Албан ёсны HSK оноо биш.' : ''}${r.free.length ? ' Бичсэн өгүүлбэр, эхээ доорх загвартай харьцуулаарай, оноонд орохгүй.' : ''}</p>
-    ${x.res ? `<p><b>+${x.res.points} оноо</b></p>` : x.bad ? `<p class="msg e">Дүн серверт хадгалагдсангүй: ${esc(x.bad)}</p>` : ''}</div>
+    ${x.res ? `<p><b>+${x.res.points} оноо</b></p>` : x.bad ? `<p class="msg e">Дүн серверт хүрсэнгүй. ${esc(x.bad)}</p>` : ''}</div>
   ${r.free.length ? `<h2>Бичсэнээ харьцуулах</h2>${r.free.map((g) => exModel(g, ans)).join('')}` : ''}
   ${n ? `<h2>Хэсэг бүрийн дүн</h2><div class="card">${r.parts.map((y) => `<div class="expt"><div><span>${nm(y.p)}</span><b class="${y.ok / y.n < 0.6 ? 'lo' : ''}">${y.ok}/${y.n}</b></div><div class="bar"><i style="width:${Math.round((y.ok / y.n) * 100)}%"></i></div></div>`).join('')}
     <p style="margin:12px 0 0">${weak.length ? `<b>Анхаарах зүйл:</b> ${weak.map((y) => `${nm(y.p)} (${esc(y.p.how.replace(/\.$/, '').toLowerCase())})`).join('; ')}.` : pc === 100 ? 'Нэг ч алдаагүй. Гайхалтай!' : 'Бүх хэсэгт 60%-иас дээш зөв хариулжээ. Доорх алдаагаа нэг хараарай.'}</p></div>` : ''}

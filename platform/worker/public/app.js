@@ -64,11 +64,13 @@ const T = { credentials: 'Утас эсвэл нууц үг буруу байн�
 
 // ---------- API ----------
 async function api(path, body, keep) {
-  let r;
+  let r; const ac = new AbortController(), tm = keep ? 0 : setTimeout(() => ac.abort(), 30000); // сүлжээ гацвал мөнхөд хүлээхгүй
   try {
-    r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keep } : { credentials: 'same-origin' });
-  } catch { throw new Error('offline'); }
+    r = await fetch(path, { signal: ac.signal, ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keep } : { credentials: 'same-origin' }) });
+  } catch { throw new Error('offline'); } finally { clearTimeout(tm); }
   const j = await r.json().catch(() => ({}));
+  // Ашиглаж байх үед нэвтрэлт дууссан (өөр төхөөрөмжөөс орсон): шалтгааныг нь харуулж нэвтрэх хуудас руу
+  if (r.status === 401 && j.error === 'unauthorized' && S.me && !path.startsWith('/api/me')) { S.me = null; S.signedOut = true; delete localStorage.ug_in; setTimeout(render, 0); }
   if (!r.ok) throw new Error(j.error || 'server');
   return j;
 }
@@ -219,6 +221,28 @@ async function toggleFav(id) {
 
 // ---------- Views ----------
 const app = () => $('#app');
+// Хүлээх хооронд хэрэглэгч өөр хуудас руу орсон бол false: шинэ хуудсыг нь дарж бичихгүй
+const stay = () => { const h = location.hash, m = !!S.me; return () => location.hash === h && !!S.me === m; };
+function errBox(e, again) {
+  app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button> <a class="more" href="#/">Нүүр</a></div>`; $('#retry').onclick = again || render;
+}
+// Тоглоом, шалгалтын дүн. Интернэтгүй үед утсанд хадгалаад, холбогдмогц илгээнэ.
+const unsent = () => { try { return JSON.parse(localStorage.ug_unsent || '[]'); } catch { return []; } };
+const unsentSet = (a) => { try { a.length ? (localStorage.ug_unsent = JSON.stringify(a.slice(-20))) : delete localStorage.ug_unsent; } catch { /* дүүрсэн */ } };
+async function saveQuiz(b) {
+  try { const x = await api('/api/quiz/result', b); quizSync(); return x; }
+  catch (e) { if (['offline', 'server', 'unauthorized'].includes(e.message)) { unsentSet([...unsent(), { b, d: ubDateClient(Date.now()), n: 0 }]); e.kept = true; } throw e; }
+}
+const quizErr = (e) => tmsg(e) + (e.kept ? ' Дүнг утсанд тань хадгаллаа, холбогдмогц өөрөө илгээнэ.' : '');
+let syncing = false;
+async function quizSync() {
+  if (syncing || !S.me || !unsent().length) return; syncing = true;
+  try { for (const x of unsent()) {
+    const mine = S.me && S.me.learners.some((l) => l.id === x.b.learner_id), old = x.b.quiz_type === 'daily' && x.d !== ubDateClient(Date.now()); // өчигдрийн сорил өнөөдрийнхийг эзлэхгүй
+    if (mine && !old) try { await api('/api/quiz/result', x.b); S.qs = null; } catch (e) { if (['offline', 'unauthorized'].includes(e.message) || (e.message === 'server' && ++x.n < 5)) { unsentSet(unsent().map((y, i) => (i ? y : x))); break; } }
+    unsentSet(unsent().slice(1));
+  } } finally { syncing = false; }
+}
 const route = () => { const h = location.hash.replace(/^#\/?/, ''); const [p, qs] = h.split('?'); return { parts: p.split('/').filter(Boolean), qs: new URLSearchParams(qs || '') }; };
 
 function header() {
@@ -405,17 +429,18 @@ async function fillWords() {
 async function viewWord(id) {
   id = +id;
   const l = lvOfId(id);
-  if (!l) { app().innerHTML = '<div class="empty">Үг олдсонгүй.</div>'; return; }
+  if (!l) { app().innerHTML = '<div class="empty">Үг олдсонгүй.<br><a class="more" href="#/words">Үгийн сан руу</a></div>'; return; }
   if (!S.words.has(id)) {
-    app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
-    try { await loadLevel(lvOpen(l.id) ? l.id : 'demo'); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}</div>`; return; }
+    app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = stay();
+    try { await loadLevel(lvOpen(l.id) ? l.id : 'demo'); } catch (e) { if (here()) errBox(e); return; }
+    if (!here()) return;
   }
   const w = S.words.get(id);
   if (!w) { app().innerHTML = `${lockBanner()}<div class="empty">🔒 Энэ үг таны авсан номонд ороогүй байна (${esc(l.name)}).<br><a class="more" href="#/library">Ном үзэх →</a></div>`; return; }
   const fav = S.favs.has(id);
   histAdd(id);
   prefetchAudio(id);
-  app().innerHTML = `<a class="back" href="javascript:history.back()">← Буцах</a>
+  app().innerHTML = `<a class="back" href="#/words" data-back>← Буцах</a>
   <div class="card hero"><div class="h zh">${esc(w.h)}</div><div class="p">${esc(w.p)}</div>
     <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">${w.g ? esc(w.g) : '№' + w.id}</span></div>
     <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
@@ -443,7 +468,7 @@ function viewSoon() {
 let BOOKS = null;
 const money = (n) => Number(n || 0).toLocaleString('en') + '₮';
 async function loadBooks() {
-  if (!BOOKS) BOOKS = await fetch('/books/books.json?v=3').then((r) => r.json());
+  if (!BOOKS) BOOKS = await fetch('/books/books.json?v=3').then((r) => { if (!r.ok) throw new Error('server'); return r.json(); });
   return BOOKS;
 }
 function viewLibrary() {
@@ -452,7 +477,7 @@ function viewLibrary() {
 }
 async function renderLibrary() {
   const el = $('#bkList'); if (!el) return;
-  let d; try { d = await loadBooks(); } catch (e) { el.innerHTML = `<div class="card small">${esc(T.offline)}</div>`; return; }
+  let d; try { d = await loadBooks(); } catch (e) { el.innerHTML = `<div class="empty">${esc(T.offline)}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = renderLibrary; return; }
   const own = new Set((S.me && S.me.access.books) || []);
   const shop = (d.shop || SHOP) + '#books';
   el.innerHTML = `<div class="card note-buy">📗 Ном бүр өөрийнхөө үгсийг нээнэ. Захиалсны дараа ирсэн кодоо <a href="#/me">«Би»</a> хэсэгт оруулна.
@@ -631,6 +656,7 @@ async function render() {
   const r = parts[0] || 'home';
   const nav = $('#nav');
   if (r !== 'live') liveStop();
+  if (r !== 'play') stopTimer();
   examStop(); storyStop(); speakStop();
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', story: 'cards', speak: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
@@ -665,9 +691,11 @@ async function render() {
 }
 
 // Апп-ын холбоост хавсаргах өөрийн код (iab.js → UG_HANDOFF)
+window.addEventListener('online', () => { if (S.me && S.learner) { quizSync(); if (FC.pending.length) flush(); } });
 window.UG_MYCODE = () => { const e = S.me && S.me.access.entitlements.find((x) => x.source === 'code' && x.ref); return e ? e.ref : ''; };
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-install]')) return installApp();
+  const bk = e.target.closest('[data-back]'); if (bk && NAV.pos.size) { e.preventDefault(); return history.back(); }
   if (e.target.closest('[data-avpick]')) return avatarDlg();
   const pet = e.target.closest('[data-pet]'); if (pet) return petMascot(pet);
   if (e.target.closest('[data-applink]')) { const u = window.UG_HANDOFF(); try { navigator.clipboard.writeText(u).then(() => toast('Холбоос хуулагдлаа. Зөвхөн өөртөө ашиглаарай.'), () => toast(T.server)); } catch { toast(T.server); } return; }
@@ -708,5 +736,6 @@ window.addEventListener('hashchange', async () => {
   }
   // /api/me скриптүүдээс түрүүлж ирвэл cards.js, games.js, live.js ачаалагдаж дуустал хүлээнэ
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  fcRestore(); quizSync();
   render();
 })();

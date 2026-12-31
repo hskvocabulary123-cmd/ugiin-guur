@@ -407,3 +407,6 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .sp-lg{display:flex;gap:16px;justify-content:center;font-size:13px;margin-top:6px}.sp-lg span::before{content:'';display:inline-block;width:16px;height:5px;border-radius:3px;margin-right:6px;vertical-align:middle;background:#9aa8a2}.sp-lg .my::before{background:#2f6fe0}
 .sp .row{margin-top:10px}#spMic.rec{background:var(--red);color:#fff}.sp-n{margin-top:14px}
 @media (prefers-color-scheme:dark){.sp-svg .my{stroke:#7fb0ff}.sp-lg .my::before{background:#7fb0ff}}
+
+/* Хуруугаар дарахад хангалттай том */
+.linkbtn,.hm-b .linkbtn{min-height:36px}.pytog{min-height:38px}
