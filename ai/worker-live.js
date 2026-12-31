@@ -1107,8 +1107,11 @@ function statedLevel(msgs) {
 // Түвшнээ хэлсэн хүнээс түвшнийг нь дахин асуухгүй: асуултыг дараагийн алхмаар солино.
 const LEVEL_ASK = /(?:👉[ \t]*)?[^.!?\n👉]*(?:(?:аль|ямар|хэддүгээр|хэд дэх) түвш|дөнгөж эхэл|эхлэн сур)[^.!?\n]*\?\s*$/iu;
 function dropLevelAsk(o, msgs) {
-  const id = LEVEL_ASK.test(o.reply) ? statedLevel(msgs) : "";
+  const asks = LEVEL_ASK.test(o.reply);
+  const id = asks || o.buttons === LEVEL_BTNS ? statedLevel(msgs) : "";
   if (!id) return o;
+  // Асуулт нь өөр, эсвэл огт байхгүй ч түвшний товч тавьсан бол товчийг солино.
+  if (!asks && /\?\s*$/.test(o.reply)) return { ...o, buttons: buttonsFor(id) };
   const seen = msgs.some((m) => m.role === "assistant" && /номын нэг үг|нэг үг үзэх үү/.test(m.content));
   return { ...o, reply: `${o.reply.replace(LEVEL_ASK, "").trim()}\n\n${seen ? "👉 Захиалах зааврыг явуулах уу?" : ASK_SAMPLE}`.trim(), buttons: buttonsFor(id) };
 }
