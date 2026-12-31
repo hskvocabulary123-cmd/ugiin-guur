@@ -416,3 +416,4 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .word .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .stat{min-width:0}.stat span{overflow-wrap:anywhere}.lb li b{min-width:0;overflow-wrap:anywhere}.lb .pt{white-space:nowrap}@media (max-width:374px){.stat{padding:10px 4px}.stat b{font-size:20px}.stat span{font-size:12px}.lb li{gap:6px}.lb .pt{font-size:14px}}
 #cfS{margin:4px 0 14px}
+.stday{border-left:4px solid var(--g)}.fr-t .std-l{display:block;color:var(--g);font-weight:700}

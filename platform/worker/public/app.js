@@ -357,6 +357,7 @@ function viewHome() {
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b></a>
     <a class="feat" href="#/progress"><div class="ico">📈</div><b>Ахиц</b></a>
   </div>
+  ${stSlot()}
   ${prepRows()}
   <div id="wod"></div>
   <h2>Миний үгийн сан</h2>
@@ -689,7 +690,7 @@ async function render() {
   if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');
   if (r === 'me') { app().innerHTML = viewMe(); bindMe(); return; }
   app().innerHTML = viewHome();
-  if (hasApp() && S.learner) refreshToday();
+  if (hasApp() && S.learner) { refreshToday(); stDayFill(); }
   wordOfDay();
   const ls = $('#lsel'); if (ls) ls.onchange = () => setLearner(+ls.value);
 }

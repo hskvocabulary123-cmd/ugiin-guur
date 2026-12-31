@@ -10,6 +10,29 @@ function storyStop() {
   if (ST.tok) { ST.tok = null; player.pause(); }
   document.querySelectorAll('.stpop').forEach((x) => x.remove()); document.querySelectorAll('.stl.on').forEach((x) => x.classList.remove('on')); stBtn();
 }
+// ---------- Өнөөдрийн түүх ----------
+// Сонгосон түвшний уншаагүй эхний түүх. Нэг өдөр нэг түүх: уншсаны дараа ч маргааш хүртэл солигдохгүй.
+async function stLoad(lvs) { for (const l of lvs) if (!ST.idx.has(l)) ST.idx.set(l, (await api(`/exam/${l}-s0.json?v=3`)).s); }
+async function stToday() {
+  const open = ST_LV.filter(lvOpen); if (!open.length) return null;
+  const own = open.includes(fcLv()) ? fcLv() : open[0], day = ubDateClient(Date.now()), key = 'ug_st_day_' + S.learner.id, done = stDone();
+  let c = null; try { c = JSON.parse(localStorage[key] || 'null'); } catch { /* эвдэрсэн бол шинээр сонгоно */ }
+  // Түвшингээ сольсон бол дахин сонгоно, харин өнөөдрийнхөө түүхийг уншчихсан бол хэвээр
+  if (!c || c.day !== day || !open.includes(c.lv) || (c.own !== own && done[c.lv + '-' + c.n] == null)) c = null;
+  // Өөрийн түвшин, дараа нь дээд, эцэст нь доод түвшнээс уншаагүйг хайна
+  const order = c ? [c.lv] : [own, ...open.filter((l) => +l > +own), ...open.filter((l) => +l < +own).reverse()]; let x = null, lv = own, again = false;
+  for (lv of order) { await stLoad([lv]); x = ST.idx.get(lv).find((y) => (c ? y.n === c.n : done[lv + '-' + y.n] == null)); if (x) break; }
+  if (!x) { lv = own; await stLoad([lv]); const L = ST.idx.get(lv); x = L[Math.floor((Date.now() + 288e5) / 864e5) % L.length]; again = true; }
+  if (!c) { c = { day, own, lv, n: x.n, again }; try { localStorage[key] = JSON.stringify(c); } catch { /* дүүрсэн бол алгасна */ } }
+  return { ...x, lv, k: lv + '-' + x.n, again: c.again, ok: done[lv + '-' + x.n] };
+}
+const stSlot = () => (hasApp() && S.learner && ST_LV.some(lvOpen) ? '<div id="stDay"></div>' : '');
+async function stDayFill() {
+  let x; try { x = await stToday(); } catch { return; } // ачаалагдаагүй бол карт гарахгүй, бусад хэсэг хэвийн ажиллана
+  const el = document.getElementById('stDay'); if (!el || !x) return;
+  const read = x.ok != null && !x.again;
+  el.innerHTML = `<a class="card favrow stday" href="#/story/${x.k}"><span class="fr-h">${x.ico}</span><span class="fr-t"><small class="std-l">${x.again ? 'Өнөөдөр дахин унших түүх' : 'Өнөөдрийн түүх'} · HSK ${x.lv}</small><b class="zh st-n">${esc(x.t)}</b><small>${esc(x.m)} · ${read ? 'Уншсан. Маргааш шинэ түүх гарна' : x.c + ' ханз'}</small></span>${read ? `<b class="st-ok">✓ ${x.ok}/3</b>` : '<span class="arr">›</span>'}</a>`;
+}
 async function viewStory(parts) {
   storyStop();
   if (!hasApp() || !S.learner) { app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📖 Богино түүх</h1>${lockBanner()}`; return; }
@@ -18,15 +41,17 @@ async function viewStory(parts) {
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>'; const here = location.hash;
   try {
     const m = /^([1-6])-(\d+)$/.exec(parts[1] || '');
-    if (m && open.includes(m[1])) { const d = await api(`/exam/${m[1]}-s${m[2]}.json?v=2`); if (location.hash === here) stRead(d, m[1], +m[2]); return; }
-    for (const l of open) if (!ST.idx.has(l)) ST.idx.set(l, (await api(`/exam/${l}-s0.json?v=2`)).s);
+    if (m && open.includes(m[1])) { const d = await api(`/exam/${m[1]}-s${m[2]}.json?v=3`); if (location.hash === here) stRead(d, m[1], +m[2]); return; }
+    await stLoad(open);
   } catch (e) { if (location.hash !== here) return; app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = () => viewStory(parts); return; }
   if (location.hash !== here) return;
   if (!open.includes(ST.lv)) ST.lv = open.includes(fcLv()) ? fcLv() : open[0];
   const done = stDone();
   app().innerHTML = `<a class="back" href="#/games">← Дасгал</a><h1>📖 Богино түүх</h1><p class="sub">Түвшнийхээ үгээр бичсэн түүхийг уншиж, сонсоорой. Мэдэхгүй үг дээрээ дарахад утга нь гарна.</p>
+  ${stSlot()}
   <div class="chips stlv">${open.map((l) => `<button class="chip ${ST.lv === l ? 'on' : ''}" data-stl="${l}">HSK ${l}</button>`).join('')}</div>
   ${ST.idx.get(ST.lv).map((x) => { const k = ST.lv + '-' + x.n; return `<a class="card favrow" href="#/story/${k}"><span class="fr-h">${x.ico}</span><span class="fr-t"><b class="zh st-n">${esc(x.t)}</b><small>${esc(x.m)} · ${x.c} ханз</small></span>${done[k] != null ? `<b class="st-ok">✓ ${done[k]}/3</b>` : '<span class="arr">›</span>'}</a>`; }).join('')}`;
+  stDayFill();
   document.querySelectorAll('[data-stl]').forEach((b) => (b.onclick = () => { ST.lv = b.dataset.stl; viewStory(['story']); }));
 }
 // ---------- Унших ----------
