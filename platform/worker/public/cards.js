@@ -181,7 +181,7 @@ function grade(g) {
   if (FC.busy) return;
   const { it } = FC.card;
   if (!it.again) {
-    // Дуртай үгийн чөлөөт давталт: цаг нь болоогүй үгийн давтах хуваарийг урагшлуулахгүй, мэдэхгүй бол л өнөөдрийн давталтад оруулна
+    // Хадгалсан үгийн чөлөөт давталт: цаг нь болоогүй үгийн давтах хуваарийг урагшлуулахгүй, мэдэхгүй бол л өнөөдрийн давталтад оруулна
     if (!it.free) { FC.pending.push({ vocab_id: it.id, grade: g }); FC.points += [2, 5, 10][g]; }
     else if (g === 0) api('/api/cards/missed', { learner_id: S.learner.id, ids: [it.id] }).catch(() => {});
     g === 0 ? FC.wrong++ : FC.right++;
@@ -215,7 +215,7 @@ async function finish() {
     <p class="sub">${tot} карт · ${FC.right} мэдсэн · ${FC.wrong} мэдээгүй · +${FC.points} оноо</p>
     ${t ? `<p>🔥 ${FC.last.streak} өдөр дараалан · Өнөөдөр шинэ үг ${t.new_words}/${g}${t.new_words >= g ? ' 🎉' : ''}</p>` : ''}
     ${ok ? '' : `<p class="msg e">Зарим хариу хадгалагдсангүй. <button class="btn sm" id="retry">Дахин хадгалах</button></p>`}
-    ${FC.fav ? '<button class="btn" id="favmore">🔁 Дуртай үгсээ үргэлжлүүлэх</button><a class="btn ghost" href="#/fav" style="text-decoration:none">❤ Дуртай үгс</a>' : '<button class="btn" id="more5">➕ Дахиад 5 шинэ үг</button>'}<a class="btn ghost" href="#/" style="text-decoration:none">🏠 Нүүр</a></div>`;
+    ${FC.fav ? '<button class="btn" id="favmore">🔁 Хадгалсан үгсээ үргэлжлүүлэх</button><a class="btn ghost" href="#/fav" style="text-decoration:none">❤ Хадгалсан үгс</a>' : '<button class="btn" id="more5">➕ Дахиад 5 шинэ үг</button>'}<a class="btn ghost" href="#/" style="text-decoration:none">🏠 Нүүр</a></div>`;
   const fm = $('#favmore'); if (fm) fm.onclick = startFavCards;
   const m5 = $('#more5'); if (m5) m5.onclick = async () => { try { await loadState(); } catch {} startSession(5, false); };
   const rt = $('#retry'); if (rt) rt.onclick = finish;

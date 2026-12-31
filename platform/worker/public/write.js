@@ -10,9 +10,9 @@ function viewWrite() {
   app().innerHTML = `<h1>✍️ Ханз бичих</h1><p class="sub">Хуруугаараа зурлага бүрийг дарааллаар нь зурна.</p>
   <div class="card"><b>Түвшин</b><div class="chips">${LEVELS.filter((l) => lvOpen(l.id)).map((l) => `<button class="chip ${fcLv() === l.id ? 'on' : ''}" data-glv="${l.id}">${l.name}</button>`).join('')}</div></div>
   <div class="card wrc"><div class="wrc-t"><span>🖌️</span><div><b>Бичих дасгал</b><p>Зурлагыг үзээд, дагаж зураад, эцэст нь цээжээр бичнэ. ${WR_N.trace} үг.</p></div></div>
-    <div class="row"><a class="btn" href="#/play/trace">Эхлэх</a>${n ? '<a class="btn ghost" href="#/play/trace?src=fav">❤ Дуртай үгс</a>' : ''}</div></div>
+    <div class="row"><a class="btn" href="#/play/trace">Эхлэх</a>${n ? '<a class="btn ghost" href="#/play/trace?src=fav">❤ Хадгалсан үгс</a>' : ''}</div></div>
   <div class="card wrc"><div class="wrc-t"><span>✍️</span><div><b>Ханз бичих тоглоом</b><p>Монгол утгыг хараад ханзыг цээжээр бичнэ. ${WR_N.write} үг, оноотой.</p></div></div>
-    <div class="row"><a class="btn" href="#/play/write">Эхлэх</a>${n ? '<a class="btn ghost" href="#/play/write?src=fav">❤ Дуртай үгс</a>' : ''}</div></div>`;
+    <div class="row"><a class="btn" href="#/play/write">Эхлэх</a>${n ? '<a class="btn ghost" href="#/play/write?src=fav">❤ Хадгалсан үгс</a>' : ''}</div></div>`;
   document.querySelectorAll('[data-glv]').forEach((b) => (b.onclick = () => { localStorage.ug_fc_lv = b.dataset.glv; document.querySelectorAll('[data-glv]').forEach((x) => x.classList.toggle('on', x === b)); }));
 }
 

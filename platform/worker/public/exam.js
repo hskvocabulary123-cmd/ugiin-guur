@@ -197,6 +197,8 @@ function exTick() {
     if (!EX.left) { clearInterval(EX.timer); document.querySelectorAll('.exsheet').forEach((x) => x.remove()); toast('Хугацаа дууслаа'); exNextSec(); }
   }, 500);
 }
+// Хоосон зай, дарааллын асуултын гарчиг
+const exGap = (g, q) => { const n = g.q.indexOf(q) + 1; return g.ord ? `${n}-рт аль хэсэг орох вэ?` : `${n} дугаартай хоосон зайд юу орох вэ?`; };
 // Дутуу ханзны пиньинийг зайд нь бичнэ
 const exPas = (g) => { const p = g.q[0].p; return g.t.map((t) => { const h = exTxt([(t[0] ? t[0] + '：' : '') + t[1], p && t[2] ? t[2].replace('＿＿', p) : t[2]]); return p ? h.replace('　　</u>', p + '</u>') : h; }).join(''); };
 function exRead() {
@@ -205,7 +207,7 @@ function exRead() {
   app().innerHTML = `${exHead(g, `<span class="exclk ${EX.left <= 60 ? 'low' : ''}" id="exClk">${exClock(EX.left)}</span>`)}
   <div class="card exq">${head}${g.pic ? `<div class="exe expic">${g.pic}</div>` : ''}<div class="expas ${g.t[0][1].length > 45 ? 'long' : ''}">${exPas(g)}</div>
     ${g.how2 ? `<details class="exmn"><summary>Даалгаврыг монголоор харах</summary>${esc(g.how2)}</details>` : ''}${g.pics ? `<div class="expics">${g.pics.map((x, k) => `<div><b>${k + 1}</b><span class="exe">${x[0]}</span><small>${esc(x[1])}</small></div>`).join('')}</div>` : ''}
-    ${g.q.map((q) => `${q.z ? `<div class="exqz"><b>${q.n}.</b> <div>${exTxt(q.z)}</div></div>` : g.fill || g.ord ? `<div class="exn">${g.ord ? 'Байр' : 'Зай'} ${g.q.indexOf(q) + 1}</div>` : ''}${exOpts(g, q)}`).join('')}</div>
+    ${g.q.map((q) => `${q.z ? `<div class="exqz"><b>${q.n}.</b> <div>${exTxt(q.z)}</div></div>` : g.fill || g.ord ? `<div class="exn">${exGap(g, q)}</div>` : ''}${exOpts(g, q)}`).join('')}</div>
   <div class="row"><button class="btn ghost" id="exPv" ${EX.i ? '' : 'disabled'}>Өмнөх</button><button class="btn ghost" id="exLs">Бүгд</button><button class="btn" id="exNx">${EX.i === gs.length - 1 ? 'Дуусгах' : 'Дараах'}</button></div>`;
   app().scrollTop = 0; exBind();
   $('#exPv').onclick = () => { EX.i--; exSave(); exRead(); };
@@ -278,5 +280,5 @@ function exWrong(d, g, ans) {
   return `<details class="card exw"><summary><b>№${g.q.filter((q) => !exRight(q, ans[q.n])).map((q) => q.n).join(', ')}</b><span class="zh">${esc(g.t[0][1].slice(0, 18))}${g.t[0][1].length > 18 ? '…' : ''}</span></summary>
     ${g.a ? `<button class="btn sm ghost" data-exa="${g.a}">🔊 Дахин сонсох</button>` : ''}
     <div class="expas ${g.t[0][1].length > 45 ? 'long' : ''}">${exPas(g)}</div><p class="small">${esc(g.mn)}</p>
-    ${g.q.map((q) => `<div class="exan">${q.z ? `<div class="zh">${esc(q.z[0])}</div>` : g.q.length > 1 ? `<div class="small">${g.ord ? 'Байр' : 'Зай'} ${g.q.indexOf(q) + 1}</div>` : ''}<div>${exRight(q, ans[q.n]) ? '✔' : `Таных: ${o(q, ans[q.n])}`}</div><div class="exok">Зөв: ${o(q, q.ty ? q.a : q.k)}</div></div>`).join('')}</details>`;
+    ${g.q.map((q) => `<div class="exan">${q.z ? `<div class="zh">${esc(q.z[0])}</div>` : g.q.length > 1 ? `<div class="small">${exGap(g, q)}</div>` : ''}<div>${exRight(q, ans[q.n]) ? '✔' : `Таных: ${o(q, ans[q.n])}`}</div><div class="exok">Зөв: ${o(q, q.ty ? q.a : q.k)}</div></div>`).join('')}</details>`;
 }

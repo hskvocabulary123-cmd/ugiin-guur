@@ -265,7 +265,7 @@ async function finishGame() {
     ${r ? `<p><b>+${r.points} оноо</b></p>` : `<p class="msg e">${esc(errMsg)}</p>`}
     ${missedN ? `<p class="small">🔁 Алдсан ${missedN} үгийг <a href="#/cards">флэш карт</a>-ын давталтад нэмлээ.</p>` : ''}
     ${fresh.length ? `<div class="newach">🎉 Шинэ шагнал: ${fresh.map((a) => `<span class="pill on">${a.icon} ${esc(a.name)}</span>`).join(' ')}</div>` : ''}
-    ${G.type === 'daily' ? '' : `<button class="btn" id="again">🔁 Дахин тоглох</button>`}<a class="btn ghost" href="${gHome()}" style="text-decoration:none">${G.fav ? '❤ Дуртай үгс' : gHome() === '#/write' ? '✍️ Ханз бичих' : '🎮 Тоглоомууд'}</a></div>`;
+    ${G.type === 'daily' ? '' : `<button class="btn" id="again">🔁 Дахин тоглох</button>`}<a class="btn ghost" href="${gHome()}" style="text-decoration:none">${G.fav ? '❤ Хадгалсан үгс' : gHome() === '#/write' ? '✍️ Ханз бичих' : '🎮 Тоглоомууд'}</a></div>`;
   const ag = $('#again'); if (ag) ag.onclick = () => startGame(G.type, G.fav);
 }
 

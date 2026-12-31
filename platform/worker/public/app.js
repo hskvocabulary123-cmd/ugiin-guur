@@ -59,7 +59,7 @@ const T = { credentials: 'Утас эсвэл нууц үг буруу байн�
   rate_limited: 'Хэт олон оролдлого. Түр хүлээгээд дахин оролдоно уу.', code_invalid: 'Код олдсонгүй. Дахин шалгана уу.',
   code_used: 'Энэ кодыг өөр хүн ашигласан байна.', code_other_phone: 'Энэ код өөр утасны дугаарт бүртгэлтэй. Кодоо анх оруулсан дугаараа бичнэ үү.',
   phone_exists: 'Энэ дугаар өмнө нь бүртгэлтэй. Өмнөх кодоороо нэвтрээд «Би» хэсэгт шинэ кодоо нэмнэ үү.', code_already_yours: 'Энэ код таны аккаунтад аль хэдийн идэвхжсэн.',
-  learner_limit: 'Нэг аккаунтад нэг профайл байна.', nickname: 'Нэр оруулна уу.', favorites_limit: 'Дуртай үг 2000-аас хэтэрч болохгүй.',
+  learner_limit: 'Нэг аккаунтад нэг профайл байна.', nickname: 'Нэр оруулна уу.', favorites_limit: 'Хадгалсан үг 2000-аас хэтэрч болохгүй.',
   unauthorized: 'Дахин нэвтэрнэ үү.', no_access: 'Энэ хэсэг нээгдээгүй байна.', offline: 'Интернэт холболтоо шалгана уу.', server: 'Алдаа гарлаа. Дахин оролдоно уу.' };
 
 // ---------- API ----------
@@ -319,7 +319,7 @@ function viewHome() {
     <a class="feat" href="#/cards"><div class="ico">🃏</div><b>Карт</b></a>
     <a class="feat" href="#/games"><div class="ico">🎮</div><b>Тоглоом</b></a>
     <a class="feat" href="#/write"><div class="ico">✍️</div><b>Ханз бичих</b></a>
-    <a class="feat" href="#/fav"><div class="ico">❤️</div><b>Дуртай үгс</b></a>
+    <a class="feat" href="#/fav"><div class="ico">❤️</div><b>Хадгалсан үгс</b></a>
     <a class="feat" href="#/play/listen"><div class="ico">🎧</div><b>Сонсгол</b></a>
     <a class="feat" href="#/progress"><div class="ico">📈</div><b>Ахиц</b></a>
   </div>
@@ -343,7 +343,7 @@ function wordRow(w, q, extraLv) {
     <a class="m" href="#/word/${w.id}" style="text-decoration:none;color:inherit"><div><span class="p">${esc(w.p)}</span>${w.lv === W.lv ? '' : `<span class="badge b${lvCls(w.lv)}">${lvName(w.lv)}</span>`}${extraLv ? `<span class="lvtag">+ ${lvName(extraLv)} утга</span>` : ''}</div>
     <div class="t">${esc(mn || s0.mn)}</div></a>
     <button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
-    ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${w.id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div>`;
+    ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${w.id}" aria-label="Үг хадгалах">${fav ? '♥' : '♡'}</button>` : ''}</div>`;
 }
 
 async function viewWords(qs) {
@@ -352,7 +352,7 @@ async function viewWords(qs) {
   if (!hasApp() && W.lv !== 'fav' && W.lv !== 'hist') W.lv = 'demo';
   if (hasApp() && !['all', 'fav', 'hist'].includes(W.lv) && !lvOpen(W.lv)) W.lv = openLevels().length > 1 ? 'all' : openLevels()[0];
   const ol = LEVELS.filter((l) => lvOpen(l.id));
-  const chips = (hasApp() ? [...(ol.length > 1 ? [['all', 'Бүгд']] : []), ...ol.map((l) => [l.id, l.name])] : [['demo', 'Үзүүлэн (50)']]).concat(S.learner ? [['fav', '❤ Дуртай']] : []).concat([['hist', '🕘 Үзсэн']]);
+  const chips = (hasApp() ? [...(ol.length > 1 ? [['all', 'Бүгд']] : []), ...ol.map((l) => [l.id, l.name])] : [['demo', 'Үзүүлэн (50)']]).concat(S.learner ? [['fav', '❤ Хадгалсан']] : []).concat([['hist', '🕘 Үзсэн']]);
   app().innerHTML = `${hasApp() ? '' : lockBanner()}<div class="search">
     <input id="q" type="search" placeholder="Хайх: 你好 · nihao · nǐhǎo · сайн байна уу" value="${esc(W.q)}" autocomplete="off" enterkeyhint="search">
     <div class="chips">${chips.map(([k, n]) => `<button class="chip ${W.lv === k ? 'on' : ''}" data-lv="${k}">${n}</button>`).join('')}</div></div>
@@ -394,8 +394,8 @@ async function fillWords() {
     rows.sort((a, b) => b.sc - a.sc || a.id - b.id);
   }
   const total = rows.length;
-  const head = `<div class="count">${W.q ? `«${esc(W.q)}» — ` : ''}${total.toLocaleString('en')} үг${W.lv === 'hist' && total ? ' · <button class="linkbtn" id="hclr">Түүх цэвэрлэх</button>' : ''}</div>${W.lv === 'fav' && total && hasApp() ? '<a class="btn favgo" href="#/fav">❤ Дуртай үгсээрээ карт, тоглоом тоглох</a>' : ''}`;
-  if (!total) { res.innerHTML = head + `<div class="empty">${W.lv === 'fav' && !W.q ? 'Дуртай үг алга. Үгийн хажуугийн ♡ товчийг дараарай.' : W.lv === 'hist' && !W.q ? 'Одоохондоо үзсэн үг алга. Үг дээр дарж үзэхэд энд хадгалагдана.' : 'Үг олдсонгүй.'}</div>`; return; }
+  const head = `<div class="count">${W.q ? `«${esc(W.q)}» — ` : ''}${total.toLocaleString('en')} үг${W.lv === 'hist' && total ? ' · <button class="linkbtn" id="hclr">Түүх цэвэрлэх</button>' : ''}</div>${W.lv === 'fav' && total && hasApp() ? '<a class="btn favgo" href="#/fav">❤ Хадгалсан үгсээрээ карт, тоглоом тоглох</a>' : ''}`;
+  if (!total) { res.innerHTML = head + `<div class="empty">${W.lv === 'fav' && !W.q ? 'Хадгалсан үг алга. Үгийн хажуугийн ♡ товчийг дараарай.' : W.lv === 'hist' && !W.q ? 'Одоохондоо үзсэн үг алга. Үг дээр дарж үзэхэд энд хадгалагдана.' : 'Үг олдсонгүй.'}</div>`; return; }
   res.innerHTML = head + rows.slice(0, W.shown).map((r) => wordRow(S.words.get(r.id), W.q, r.ex)).join('') +
     (total > W.shown ? `<button class="more" id="more">Дахиад харах (${(total - W.shown).toLocaleString('en')})</button>` : '');
   const mb = $('#more'); if (mb) mb.onclick = () => { W.shown += 100; fillWords(); };
@@ -419,7 +419,7 @@ async function viewWord(id) {
   <div class="card hero"><div class="h zh">${esc(w.h)}</div><div class="p">${esc(w.p)}</div>
     <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">${w.g ? esc(w.g) : '№' + w.id}</span></div>
     <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
-    ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div></div>
+    ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${id}" aria-label="Үг хадгалах">${fav ? '♥' : '♡'}</button>` : ''}</div></div>
   ${spLink(id)}
   ${window.strokeBlock ? strokeBlock(w.h) : ''}
   <div class="card">${w.s.map((s) => `<div class="sense">

@@ -56,7 +56,7 @@ await p.click('[data-pet]'); check('tap: happy + new line', (await p.locator('.h
 await p.click('.hm-b [data-avpick]'); await p.click('.avdlg [data-av="🐰"]'); await shot('02-avatar'); await p.click('#avOk'); await p.waitForSelector('.avdlg', { state: 'detached' });
 check('avatar saved', avatar === '🐰');
 
-await go('fav', '.hero'); check('empty state', (await p.textContent('#app')).includes('дуртай үг алга')); await shot('03-fav-empty');
+await go('fav', '.hero'); check('empty state', (await p.textContent('#app')).includes('хадгалсан үг алга')); await shot('03-fav-empty');
 await go('words?lv=1', '.word'); for (const id of [1, 5, 9]) await p.click(`[data-fav="${id}"]`);
 await go('fav', '.favrow.big'); check('3 favourites: writing on, quizzes off', (await p.locator('.feat.off').count()) === 6 && (await p.locator('a[href="#/play/write?src=fav"]').count()) === 1);
 await go('words?lv=1', '.word'); for (const id of [12, 20]) await p.click(`[data-fav="${id}"]`);

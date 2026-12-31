@@ -1,38 +1,38 @@
-// Үгийн гүүр — «Дуртай үгс» хэсэг: зөвхөн ♥ дарсан үгсээр карт, тоглоом. Мөн нүүрний аватар, аватар сонгох цонх.
+// Үгийн гүүр — «Хадгалсан үгс» хэсэг: зөвхөн ♥ дарсан үгсээр карт, тоглоом. Мөн нүүрний аватар, аватар сонгох цонх.
 'use strict';
-// Одоо нээлттэй түвшинд байгаа дуртай үгс
+// Одоо нээлттэй түвшинд байгаа хадгалсан үгс
 const favIds = () => [...S.favs].filter((id) => { const l = lvOfId(id); return l && lvOpen(l.id); });
 const favWords = () => favIds().map((id) => S.words.get(id)).filter(Boolean);
 async function loadFavs() { for (const l of new Set(favIds().map((id) => lvOfId(id).id))) await loadLevel(l); }
 const favMin = (type) => (type === 'write' || type === 'trace' ? 1 : 4);
-const favBtn = (id) => (S.learner ? `<button type="button" class="ibtn ${S.favs.has(id) ? 'fav' : ''}" data-fav="${id}" aria-label="Дуртай">${S.favs.has(id) ? '♥' : '♡'}</button>` : '');
+const favBtn = (id) => (S.learner ? `<button type="button" class="ibtn ${S.favs.has(id) ? 'fav' : ''}" data-fav="${id}" aria-label="Үг хадгалах">${S.favs.has(id) ? '♥' : '♡'}</button>` : '');
 function favRow() {
   const n = favIds().length;
-  return `<a class="card favrow" href="#/fav"><span class="fr-h">❤️</span><span class="fr-t"><b>Дуртай үгс</b><small>${n ? `${n.toLocaleString('en')} үгээрээ карт, тоглоом тоглох` : 'Үгийн ♡ товчийг дарж цуглуулаарай'}</small></span><span class="arr">›</span></a>`;
+  return `<a class="card favrow" href="#/fav"><span class="fr-h">❤️</span><span class="fr-t"><b>Хадгалсан үгс</b><small>${n ? `${n.toLocaleString('en')} үгээрээ карт, тоглоом тоглох` : 'Үгийн ♡ товчийг дарж цуглуулаарай'}</small></span><span class="arr">›</span></a>`;
 }
 
 async function viewFav() {
-  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>Дуртай үгс</h1>${lockBanner()}`; return; }
+  if (!hasApp() || !S.learner) { app().innerHTML = `<h1>Хадгалсан үгс</h1>${lockBanner()}`; return; }
   stopTimer(); if (FC.pending.length) flush();
   app().innerHTML = '<div class="empty">Ачаалж байна…</div>';
   try { await loadFavs(); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button></div>`; $('#retry').onclick = viewFav; return; }
   if (route().parts[0] !== 'fav') return;
   const ws = favWords(), n = ws.length;
   if (!n) {
-    app().innerHTML = `<h1>❤️ Дуртай үгс</h1><div class="card hero">${mascot(S.learner.avatar, 130)}<p style="font-size:18px;margin:12px 0 0">Одоохондоо дуртай үг алга.</p>
+    app().innerHTML = `<h1>❤️ Хадгалсан үгс</h1><div class="card hero">${mascot(S.learner.avatar, 130)}<p style="font-size:18px;margin:12px 0 0">Одоохондоо хадгалсан үг алга.</p>
       <p class="sub">Үгийн сан, картын хариулт дээрх <b>♡</b> товчийг дарахад үг энд цугларна.</p><a class="btn" href="#/words" style="text-decoration:none">Үг сонгох</a></div>`;
     return;
   }
-  app().innerHTML = `<h1>❤️ Дуртай үгс</h1><p class="sub">${n.toLocaleString('en')} үг. Доорх бүгд зөвхөн эдгээр үгээр ажиллана.</p>
+  app().innerHTML = `<h1>❤️ Хадгалсан үгс</h1><p class="sub">${n.toLocaleString('en')} үг. Доорх бүгд зөвхөн эдгээр үгээр ажиллана.</p>
   <a class="card favrow big" href="#/cards?src=fav"><span class="fr-h">🃏</span><span class="fr-t"><b>Флэш карт</b><small>${n > FAV_N ? `Нэг удаад ${FAV_N} үг` : n + ' үг'}</small></span><span class="arr">›</span></a>
   <div class="feats">${GAMES.map((g) => (n < favMin(g.id)
-    ? `<div class="feat off"><div class="ico">${g.ico}</div><b>${g.name}</b><small>${favMin(g.id)}-өөс дээш дуртай үг хэрэгтэй</small></div>`
+    ? `<div class="feat off"><div class="ico">${g.ico}</div><b>${g.name}</b><small>${favMin(g.id)}-өөс дээш хадгалсан үг хэрэгтэй</small></div>`
     : `<a class="feat" href="#/play/${g.id}?src=fav"><div class="ico">${g.ico}</div><b>${g.name}</b><small>${g.desc}</small></a>`)).join('')}</div>
   <h2>Миний үгс</h2>${ws.slice(0, 30).map((w) => wordRow(w)).join('')}
   ${n > 30 ? `<a class="btn ghost" href="#/words?lv=fav" style="text-align:center;text-decoration:none">Бүгдийг харах (${n.toLocaleString('en')})</a>` : ''}`;
 }
 
-// ---------- Дуртай үгсийн карт ----------
+// ---------- Хадгалсан үгсийн карт ----------
 const FAV_N = 20;
 const favDone = new Set(); // энэ нээлтэд давтсан үгс дараагийн ээлжид сүүлд гарна
 async function startFavCards() {
@@ -62,7 +62,7 @@ function mascotLine(k) {
     if (c.streak >= 2) a.push(`${c.streak} өдөр дараалан хичээллэж байна. Тасалж болохгүй шүү!`);
   }
   a.push('Өнөөдөр хэдэн шинэ үг сурах уу?');
-  if (fv >= 4) a.push(`Дуртай ${fv} үгээрээ тоглох уу?`);
+  if (fv >= 4) a.push(`Хадгалсан ${fv} үгээрээ тоглох уу?`);
   a.push('Ханзыг гараар бичвэл удаан тогтдог шүү.', '加油! (Jiāyóu!) Хичээгээрэй!');
   return a[k % a.length];
 }
