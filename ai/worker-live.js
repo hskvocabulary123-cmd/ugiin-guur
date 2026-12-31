@@ -245,7 +245,14 @@ const allBlock = () => promoBlock(["b1", "b2"]) +
 function addPromo(reply) {
   let done = false;
   const all = Object.keys(PROMO.BOOKS);
-  let t = String(reply).replace(/\[{1,2}\s*PRICE\b([^\]\n]*)\]{1,2}/gi, (_, list) => {
+  // AI тэмдгийг өгүүлбэр дундуур тавибал үнийн хэсэг өгүүлбэрийг таслахгүй: оронд нь номын нэрийг үлдээж, үнийг мөрийн доор тавина.
+  const src = String(reply).split("\n").map((line) => line.replace(/^(.*?)(\[{1,2}\s*PRICE\b([^\]\n]*)\]{1,2})(.*)$/i, (m, pre, tag, list, post) => {
+    if (!/\p{L}/u.test(post)) return m;
+    const ids = all.filter((id) => (list.toLowerCase().match(/[a-z]+\d?/g) || []).includes(id));
+    const name = /\p{L}/u.test(pre) && !ids.some((id) => pre.includes(PROMO.BOOKS[id].name)) ? ids.map((id) => PROMO.BOOKS[id].name).join(", ") : "";
+    return `${pre.trimEnd()} ${name} ${post.trimStart()}`.replace(/ {2,}/g, " ").trim() + "\n" + tag;
+  })).join("\n");
+  let t = src.replace(/\[{1,2}\s*PRICE\b([^\]\n]*)\]{1,2}/gi, (_, list) => {
     if (done || !promoOn()) return "";
     const want = list.toLowerCase().match(/[a-z]+\d?/g) || [];
     const ids = all.filter((id) => want.includes(id));
@@ -341,6 +348,14 @@ const ABROAD_CARD = () => ({
   reply: "Гадаад руу шууд хүргэдэггүй 🙏\nКарго эсвэл Монголоос очих хүнээр авах боломжийг эзэн маань энд хариулна.\n\n👉 Та аль хотод байгаа вэ?",
   buttons: [],
 });
+// Сайтын чатыг эзэн уншдаггүй: «энд хариулна» гэхийн оронд хуудас руу бичүүлнэ.
+const PAGE_CHAT = "https://m.me/1451350451393444";
+const forWeb = (q) => ({ ...q, reply: q.reply
+  .replace(/Эзэн маань энд бичиж, кодыг тань өгнө\.([\s\S]*?)\n\n👉 Та аль түвшний аппыг авах вэ\?/, `Аль түвшнийг авахаа манай хуудсанд бичээрэй, эзэн маань кодыг тань өгнө.$1\n\n💬 ${PAGE_CHAT}`)
+  .replace(/боломжийг эзэн маань энд хариулна\.\n\n👉 Та аль хотод байгаа вэ\?/, `боломжийг эзэн маань хэлж өгнө. Аль хотод байгаагаа манай хуудсанд бичээрэй.\n\n💬 ${PAGE_CHAT}`) });
+const WEB_INSTRUCTION = `
+## ЭНЭ ЯРИА: САЙТЫН ЧАТ
+- Энэ чатыг эзэн уншдаггүй. «Эзэн маань энд хариулна / холбогдоно» гэж ХЭЗЭЭ Ч бүү хэл, нэр, утас бүү асуу. Эзэн шалгах шаардлагатай (захиалгын төлөв, гомдол, апп дангаар нь, гадаад руу) бол асуултад нь эхлээд хариулаад, манай хуудсанд бичихийг хэл: ${PAGE_CHAT}`;
 const BUY = "(?:авъя|авья|авя|авна|авмаар байна|захиалъя|захиалья|захиална|a[vw](?:ya|iya|ie|ii|y|na)|a[vw]maar bai?na|zahialy?a|zahialna)";
 const APP_CARD = () => ({
   reply: `📱 Номын үгсийг утсаараа цээжлэх апп: дуудлага сонсоно, флэш карт, тоглоомоор давтана.\n\n${promoOn() ? "🎁 Номтой хамт ҮНЭГҮЙ\n" : ""}👀 50 үгийг кодгүй үзээрэй: ${META.APP}\n\n👉 Та аль түвшинд сурч байна вэ?`,
@@ -1376,7 +1391,7 @@ export default {
       (cleaned.messages.length === 1 ? quickPrice(cleaned.messages[0].content) : null);
     if (quick) {
       console.log(JSON.stringify({ evt: "chat_quick", ms: Date.now() - t0 }));
-      return json({ reply: quick.reply, buttons: quick.buttons, usage: { model: "quick", tier: "free", input_tokens: 0, cached_tokens: 0, output_tokens: 0, thinking_tokens: 0, cost_usd: 0 } }, 200, cors);
+      return json({ reply: forWeb(quick).reply, buttons: quick.buttons, usage: { model: "quick", tier: "free", input_tokens: 0, cached_tokens: 0, output_tokens: 0, thinking_tokens: 0, cost_usd: 0 } }, 200, cors);
     }
 
     if (!env.GEMINI_API_KEY) {
@@ -1387,7 +1402,7 @@ export default {
     const generationConfig = { maxOutputTokens: CONFIG.MAX_OUTPUT_TOKENS };
     if (CONFIG.THINKING_LEVEL) generationConfig.thinkingConfig = { thinkingLevel: CONFIG.THINKING_LEVEL };
     const body = {
-      systemInstruction: { parts: [{ text: systemPrompt() }] },
+      systemInstruction: { parts: [{ text: systemPrompt() }, { text: WEB_INSTRUCTION }] },
       contents: toContents(cleaned.messages),
       generationConfig,
     };

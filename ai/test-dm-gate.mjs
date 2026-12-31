@@ -87,8 +87,11 @@ x=await chat('hyatadad bga','Та аль хотод байгаа вэ?\n\n👉\n
 x=await chat('1-4 sonirhoj bna uu','HSK 1–4 тохирно.\n[[PRICE b1]]\n👉 Та аль түвшинд сурч байна вэ?\n[[BTN level]]'); ok(/үзэх үү\?$/.test(x.reply)&&x.buttons[0].includes('1–4'),'нэг ном мэдэгдсэн бол түвшин асуухгүй');
 x=await chat('Би хятад хэл дөнгөж эхэлж байгаа, аль нь дээр вэ','z'); ok(gem.length===0&&x.reply.includes('44,000₮')&&x.buttons.length===3,'эхлэгч → шууд карт');
 x=await chat('Анхлан суралцагч байгаамаа сурах бичиг байдаг болов уу?','z'); ok(gem.length===1,'сурах бичгийн асуулт AI-д очно');
-for(const [m,h,n] of [['Ном авъя','44,000₮',5],['Hsk 5,6 awie','51,000₮',3],['nom avya','44,000₮',5],['Номгүйгээр апп дангаар нь авч болох уу','Эзэн маань энд',0],['Hyatadad bga yma, hurgelt yvuulah uu','аль хотод',0]]){x=await chat(m,'z');ok(gem.length===0&&x.reply.includes(h)&&x.buttons.length===n&&/\?$/.test(x.reply),'шууд хариу «'+m+'»');}
+for(const [m,h,n] of [['Ном авъя','44,000₮',5],['Hsk 5,6 awie','51,000₮',3],['nom avya','44,000₮',5],['HSK 7-9 avya','46,000₮',3]]){x=await chat(m,'z');ok(gem.length===0&&x.reply.includes(h)&&x.buttons.length===n&&/\?$/.test(x.reply),'шууд хариу «'+m+'»');}
 x=await chat('хятад хэл сурах гадаад худалдааны ном','z'); ok(gem.length===1,'гадаад худалдаа AI-д очно');
 x=await chat('анхлан суралцагч','HSK 1–4 тохирно.\n[[PRICE b1]]\n👉 Та хятад хэлийг дөнгөж эхэлж байна уу?\n[[BTN level]]'); ok(/үзэх үү\?$/.test(x.reply)&&x.buttons.length===3,'эхэлж байна уу гэж дахин асуухгүй');
+x=await chat('HSK 4 shalgalt','Тус болно! Өмнөх түвшний үгс [[PRICE b1]] номонд бүрэн багтсан.\n\n👉 Шалгалтаа хэзээ өгөх вэ?\n[[BTN b1]]'); ok(x.reply.startsWith('Тус болно! Өмнөх түвшний үгс HSK 1–4 номонд бүрэн багтсан.\n\n📗')&&x.reply.includes('44,000₮')&&/өгөх вэ\?$/.test(x.reply),'үнэ өгүүлбэрийг таслахгүй');
+for(const m of ['Номгүйгээр апп дангаар нь авч болох уу','Hyatadad bga yma, hurgelt yvuulah uu']){x=await chat(m,'z');ok(x.reply.includes('m.me/1451350451393444')&&!x.reply.includes(' энд '),'сайтад хуудас руу бичүүлнэ «'+m+'»');}
+reset(); await msg('W1','app dangaar ni avch boloh uu'); await sleep(3000); ok(of('W1').join('').includes('Эзэн маань энд бичиж'),'Instagram дээр эзэн энд хариулна');
 console.log(last('V4'));}
 console.log(bad?'FAILED '+bad:'ALL OK'); process.exit(bad?1:0);
