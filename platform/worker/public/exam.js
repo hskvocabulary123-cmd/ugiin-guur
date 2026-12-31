@@ -1,17 +1,26 @@
-// Үгийн гүүр — HSK 3.0 загвар шалгалт (сонсох, унших). Бүтэц: chinesetest.cn-ийн албан ёсны хуваарь (бичих хэсэг ороогүй).
+// Үгийн гүүр — HSK 3.0 загвар шалгалт (сонсох, унших, бичих). Бүтэц: chinesetest.cn-ийн албан ёсны хуваарь.
 // Асуулт: /exam/<түвшин>-<дугаар>.json, дуу: .bin (audioPack-тай ижил бүтэц). Эрхийг Worker шалгана.
 'use strict';
 const EXAMS = [
-  { id: '1-1', lv: '1', L: 20, R: 20, min: [12, 20], off: [40, 35] },
-  { id: '2-1', lv: '2', L: 25, R: 25, min: [17, 25], off: [60, 55] },
-  { id: '3-1', lv: '3', L: 30, R: 30, min: [23, 30], off: [70, 78] },
-  { id: '4-1', lv: '4', L: 32, R: 32, min: [20, 30], off: [70, 80] },
+  { id: '1-1', lv: '1', n: [20, 20, 0], min: [12, 20, 0] },
+  { id: '2-1', lv: '2', n: [25, 25, 10], min: [17, 25, 10] },
+  { id: '3-1', lv: '3', n: [30, 30, 10], min: [23, 30, 20] },
+  { id: '4-1', lv: '4', n: [32, 32, 6], min: [20, 30, 25] },
+  { id: '5-1', lv: '5', n: [35, 35, 2], min: [25, 35, 40] },
+  { id: '6-1', lv: '6', n: [40, 40, 2], min: [30, 40, 45] },
 ];
+const EX_SEC = { L: ['🎧', 'Сонсох'], R: ['📖', 'Унших'], W: ['✍️', 'Бичих'] };
+const exMin = (s) => EX.d.min['LRW'.indexOf(s)] * 60;
+// Бичих хэсэг: ch = дутуу ханз (өөрөө шалгана), sen = өгүүлбэр, es = эх (загвар хариулттай өөрөө харьцуулна, оноонд орохгүй)
+const exFree = (q) => q.ty === 'sen' || q.ty === 'es';
+const exRight = (q, a) => (q.ty === 'ch' ? String(a || '').trim() === q.a : a === q.k);
+const exDone = (q) => { const a = EX.ans[q.n]; return typeof a === 'string' ? a.trim() !== '' : a != null; };
+const exHan = (t) => (String(t || '').match(/[㐀-鿿0-9，。！？、；：“”‘’《》…—]/g) || []).length;
 const EX_WAIT = 15; // сонссоны дараа нэг асуултад хариулах хугацаа (с)
 const EX_LET = 'ABCDEF';
 const EX = { on: false, tok: null, papers: new Map(), clips: null };
 // Нүүр, тоглоомын хуудсан дахь «Шалгалтын бэлтгэл» мөрүүд
-const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK загвар шалгалт', desc: 'Сонсох, унших хэсэг, цагтай. HSK 1–4' }, { href: '#/confus', ico: '🔍', name: 'Андуурдаг үгс', desc: '了解, 理解 хоёр юугаараа өөр вэ? Тайлбар, дасгал' }, { href: '#/story', ico: '📖', name: 'Богино түүх', desc: 'Түвшнийхээ үгээр бичсэн түүх унших, сонсох' }, { href: '#/speak', ico: '🎤', name: 'Дуудлага', desc: 'Үгээ бичээд, өнгө аялгаа жишээтэй харьцуулах' }];
+const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK загвар шалгалт', desc: 'Сонсох, унших, бичих хэсэг, цагтай. HSK 1–6' }, { href: '#/confus', ico: '🔍', name: 'Андуурдаг үгс', desc: '了解, 理解 хоёр юугаараа өөр вэ? Тайлбар, дасгал' }, { href: '#/story', ico: '📖', name: 'Богино түүх', desc: 'Түвшнийхээ үгээр бичсэн түүх унших, сонсох' }, { href: '#/speak', ico: '🎤', name: 'Дуудлага', desc: 'Үгээ бичээд, өнгө аялгаа жишээтэй харьцуулах' }];
 const prepRows = () => (hasApp() && S.learner ? `<h2>Шалгалтын бэлтгэл</h2>${PREP.map((x) => `<a class="card favrow" href="${x.href}"><span class="fr-h">${x.ico}</span><span class="fr-t"><b>${x.name}</b><small>${x.desc}</small></span><span class="arr">›</span></a>`).join('')}${planRow()}` : '');
 
 const exKey = () => 'ug_exam_' + S.learner.id;
@@ -28,7 +37,7 @@ function examStop() {
 async function exPaper(id) {
   if (EX.papers.has(id)) return EX.papers.get(id);
   const d = await api(`/exam/${id}.json?v=1`);
-  let n = 0; const sec = { L: [], R: [] };
+  let n = 0; const sec = { L: [], R: [], W: [] };
   for (const p of d.parts) for (const g of p.g) { g.part = p; for (const q of g.q) q.n = ++n; sec[p.s].push(g); }
   d.sec = sec; d.id = id; EX.papers.set(id, d); return d;
 }
@@ -48,17 +57,17 @@ async function viewExam(parts) {
   examStop(); stopTimer();
   if (parts[1] && parts[2] === 'dun') return exReview(parts[1]);
   const st = exLoad(), run = st.run && EXAMS.find((x) => x.id === st.run.id);
-  app().innerHTML = `<h1>📝 HSK загвар шалгалт</h1><p class="sub">Жинхэнэ шалгалт шиг бичлэг сонсож, хугацаатай уншина. Төгсгөлд нь сул тал, давтах үгсийг тань харуулна.</p>
-  ${run ? `<div class="card exrun"><b>Дутуу шалгалт: HSK ${run.lv}</b><p class="small">${st.run.sec === 'L' ? 'Сонсох' : 'Унших'} хэсэг дээр зогссон.</p><div class="row"><button class="btn" id="exCont">Үргэлжлүүлэх</button><button class="btn ghost" id="exDrop">Устгах</button></div></div>` : ''}
+  app().innerHTML = `<h1>📝 HSK загвар шалгалт</h1><p class="sub">Жинхэнэ шалгалт шиг бичлэг сонсож, хугацаатай уншиж, бичнэ. Төгсгөлд нь сул тал, давтах үгсийг тань харуулна.</p>
+  ${run ? `<div class="card exrun"><b>Дутуу шалгалт: HSK ${run.lv}</b><p class="small">${EX_SEC[st.run.sec][1]} хэсэг дээр зогссон.</p><div class="row"><button class="btn" id="exCont">Үргэлжлүүлэх</button><button class="btn ghost" id="exDrop">Устгах</button></div></div>` : ''}
   ${EXAMS.map((x) => { const open = lvOpen(x.lv), last = (st.last || {})[x.id];
-    return `<div class="card exc"><div class="exc-t"><span class="badge b${x.lv}">HSK ${x.lv}</span><div><b>${x.L + x.R} асуулт</b><small>Сонсох ${x.L} · Унших ${x.R}, ${x.min[1]} минут</small></div>${last ? `<span class="exp">${last.p}%<small>сүүлд</small></span>` : ''}</div>
-      ${open ? `<button class="btn" data-exgo="${x.id}" data-m="LR">Бүтэн шалгалт эхлэх</button>
-      <div class="row"><button class="btn ghost" data-exgo="${x.id}" data-m="L">🎧 Зөвхөн сонсох</button><button class="btn ghost" data-exgo="${x.id}" data-m="R">📖 Зөвхөн унших</button></div>
-      ${last ? `<a class="more" href="#/exam/${x.id}/dun">Сүүлийн дүнгээ харах</a>` : ''}` : '<a class="btn ghost" href="#/library" style="text-align:center;text-decoration:none">🔒 HSK 1–4 номоор нээгдэнэ</a>'}</div>`; }).join('')}
+    return `<div class="card exc"><div class="exc-t"><span class="badge b${x.lv}">HSK ${x.lv}</span><div><b>${x.n[0] + x.n[1] + x.n[2]} асуулт, ${x.min[0] + x.min[1] + x.min[2]} орчим минут</b><small>Сонсох ${x.n[0]} · Унших ${x.n[1]}${x.n[2] ? ` · Бичих ${x.n[2]}` : ''}</small></div>${last && last.p != null ? `<span class="exp">${last.p}%<small>сүүлд</small></span>` : ''}</div>
+      ${open ? `<button class="btn" data-exgo="${x.id}" data-m="${x.n[2] ? 'LRW' : 'LR'}">Бүтэн шалгалт эхлэх</button>
+      <div class="row"><button class="btn ghost" data-exgo="${x.id}" data-m="L">🎧 Сонсох</button><button class="btn ghost" data-exgo="${x.id}" data-m="R">📖 Унших</button>${x.n[2] ? `<button class="btn ghost" data-exgo="${x.id}" data-m="W">✍️ Бичих</button>` : ''}</div>
+      ${last ? `<a class="more" href="#/exam/${x.id}/dun">Сүүлийн дүнгээ харах</a>` : ''}` : `<a class="btn ghost" href="#/library" style="text-align:center;text-decoration:none">🔒 HSK ${+x.lv < 5 ? '1–4' : '5–6'} номоор нээгдэнэ</a>`}</div>`; }).join('')}
   <div class="card small"><b>Жинхэнэ шалгалтаас юугаараа өөр вэ?</b>
     <ul class="exul"><li>Асуултуудыг «Үгийн гүүр» зохиосон. Албан ёсны HSK шалгалт биш, оноо нь жинхэнэ шалгалтын оноог таамаглахгүй.</li>
-    <li>Асуултын тоо, хэсгүүд, унших хугацаа нь HSK 3.0-ийн албан ёсны бүтцийг дагасан.</li>
-    <li>Бичих хэсэг ороогүй: HSK 2, 3-т 10, HSK 4-т 6 асуулт байдаг. HSK 3-аас дээш ярих шалгалтыг тусад нь өгдөг.</li>
+    <li>Асуултын тоо, хэсгүүд, хугацаа нь HSK 3.0-ийн албан ёсны бүтцийг дагасан.</li>
+    <li>Бичих хэсэгт дутуу ханзыг апп шалгана. Өгүүлбэр, эхээ загвар хариулттай өөрөө харьцуулна, тэр нь оноонд орохгүй.</li><li>Ярих шалгалт ороогүй. HSK 3-аас дээш түүнийг тусад нь өгдөг.</li>
     <li>Зургийн оронд дүрс (emoji) ашигласан. Хариултын хуудас бөглөх 3–5 минут байхгүй.</li></ul>
     Эх сурвалж: <a href="https://www.chinesetest.cn/HSK" target="_blank" rel="noopener">chinesetest.cn</a></div>
   <div id="exHist"></div>`;
@@ -67,7 +76,7 @@ async function viewExam(parts) {
   try {
     const h = (await api('/api/exam/history?learner_id=' + S.learner.id)).items, el = $('#exHist');
     if (el && h.length) el.innerHTML = `<h2>Миний дүн</h2><div class="card"><ul class="list">${h.map((x) => { const [lv, r] = x.level.split('-'), m = r.slice(1);
-      return `<li><div class="grow"><b>HSK ${esc(lv)}</b><div class="small">${esc(ubStamp(x.at))} · ${m === 'L' ? 'зөвхөн сонсох' : m === 'R' ? 'зөвхөн унших' : 'бүтэн'}</div></div><b>${x.score}/${x.max_score}</b></li>`; }).join('')}</ul></div>`;
+      return `<li><div class="grow"><b>HSK ${esc(lv)}</b><div class="small">${esc(ubStamp(x.at))} · ${m === 'L' ? 'зөвхөн сонсох' : m === 'R' ? 'зөвхөн унших' : m === 'W' ? 'зөвхөн бичих' : 'бүтэн'}</div></div><b>${x.score}/${x.max_score}</b></li>`; }).join('')}</ul></div>`;
   } catch { /* дүнгийн түүх заавал биш */ }
 }
 
@@ -75,35 +84,43 @@ async function viewExam(parts) {
 async function exStart(id, mode, run) {
   const tok = (EX.tok = {});
   // iPhone: товч дарсан мөчид тоглуулагчийг нээж өгнө
-  if (mode !== 'R') { player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; player.play().catch(() => {}); }
+  if (mode[0] === 'L') { player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; player.play().catch(() => {}); }
   app().innerHTML = '<div class="empty">Шалгалт бэлдэж байна…</div>';
-  try { const d = await exPaper(id); if (mode !== 'R' && !(run && run.sec === 'R')) await exClips(id); if (EX.tok !== tok) return; EX.d = d; }
+  try { const d = await exPaper(id); if (mode[0] === 'L' && !(run && run.sec !== 'L')) await exClips(id); if (EX.tok !== tok) return; EX.d = d; }
   catch (e) { if (EX.tok !== tok) return; app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button> <button class="more" id="exBk">Буцах</button></div>`; $('#retry').onclick = () => exStart(id, mode, run); $('#exBk').onclick = () => viewExam(['exam']); return; }
-  Object.assign(EX, { on: true, id, mode, sec: run ? run.sec : mode[0], i: run ? run.i : 0, ans: run ? run.ans : {}, left: run ? run.left : EX.d.min[1] * 60, dur: run ? run.dur || 0 : 0, partSeen: null });
+  Object.assign(EX, { on: true, id, mode, sec: run ? run.sec : mode[0], i: run ? run.i : 0, ans: run ? run.ans : {}, left: run ? run.left : EX.d.min['LRW'.indexOf(mode[0])] * 60, dur: run ? run.dur || 0 : 0, partSeen: null });
   $('#nav').classList.add('hide');
   document.addEventListener('visibilitychange', exHidden);
   exSave(); EX.sec === 'L' ? exListen() : exReadIntro();
 }
 const exGroups = () => EX.d.sec[EX.sec];
 const exTotal = (s) => EX.d.sec[s].reduce((a, g) => a + g.q.length, 0);
-const exTxt = (a, cls = '') => `<div class="zh ${cls}">${esc(a[0]).replace(/（）/g, '<u class="exgap">　　</u>').replace(/（(\d)）/g, '<u class="exgap">$1</u>')}</div>${a[1] ? `<div class="expy">${esc(a[1])}</div>` : ''}`;
-const exPic = (q) => !/[㐀-鿿]/.test(q.o[0][0]);
+const exTxt = (a, cls = '') => `<div class="zh ${cls}">${esc(a[0]).replace(/　/g, '<br>　　').replace(/（）/g, '<u class="exgap">　　</u>').replace(/（(\d)）/g, '<u class="exgap">$1</u>')}</div>${a[1] ? `<div class="expy">${esc(a[1])}</div>` : ''}`;
+const exPic = (q) => !/[㐀-鿿A-E]/.test(q.o[0][0]);
 function exOpts(g, q) {
+  const v = esc(EX.ans[q.n] || '');
+  if (q.ty === 'ch') return `<label class="exin"><span>Ханз</span><input class="zh" data-ew="${q.n}" lang="zh-CN" autocomplete="off" autocapitalize="off" spellcheck="false" value="${v}"></label>`;
+  if (q.ty) return `<textarea class="zh exta" data-ew="${q.n}" lang="zh-CN" rows="${q.ty === 'es' ? 10 : 3}" autocapitalize="off" spellcheck="false" aria-label="Хариулт бичих" placeholder="Энд хятадаар бичнэ">${v}</textarea>${q.ty === 'es' ? `<p class="small excnt" data-min="${q.min}"></p>` : ''}`;
   const cur = EX.ans[q.n], pic = exPic(q);
   // Нэг сангаас сонгодог асуултад өмнө сонгосон хариултыг тэмдэглэнэ
   const used = (o) => { if (q.o.length < 6) return ''; const gs = exGroups(); const hit = gs.find((x) => x !== g && x.part === g.part && x.q[0].o.length === 6 && x.q[0].o.every((y, k) => y[0] === q.o[k][0]) && x.q[0].o[EX.ans[x.q[0].n]] && x.q[0].o[EX.ans[x.q[0].n]][0] === o[0]); return hit ? `<em>№${hit.q[0].n}</em>` : ''; };
-  return `<div class="exo ${pic ? 'pic' : ''}">${q.o.map((o, k) => `<button type="button" class="exb ${cur === k ? 'on' : ''}" data-ea="${q.n}:${k}"><i>${EX_LET[k]}</i><span>${pic ? `<b class="exe">${o[0]}</b>` : exTxt(o)}</span>${used(o)}</button>`).join('')}</div>`;
+  return `<div class="exo ${pic ? 'pic' : g.ord ? 'ord' : q.o.length === 4 && q.o.every((o) => o[0].length < 5) || q.o.every((o) => o[0].length === 1) ? 'two' : ''}">${q.o.map((o, k) => `<button type="button" class="exb ${cur === k ? 'on' : ''}" data-ea="${q.n}:${k}"><i>${EX_LET[k]}</i>${g.ord ? '' : `<span>${pic ? `<b class="exe">${o[0]}</b>` : exTxt(o)}</span>`}${used(o)}</button>`).join('')}</div>`;
 }
 function exBind() {
   document.querySelectorAll('[data-ea]').forEach((b) => (b.onclick = () => {
-    const [n, k] = b.dataset.ea.split(':').map(Number); EX.ans[n] = k;
+    const [n, k] = b.dataset.ea.split(':').map(Number); const g = exGroups()[EX.i];
+    // Дараалал тогтоох: нэг хэсгийг хоёр байранд тавихгүй
+    if (g.ord) for (const y of g.q) if (y.n !== n && EX.ans[y.n] === k) { delete EX.ans[y.n]; document.querySelectorAll(`[data-ea="${y.n}:${k}"]`).forEach((x) => x.classList.remove('on')); }
+    EX.ans[n] = k;
     document.querySelectorAll(`[data-ea^="${n}:"]`).forEach((x) => x.classList.toggle('on', x === b)); exSave();
   }));
+  const cnt = (el) => { const c = $('.excnt'); if (c) { const n = exHan(el.value), m = +c.dataset.min; c.textContent = `${n} тэмдэгт, доод тал нь ${m}`; c.classList.toggle('exok', n >= m); } };
+  document.querySelectorAll('[data-ew]').forEach((el) => { cnt(el); el.oninput = () => { EX.ans[el.dataset.ew] = el.value; cnt(el); exSave(); }; });
   const q = $('#exQuit'); if (q) q.onclick = exQuit;
 }
 const exHead = (g, right) => { const gs = exGroups(), n0 = gs[0].q[0].n, tot = exTotal(EX.sec);
   return `<div class="row exhd"><button type="button" class="back" id="exQuit" aria-label="Гарах">✕</button><div class="bar"><i style="width:${Math.round(((g.q[0].n - n0) / tot) * 100)}%"></i></div>${right}</div>
-  <div class="small exsub">${EX.sec === 'L' ? '🎧 Сонсох' : '📖 Унших'} · ${g.part.p}-р хэсэг · №${g.q[0].n}${g.q.length > 1 ? '–' + g.q.at(-1).n : ''}</div>`; };
+  <div class="small exsub">${EX_SEC[EX.sec].join(' ')} · ${g.part.p}-р хэсэг · №${g.q[0].n}${g.q.length > 1 ? '–' + g.q.at(-1).n : ''}</div>`; };
 function exSheet(html) {
   const w = document.createElement('div'); w.className = 'sheet exsheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
   w.innerHTML = `<div class="sheet-card">${html}</div>`; w.onclick = (e) => { if (e.target === w || e.target.closest('[data-close]')) w.remove(); };
@@ -157,34 +174,38 @@ function exPaused(t) {
 }
 function exHidden() { if (document.hidden && EX.on) { exSave(); if (EX.sec === 'L' && $('#exAu')) exPaused('Түр зогссон.'); } }
 function exNextSec() {
-  if (EX.mode === 'LR' && EX.sec === 'L') { EX.sec = 'R'; EX.i = 0; exSave(); return exReadIntro(); }
+  const nx = EX.mode[EX.mode.indexOf(EX.sec) + 1];
+  if (nx) { clearInterval(EX.timer); EX.sec = nx; EX.i = 0; EX.left = exMin(nx); exSave(); return exReadIntro(); }
   exFinish();
 }
 
-// ---------- Унших ----------
+// ---------- Унших, бичих ----------
 const exClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 function exReadIntro() {
   EX.tok = {}; const g = exGroups()[EX.i] || exGroups()[0];
-  app().innerHTML = `${exHead(g, '')}<div class="card hero expi"><div style="font-size:48px">📖</div><h1>Унших хэсэг</h1><p>${exTotal('R')} асуулт, ${exClock(EX.left)} минут.</p><p class="small">Асуултаа алгасаад дараа нь буцаж болно. Хугацаа дуусмагц өөрөө хаагдана.</p><button class="btn" id="exGo">${EX.left < EX.d.min[1] * 60 ? 'Үргэлжлүүлэх' : 'Эхлэх'}</button></div>`;
+  app().innerHTML = `${exHead(g, '')}<div class="card hero expi"><div style="font-size:48px">${EX_SEC[EX.sec][0]}</div><h1>${EX_SEC[EX.sec][1]} хэсэг</h1><p>${exTotal(EX.sec)} асуулт, ${exClock(EX.left)} минут.</p><p class="small">Асуултаа алгасаад дараа нь буцаж болно. Хугацаа дуусмагц өөрөө хаагдана.</p>${EX.sec === 'W' ? '<p class="small">Утсандаа хятад гар (пиньинь эсвэл гараар бичих) нэмсэн байх хэрэгтэй. Гаргүй бол цаасан дээр бичээд, төгсгөлд нь загвар хариулттай харьцуулаарай.</p>' : ''}<button class="btn" id="exGo">${EX.left < exMin(EX.sec) ? 'Үргэлжлүүлэх' : 'Эхлэх'}</button></div>`;
   exBind(); $('#exGo').onclick = () => { exTick(); exRead(); };
 }
 function exTick() {
-  clearInterval(EX.timer); let last = Date.now();
+  clearInterval(EX.timer); const sec = EX.sec; let last = Date.now();
   EX.timer = setInterval(() => {
-    if (!EX.on || EX.sec !== 'R') return clearInterval(EX.timer);
+    if (!EX.on || EX.sec !== sec) return clearInterval(EX.timer);
     const d = Math.floor((Date.now() - last) / 1000); if (d < 1) return; last += d * 1000;
     EX.left = Math.max(0, EX.left - d); EX.dur += d;
     const c = $('#exClk'); if (c) { c.textContent = exClock(EX.left); c.classList.toggle('low', EX.left <= 60); }
     if (EX.left % 5 === 0) exSave();
-    if (!EX.left) { clearInterval(EX.timer); toast('Хугацаа дууслаа'); exFinish(); }
+    if (!EX.left) { clearInterval(EX.timer); document.querySelectorAll('.exsheet').forEach((x) => x.remove()); toast('Хугацаа дууслаа'); exNextSec(); }
   }, 500);
 }
+// Дутуу ханзны пиньинийг зайд нь бичнэ
+const exPas = (g) => { const p = g.q[0].p; return g.t.map((t) => { const h = exTxt([(t[0] ? t[0] + '：' : '') + t[1], p && t[2] ? t[2].replace('＿＿', p) : t[2]]); return p ? h.replace('　　</u>', p + '</u>') : h; }).join(''); };
 function exRead() {
   const gs = exGroups(), g = gs[EX.i];
   const head = EX.i === 0 || gs[EX.i - 1].part !== g.part ? `<p class="exhow">${esc(g.part.how)}</p>` : '';
   app().innerHTML = `${exHead(g, `<span class="exclk ${EX.left <= 60 ? 'low' : ''}" id="exClk">${exClock(EX.left)}</span>`)}
-  <div class="card exq">${head}<div class="expas ${g.t[0][1].length > 45 ? 'long' : ''}">${g.t.map((t) => exTxt([(t[0] ? t[0] + '：' : '') + t[1], t[2]])).join('')}</div>
-    ${g.q.map((q) => `${q.z ? `<div class="exqz"><b>${q.n}.</b> <div>${exTxt(q.z)}</div></div>` : g.fill ? `<div class="exn">Зай ${g.q.indexOf(q) + 1}</div>` : ''}${exOpts(g, q)}`).join('')}</div>
+  <div class="card exq">${head}${g.pic ? `<div class="exe expic">${g.pic}</div>` : ''}<div class="expas ${g.t[0][1].length > 45 ? 'long' : ''}">${exPas(g)}</div>
+    ${g.how2 ? `<details class="exmn"><summary>Даалгаврыг монголоор харах</summary>${esc(g.how2)}</details>` : ''}${g.pics ? `<div class="expics">${g.pics.map((x, k) => `<div><b>${k + 1}</b><span class="exe">${x[0]}</span><small>${esc(x[1])}</small></div>`).join('')}</div>` : ''}
+    ${g.q.map((q) => `${q.z ? `<div class="exqz"><b>${q.n}.</b> <div>${exTxt(q.z)}</div></div>` : g.fill || g.ord ? `<div class="exn">${g.ord ? 'Байр' : 'Зай'} ${g.q.indexOf(q) + 1}</div>` : ''}${exOpts(g, q)}`).join('')}</div>
   <div class="row"><button class="btn ghost" id="exPv" ${EX.i ? '' : 'disabled'}>Өмнөх</button><button class="btn ghost" id="exLs">Бүгд</button><button class="btn" id="exNx">${EX.i === gs.length - 1 ? 'Дуусгах' : 'Дараах'}</button></div>`;
   app().scrollTop = 0; exBind();
   $('#exPv').onclick = () => { EX.i--; exSave(); exRead(); };
@@ -192,30 +213,32 @@ function exRead() {
   $('#exLs').onclick = exList;
 }
 function exList() {
-  const gs = exGroups(), miss = gs.flatMap((g) => g.q).filter((q) => EX.ans[q.n] == null).length;
-  const w = exSheet(`<h2>${miss ? `${miss} асуулт хариулаагүй` : 'Бүгдэд хариулсан'}</h2><div class="exgrid">${gs.map((g, i) => g.q.map((q) => `<button type="button" class="${EX.ans[q.n] != null ? 'dn' : ''} ${i === EX.i ? 'cur' : ''}" data-ej="${i}">${q.n}</button>`).join('')).join('')}</div>
-    <button class="btn" id="exEnd">Шалгалт дуусгах</button><button class="btn ghost" data-close>Буцах</button>`);
+  const gs = exGroups(), miss = gs.flatMap((g) => g.q).filter((q) => !exDone(q)).length;
+  const nx = EX.mode[EX.mode.indexOf(EX.sec) + 1];
+  const w = exSheet(`<h2>${miss ? `${miss} асуулт хариулаагүй` : 'Бүгдэд хариулсан'}</h2><div class="exgrid">${gs.map((g, i) => g.q.map((q) => `<button type="button" class="${exDone(q) ? 'dn' : ''} ${i === EX.i ? 'cur' : ''}" data-ej="${i}">${q.n}</button>`).join('')).join('')}</div>
+    <button class="btn" id="exEnd">${nx ? `${EX_SEC[nx][1]} хэсэг рүү орох` : 'Шалгалт дуусгах'}</button><button class="btn ghost" data-close>Буцах</button>`);
   w.querySelectorAll('[data-ej]').forEach((b) => (b.onclick = () => { EX.i = +b.dataset.ej; w.remove(); exSave(); exRead(); }));
-  w.querySelector('#exEnd').onclick = () => { w.remove(); exFinish(); };
+  w.querySelector('#exEnd').onclick = () => { w.remove(); exNextSec(); };
 }
 
 // ---------- Дүн ----------
 function exScore(d, mode, ans) {
-  const parts = d.parts.filter((p) => mode.includes(p.s)).map((p) => { let ok = 0, n = 0; for (const g of p.g) for (const q of g.q) { n++; if (ans[q.n] === q.k) ok++; } return { p, ok, n }; });
+  const parts = d.parts.filter((p) => mode.includes(p.s)).map((p) => { let ok = 0, n = 0; for (const g of p.g) for (const q of g.q) if (!exFree(q)) { n++; if (exRight(q, ans[q.n])) ok++; } return { p, ok, n }; }).filter((x) => x.n);
   const sum = (s) => parts.filter((x) => !s || x.p.s === s).reduce((a, x) => [a[0] + x.ok, a[1] + x.n], [0, 0]);
-  const wrong = d.parts.filter((p) => mode.includes(p.s)).flatMap((p) => p.g).filter((g) => g.q.some((q) => ans[q.n] !== q.k));
+  const wrong = d.parts.filter((p) => mode.includes(p.s)).flatMap((p) => p.g).filter((g) => g.q.some((q) => !exFree(q) && !exRight(q, ans[q.n])));
   // Алдсан асуулт бүрийн түлхүүр үг; ихээр давтагдсан нь эхэнд
   const cnt = new Map(); for (const g of wrong) for (const id of g.kw) cnt.set(id, (cnt.get(id) || 0) + 1);
-  return { parts, sum, wrong, words: [...cnt].sort((a, b) => b[1] - a[1]).map((x) => x[0]) };
+  const free = d.parts.filter((p) => mode.includes(p.s)).flatMap((p) => p.g).filter((g) => exFree(g.q[0]));
+  return { parts, sum, wrong, free, words: [...cnt].sort((a, b) => b[1] - a[1]).map((x) => x[0]) };
 }
 async function exFinish() {
   const { d, id, mode, ans, dur } = EX;
   examStop(); $('#nav').classList.remove('hide');
   const r = exScore(d, mode, ans), [ok, n] = r.sum(), o = exLoad();
-  delete o.run; o.last = { ...(o.last || {}), [id]: { mode, ans, p: Math.round((ok / n) * 100) } }; exStore(o);
+  delete o.run; o.last = { ...(o.last || {}), [id]: { mode, ans, p: n ? Math.round((ok / n) * 100) : null } }; exStore(o);
   app().innerHTML = '<div class="empty">Дүнг бодож байна…</div>';
   const tok = (EX.tok = {}); let res = null, added = 0, bad = '';
-  try { res = await api('/api/quiz/result', { learner_id: S.learner.id, quiz_type: 'exam', level: id + (mode === 'LR' ? '' : mode), score: ok, max_score: n, duration_s: dur }); S.qs = null; } catch (e) { bad = tmsg(e); }
+  if (n) try { res = await api('/api/quiz/result', { learner_id: S.learner.id, quiz_type: 'exam', level: id + (mode.length > 1 ? '' : mode), score: ok, max_score: n, duration_s: dur }); S.qs = null; } catch (e) { bad = tmsg(e); }
   if (r.words.length) { try { added = (await api('/api/cards/missed', { learner_id: S.learner.id, ids: r.words.slice(0, 50) })).added; } catch { /* дараа давтаж болно */ } }
   if (EX.tok === tok) exResult(d, mode, ans, { res, added, bad });
 }
@@ -225,17 +248,18 @@ async function exReview(id) {
   try { const d = await exPaper(id); if (EX.tok === tok) exResult(d, l.mode, l.ans, {}); } catch (e) { app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><a class="more" href="#/exam">Буцах</a></div>`; }
 }
 async function exResult(d, mode, ans, x) {
-  const r = exScore(d, mode, ans), [ok, n] = r.sum(), pc = Math.round((ok / n) * 100), tok = EX.tok;
-  const nm = (p) => `${p.s === 'L' ? '🎧 Сонсох' : '📖 Унших'}, ${p.p}-р хэсэг`, weak = r.parts.filter((y) => y.ok / y.n < 0.6);
+  const r = exScore(d, mode, ans), [ok, n] = r.sum(), pc = n ? Math.round((ok / n) * 100) : 100, tok = EX.tok;
+  const nm = (p) => `${EX_SEC[p.s].join(' ')}, ${p.p}-р хэсэг`, weak = r.parts.filter((y) => y.ok / y.n < 0.6);
   try { for (let l = 1; l <= +d.lv; l++) if (lvOpen(String(l))) await loadLevel(String(l)); } catch { /* үгийн жагсаалт хоосон гарна */ }
   if (EX.tok !== tok || route().parts[0] !== 'exam') return;
   const ws = r.words.map((id) => S.words.get(id)).filter(Boolean);
-  app().innerHTML = `<div class="card hero done">${mascot(S.learner.avatar, 110, pc >= 60 ? 'happy' : 'sad')}<h1>HSK ${d.lv}: ${ok}/${n} зөв</h1>
-    <div class="exsc">${['L', 'R'].filter((s) => mode.includes(s)).map((s) => { const [a, b] = r.sum(s); return `<div><b>${Math.round((a / b) * 100)}%</b><span>${s === 'L' ? 'Сонсох' : 'Унших'} ${a}/${b}</span></div>`; }).join('')}</div>
-    <p class="small">Зөв хариултын хувь. Албан ёсны HSK оноо биш.</p>
+  app().innerHTML = `<div class="card hero done">${mascot(S.learner.avatar, 110, pc >= 60 ? 'happy' : 'sad')}<h1>${n ? `HSK ${d.lv}: ${ok}/${n} зөв` : `HSK ${d.lv}: бичиж дууслаа`}</h1>
+    <div class="exsc">${['L', 'R', 'W'].filter((s) => mode.includes(s) && r.sum(s)[1]).map((s) => { const [a, b] = r.sum(s); return `<div><b>${Math.round((a / b) * 100)}%</b><span>${EX_SEC[s][1]} ${a}/${b}</span></div>`; }).join('')}</div>
+    <p class="small">${n ? 'Зөв хариултын хувь. Албан ёсны HSK оноо биш.' : ''}${r.free.length ? ' Бичсэн өгүүлбэр, эхээ доорх загвартай харьцуулаарай, оноонд орохгүй.' : ''}</p>
     ${x.res ? `<p><b>+${x.res.points} оноо</b></p>` : x.bad ? `<p class="msg e">Дүн серверт хадгалагдсангүй: ${esc(x.bad)}</p>` : ''}</div>
-  <h2>Хэсэг бүрийн дүн</h2><div class="card">${r.parts.map((y) => `<div class="expt"><div><span>${nm(y.p)}</span><b class="${y.ok / y.n < 0.6 ? 'lo' : ''}">${y.ok}/${y.n}</b></div><div class="bar"><i style="width:${Math.round((y.ok / y.n) * 100)}%"></i></div></div>`).join('')}
-    <p style="margin:12px 0 0">${weak.length ? `<b>Анхаарах зүйл:</b> ${weak.map((y) => `${nm(y.p)} (${esc(y.p.how.replace(/\.$/, '').toLowerCase())})`).join('; ')}.` : pc === 100 ? 'Нэг ч алдаагүй. Гайхалтай!' : 'Бүх хэсэгт 60%-иас дээш зөв хариулжээ. Доорх алдаагаа нэг хараарай.'}</p></div>
+  ${r.free.length ? `<h2>Бичсэнээ харьцуулах</h2>${r.free.map((g) => exModel(g, ans)).join('')}` : ''}
+  ${n ? `<h2>Хэсэг бүрийн дүн</h2><div class="card">${r.parts.map((y) => `<div class="expt"><div><span>${nm(y.p)}</span><b class="${y.ok / y.n < 0.6 ? 'lo' : ''}">${y.ok}/${y.n}</b></div><div class="bar"><i style="width:${Math.round((y.ok / y.n) * 100)}%"></i></div></div>`).join('')}
+    <p style="margin:12px 0 0">${weak.length ? `<b>Анхаарах зүйл:</b> ${weak.map((y) => `${nm(y.p)} (${esc(y.p.how.replace(/\.$/, '').toLowerCase())})`).join('; ')}.` : pc === 100 ? 'Нэг ч алдаагүй. Гайхалтай!' : 'Бүх хэсэгт 60%-иас дээш зөв хариулжээ. Доорх алдаагаа нэг хараарай.'}</p></div>` : ''}
   ${ws.length ? `<h2>Давтах үгс (${ws.length})</h2>${x.added ? '<p class="small">🔁 Эдгээр үгийг <a href="#/cards">флэш карт</a>-ын давталтад нэмлээ.</p>' : ''}${ws.map((w) => wordRow(w)).join('')}` : ''}
   ${r.wrong.length ? `<h2>Алдсан асуултууд</h2>${r.wrong.map((g) => exWrong(d, g, ans)).join('')}` : ''}
   <button class="btn" id="exAg">🔁 Дахин өгөх</button><a class="btn ghost" href="#/exam" id="exHm" style="text-align:center;text-decoration:none">Бүх шалгалт</a>`;
@@ -243,10 +267,16 @@ async function exResult(d, mode, ans, x) {
   $('#exAg').onclick = () => exStart(d.id, mode); $('#exHm').onclick = (e) => { if (location.hash === '#/exam') { e.preventDefault(); viewExam(['exam']); } };
   document.querySelectorAll('[data-exa]').forEach((b) => (b.onclick = async () => { try { const m = await exClips(d.id); if ('speechSynthesis' in window) speechSynthesis.cancel(); EX.playing = true; player.src = m.get(+b.dataset.exa); await player.play(); } catch (e) { toast(tmsg(e)); } }));
 }
+function exModel(g, ans) {
+  const q = g.q[0], a = String(ans[q.n] || '').trim(), c = exHan(a), tick = (ok, t) => `<li>${ok ? '✔' : '✖'} ${t}</li>`;
+  return `<div class="card exmd"><b>№${q.n}</b>${g.pic ? ` <span class="exe">${g.pic}</span>` : ''}<div class="zh">${esc(g.t[0][1])}</div>
+    <div class="small">Таны бичсэн</div>${a ? `<div class="zh exme">${esc(a)}</div><ul>${q.ty === 'sen' ? tick(a.includes(q.w), `«${esc(q.w)}» үгийг ашигласан`) : tick(c >= q.min, `${c} тэмдэгт, доод тал нь ${q.min}`)}</ul>` : '<p>Бичээгүй</p>'}
+    <details ${q.ty === 'sen' ? 'open' : ''}><summary>Загвар хариулт</summary>${exTxt([q.s])}<p class="small">${esc(g.mn)}</p></details></div>`;
+}
 function exWrong(d, g, ans) {
-  const o = (q, k) => (k == null ? '<span class="small">хариулаагүй</span>' : exPic(q) ? `<span class="exe">${q.o[k][0]}</span>` : `<span class="zh">${esc(q.o[k][0])}</span>`);
-  return `<details class="card exw"><summary><b>№${g.q.filter((q) => ans[q.n] !== q.k).map((q) => q.n).join(', ')}</b><span class="zh">${esc(g.t[0][1].slice(0, 18))}${g.t[0][1].length > 18 ? '…' : ''}</span></summary>
+  const o = (q, k) => (k == null || k === '' ? '<span class="small">хариулаагүй</span>' : q.ty ? `<span class="zh">${esc(k)}</span>` : exPic(q) ? `<span class="exe">${q.o[k][0]}</span>` : `<span class="zh">${esc(q.o[k][0])}</span>`);
+  return `<details class="card exw"><summary><b>№${g.q.filter((q) => !exRight(q, ans[q.n])).map((q) => q.n).join(', ')}</b><span class="zh">${esc(g.t[0][1].slice(0, 18))}${g.t[0][1].length > 18 ? '…' : ''}</span></summary>
     ${g.a ? `<button class="btn sm ghost" data-exa="${g.a}">🔊 Дахин сонсох</button>` : ''}
-    <div class="expas">${g.t.map((t) => exTxt([(t[0] ? t[0] + '：' : '') + t[1], t[2]])).join('')}</div><p class="small">${esc(g.mn)}</p>
-    ${g.q.map((q) => `<div class="exan">${q.z ? `<div class="zh">${esc(q.z[0])}</div>` : g.q.length > 1 ? `<div class="small">Зай ${g.q.indexOf(q) + 1}</div>` : ''}<div>${ans[q.n] === q.k ? '✔' : `Таных: ${o(q, ans[q.n])}`}</div><div class="exok">Зөв: ${o(q, q.k)}</div></div>`).join('')}</details>`;
+    <div class="expas ${g.t[0][1].length > 45 ? 'long' : ''}">${exPas(g)}</div><p class="small">${esc(g.mn)}</p>
+    ${g.q.map((q) => `<div class="exan">${q.z ? `<div class="zh">${esc(q.z[0])}</div>` : g.q.length > 1 ? `<div class="small">${g.ord ? 'Байр' : 'Зай'} ${g.q.indexOf(q) + 1}</div>` : ''}<div>${exRight(q, ans[q.n]) ? '✔' : `Таных: ${o(q, ans[q.n])}`}</div><div class="exok">Зөв: ${o(q, q.ty ? q.a : q.k)}</div></div>`).join('')}</details>`;
 }

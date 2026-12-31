@@ -364,9 +364,14 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .exgap{display:inline-block;min-width:44px;text-align:center;text-decoration:none;border-bottom:2px solid var(--g);color:var(--g);font-weight:700;margin:0 4px}
 .exqz{display:flex;gap:6px;margin-top:18px;font-size:18px}.exqz .zh{font-size:18px}.exn{margin-top:16px;font-weight:700}
 .exgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}.exgrid button{min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.exgrid .dn{background:var(--g2);border-color:var(--g)}.exgrid .cur{outline:3px solid var(--l4);outline-offset:1px}
-.exsc{display:flex;justify-content:center;gap:28px;margin:10px 0}.exsc b{display:block;font-size:32px;color:var(--g)}.exsc span{color:var(--mut);font-size:14px}
+.exsc{display:flex;justify-content:center;gap:clamp(8px,5vw,28px);margin:10px 0}@media (max-width:374px){.exsc b{font-size:25px!important}}.exsc b{display:block;font-size:32px;color:var(--g)}.exsc span{color:var(--mut);font-size:14px}
 .expt{margin-bottom:12px}.expt>div:first-child{display:flex;justify-content:space-between;margin-bottom:4px}.expt .bar{margin:0}.expt .lo{color:var(--red)}
 .exw summary{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:32px}.exw summary .zh{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.exw .btn.sm{margin:10px 0 0}.exan{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.exok{color:var(--g);font-weight:700}
+.exo.two{grid-template-columns:repeat(2,minmax(0,1fr))}.exo.ord{grid-template-columns:repeat(5,minmax(0,1fr))}.exo.ord .exb{justify-content:center;padding:8px 0}
+.exin{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px}.exin input{width:120px;height:72px;font-size:40px;text-align:center;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+.exta{display:block;width:100%;box-sizing:border-box;margin-top:14px;padding:12px;font-size:19px;line-height:1.7;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);resize:vertical}.exin input:focus,.exta:focus{outline:0;border-color:var(--g)}
+.expic{text-align:center;font-size:52px}.expics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.expics>div{position:relative;border:2px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}.expics b{position:absolute;left:8px;top:4px;color:var(--mut)}.expics small{display:block;color:var(--mut)}
+.exmn{margin-top:10px;color:var(--mut);font-size:14px}.exmn summary,.exmd summary{cursor:pointer;min-height:32px;font-weight:700}.exmd>.zh{font-size:19px;margin:6px 0 10px}.exmd .exme{white-space:pre-wrap;border-left:3px solid var(--g);padding-left:10px}.exmd ul{list-style:none;padding:0;margin:6px 0 10px}.exmd details .zh{font-size:18px;line-height:1.7}
 .exc .row{margin-top:8px}.exc .row .btn{padding-left:8px;padding-right:8px;font-size:15px}.exb:has(em){padding-right:44px}
 
 /* ---- Шалгалтын төлөвлөгөө (plan.js) ---- */

@@ -1,9 +1,9 @@
 // Локал шалгалт: HSK загвар шалгалт. API-г дуурайлгана. worker/public/exam/ доторх асуулт, дуу шаардлагатай (репод байхгүй).
-// DATA=platform/out node platform/tests/exam_e2e.mjs [зургийн хавтас]   (DARK=1, W=320, PART=1|2|3 сонголттой)
+// DATA=platform/out node platform/tests/exam_e2e.mjs [зургийн хавтас]   (DARK=1, W=320, PART=1|2|3|4|5 сонголттой)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { DATA, DARK, W, PART = '123' } = process.env, OUT = process.argv[2];
+const { DATA, DARK, W, PART = '12345' } = process.env, OUT = process.argv[2];
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../worker/public');
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json' };
 const posts = [], hist = []; let levels = ['1', '2', '3'];
@@ -37,11 +37,14 @@ const wide = async (n) => check(n + ': no sideways overflow', await p.evaluate((
 const bn = (t) => p.locator('.btn', { hasText: t }).first();
 
 await p.goto(B + '/#/'); await p.waitForSelector('a[href="#/exam"]'); await p.click('a[href="#/exam"]'); await p.waitForSelector('.exc');
-check('4 levels, HSK 4 locked', (await p.locator('.exc').count()) === 4 && (await p.locator('[data-exgo$="-1"][data-m="LR"]').count()) === 3); await wide('hub'); await shot('01-hub');
+check('6 levels, HSK 4-6 locked', (await p.locator('.exc').count()) === 6 && (await p.locator('[data-exgo$="-1"][data-m^="LR"]').count()) === 3); await wide('hub'); await shot('01-hub');
 
 let ovf = [];
 // Хариулах туслах: right=false бол буруу
 const answer = async (right) => { for (const [n, k, len] of await p.evaluate(() => exGroups()[EX.i].q.map((q) => [q.n, q.k, q.o.length]))) await p.click(`[data-ea="${n}:${right ? k : (k + 1) % len}"]`); };
+// Бичих: ханзыг зөв, өгүүлбэр, эхийг загвараар нь бөглөнө
+const writeAll = async (pics = {}, right = () => true) => { await p.waitForSelector('#exGo'); await wideQ(); await p.click('#exGo'); await p.waitForSelector('#exNx'); const n = await p.evaluate(() => exGroups().length);
+  for (let i = 0; i < n; i++) { const q = await p.evaluate(() => { const q = exGroups()[EX.i].q[0]; return { n: q.n, ty: q.ty, a: q.a || q.s }; }); if (q.ty) await p.fill(`[data-ew="${q.n}"]`, right(i) ? q.a : '人'); else await answer(right(i)); await wideQ(); if (pics[i]) await shot(pics[i]); await p.click('#exNx'); } await p.click('#exEnd'); await p.waitForSelector('.done'); };
 const listenAll = async (right) => { for (let g = 0; g < 60; g++) { await p.waitForSelector('#exGo,#exNx'); if (await p.evaluate(() => EX.sec === 'R')) return; if (await p.locator('#exGo').count()) await p.click('#exGo'); await wideQ(); await answer(right(await p.evaluate(() => EX.i))); await p.click('#exNx'); } };
 const wideQ = async () => { const r = await p.evaluate(() => { const a = document.querySelector('#app'); return a.scrollWidth > a.clientWidth ? EX.id + EX.sec + EX.i : ''; }); if (r) ovf.push(r); };
 const readAll = async (right, pics = {}) => { const n = await p.evaluate(() => exGroups().length); for (let i = 0; i < n; i++) { await wideQ(); await answer(right(i)); if (pics[i]) await shot(pics[i]); if (i < n - 1) await p.click('#exNx'); } };
@@ -77,16 +80,30 @@ await p.click('#exHm'); await p.waitForSelector('#exHist li'); check('history + 
 const hub = async () => { await p.goto(B + '/#/games'); await p.waitForSelector('a[href="#/exam"]'); await p.click('a[href="#/exam"]'); await p.waitForSelector('.exc'); };
 // HSK 2, 3: бүх асуултын байрлал + цаг дуусахад өөрөө хаагдах
 if (PART.includes('2')) for (const lv of ['2', '3']) {
-  await hub(); await p.click(`[data-exgo="${lv}-1"][data-m="LR"]`); await listenAll(() => true); await p.click('#exGo'); await p.waitForSelector('#exClk');
-  await readAll(() => true, lv === '3' ? { 22: '08-read-long' } : {}); posts.length = 0; await p.evaluate(() => { EX.left = 1; }); await p.waitForSelector('.done'); const r = posts.find((x) => x[0] === '/api/quiz/result')[1];
-  check(`HSK ${lv}: time out closes, full marks`, r.score === r.max_score && r.max_score === (lv === '2' ? 50 : 60), JSON.stringify(r)); }
+  await hub(); await p.click(`[data-exgo="${lv}-1"][data-m="LRW"]`); await listenAll(() => true); await p.click('#exGo'); await p.waitForSelector('#exClk');
+  await readAll(() => true, lv === '3' ? { 22: '08-read-long' } : {}); posts.length = 0; await p.evaluate(() => { EX.left = 1; }); await p.waitForFunction(() => EX.sec === 'W'); await writeAll(lv === '2' ? { 0: '11-w2-comp', 6: '12-w2-char' } : { 5: '13-w3-sen' }); if (lv === '3') { await wide('result with writing'); await shot('14-w3-result'); } const r = posts.find((x) => x[0] === '/api/quiz/result')[1];
+  check(`HSK ${lv}: time out closes, full marks`, r.score === r.max_score && r.max_score === (lv === '2' ? 60 : 65), JSON.stringify(r)); }
 if (PART.includes('3')) {
 levels = ['1', '2', '3', '4']; await p.reload(); await hub();
 await p.click('[data-exgo="4-1"][data-m="R"]'); await p.waitForSelector('#exGo'); await p.click('#exGo'); await readAll(() => true, { 22: '09-hsk4' }); await p.click('#exNx'); posts.length = 0; await p.click('#exEnd'); await p.waitForSelector('.done');
 check('HSK 4 reading only', JSON.stringify(posts[0][1]).includes('"level":"4-1R","score":32,"max_score":32'), JSON.stringify(posts[0]));
 await hub(); await p.click('[data-exgo="4-1"][data-m="L"]'); for (let g = 0; g < 60; g++) { await p.waitForSelector('#exGo,#exNx,.done'); if (await p.locator('.done').count()) break; if (await p.locator('#exGo').count()) await p.click('#exGo'); await wideQ(); await answer(true); if (g === 16) await shot('10-hsk4-listen'); await p.click('#exNx'); }
 check('HSK 4 listening only 32/32', (await p.textContent('.done h1')).includes('32/32'));
+await hub(); posts.length = 0; await p.click('[data-exgo="4-1"][data-m="W"]'); await writeAll({ 5: '15-w4-essay' });
+check('HSK 4 writing only: no score sent, 6 to compare', !posts.some((x) => x[0] === '/api/quiz/result') && (await p.locator('.exmd').count()) === 6 && !(await p.textContent('.done')).includes('NaN')); await wide('writing result');
+await hub(); check('hub fine after unscored run', !(await p.textContent('#app')).match(/null|NaN/));
 await p.goto(B + '/#/games'); await p.waitForSelector('a[href="#/exam"]'); check('entry on games page', true);
 levels = []; await p.reload(); await p.goto(B + '/#/exam'); await p.waitForSelector('.lock, h1:has-text("загвар")'); check('locked without a book', !(await p.locator('[data-exgo]').count()));
+}
+for (const [k, lv, R, W, tot] of [['4', '5', 35, 40, 70], ['5', '6', 40, 45, 80]]) if (PART.includes(k)) {
+  levels = ['1', '2', '3', '4', '5', '6']; await p.reload(); await hub(); await p.click(`[data-exgo="${lv}-1"][data-m="LRW"]`);
+  for (let g = 0; g < 60; g++) { await p.waitForSelector('#exGo,#exNx'); if (await p.evaluate(() => EX.sec === 'R')) break; if (await p.locator('#exGo').count()) await p.click('#exGo'); await wideQ(); await answer(true); if (g === 12) await shot(`2${lv}-listen`); await p.click('#exNx'); }
+  await p.click('#exGo'); await p.waitForSelector('#exClk'); check(`HSK ${lv}: reading ${R} min`, (await p.textContent('#exClk')).startsWith(String(R)) || (await p.textContent('#exClk')).startsWith(R - 1 + ':'));
+  await readAll((i) => i !== 0, lv === '5' ? { 0: '25-cloze', 3: '25-order', 5: '25-read' } : { 0: '26-cloze', 2: '26-insert', 4: '26-read' });
+  if (lv === '5') { await p.click('#exLs'); await p.click('[data-ej="3"]'); const n0 = await p.evaluate(() => exGroups()[3].q[0].n); const a1 = await p.evaluate((n) => EX.ans[n + 1], n0); await p.click(`[data-ea="${n0}:${a1}"]`);
+    check('order: a letter is used once', await p.evaluate((n) => EX.ans[n + 1] == null && document.querySelectorAll('.exo.ord .on').length === 4, n0)); await answer(true); check('order: all five placed', await p.evaluate(() => document.querySelectorAll('.exo.ord .on').length === 5)); }
+  await p.click('#exLs'); await p.click('#exEnd'); check(`HSK ${lv}: writing next, ${W} min`, (await p.textContent('#app')).includes(W + ':00')); posts.length = 0; await writeAll({ 0: `2${lv}-w1`, 1: `2${lv}-w2` });
+  const r = posts.find((x) => x[0] === '/api/quiz/result')[1], w0 = lv === '5' ? 3 : 5; check(`HSK ${lv}: score`, r.max_score === tot && r.score === tot - w0, JSON.stringify(r)); await wide('result ' + lv); await shot(`2${lv}-result`);
+  await p.locator('.exw summary').last().click(); await wide('review ' + lv);
 }
 check('no question overflows sideways', !ovf.length, ovf.join()); check('no page errors', !errs.length, errs.join('|')); console.log(ok, 'pass', bad, 'fail'); await br.close(); srv.close();
