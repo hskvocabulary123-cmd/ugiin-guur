@@ -41,7 +41,7 @@ function cfGroup(g, all) {
 }
 // ---------- Дасгал ----------
 function cfStart(qs, key) { Object.assign(CF, { qs, key, i: 0, ok: 0, wrong: [], t0: Date.now() }); cfAsk(); }
-const cfFill = (z, h) => esc(z).replace('（）', h ? `<mark>${esc(h)}</mark>` : '<u class="exgap">　　</u>');
+const cfFill = (z, h) => esc(z).replaceAll('（）', h ? `<mark>${esc(h)}</mark>` : '<u class="exgap">　　</u>'); // нэг өгүүлбэрт хоёр зай байж болно
 function cfAsk() {
   const { g, q } = CF.qs[CF.i], [z, mn, k, o] = q;
   app().innerHTML = `<div class="row exhd"><a class="back" href="#/confus${CF.key === 'mix' ? '' : '/' + g.id}" aria-label="Гарах">✕</a><div class="bar"><i style="width:${(CF.i / CF.qs.length) * 100}%"></i></div><b class="exclk">${CF.i + 1}/${CF.qs.length}</b></div>
@@ -52,7 +52,7 @@ function cfAsk() {
     const c = +b.dataset.cfo, ok = c === k; if (ok) CF.ok++; else CF.wrong.push(g.w[k].i, g.w[c].i);
     document.querySelectorAll('[data-cfo]').forEach((x) => { x.disabled = true; if (+x.dataset.cfo === k) x.classList.add('ok'); else if (x === b) x.classList.add('bad'); });
     $('#cfZ').innerHTML = cfFill(z[0], g.w[k].h);
-    const full = z[0].replace('（）', g.w[k].h);
+    const full = z[0].replaceAll('（）', g.w[k].h);
     $('#cfB').innerHTML = `<div class="cf-fb ${ok ? 'ok' : ''}"><b>${ok ? 'Зөв!' : `Зөв хариулт: ${esc(g.w[k].h)}`}</b><p><span class="zh">${esc(g.w[k].h)}</span>: ${esc(g.w[k].e)}</p>${ok ? '' : `<p><span class="zh">${esc(g.w[c].h)}</span>: ${esc(g.w[c].e)}</p>`}</div><div class="row">${cfSay(full).replace('ibtn', 'btn ghost').replace('🔊', '🔊 Сонсох')}<button class="btn" id="cfN">${CF.i + 1 < CF.qs.length ? 'Дараах' : 'Дүн харах'}</button></div>`;
     $('#cfN').onclick = () => { CF.i++; CF.i < CF.qs.length ? cfAsk() : cfEnd(); }; $('#cfN').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }));

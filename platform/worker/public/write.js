@@ -21,11 +21,10 @@ async function startWrite(type, pool) {
   // Зөвхөн ханзаас бүтсэн, 4 хүртэл ханзтай үг
   const cand = pickN(pool.filter((w) => { const c = [...w.h]; return c.length <= 4 && c.every((x) => UG_HZ.HAN.test(x)); }), 15);
   const got = []; let net = false;
-  try { await UG_HZ.loadLib(); } catch { net = true; }
-  for (const w of net ? [] : cand) {
+    for (const w of cand) {
     if (got.length >= WR_N[type]) break;
     try { const ds = await Promise.all([...w.h].map((c) => UG_HZ.charData(c))); got.push({ w, strokes: ds.reduce((a, d) => a + d.strokes.length, 0) }); }
-    catch (e) { if (e.message !== 'nodata' && !navigator.onLine) { net = true; break; } }
+    catch (e) { if (e.message === 'slow' || e.message === 'lib' || (e.message !== 'nodata' && !navigator.onLine)) { net = true; break; } }
   }
   if (!live()) return;
   if (!got.length) {

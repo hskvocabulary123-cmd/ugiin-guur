@@ -623,7 +623,7 @@ function bindMe() {
     try { await api('/api/auth/password', { old_password: $('#pOld').value, new_password: $('#pNew').value }); m.textContent = 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гаргалаа.'; m.className = 'msg ok'; $('#pOld').value = $('#pNew').value = ''; }
     catch (x) { m.textContent = x.message === 'credentials' ? 'Одоогийн нууц үг буруу байна.' : tmsg(x); m.className = 'msg e'; }
   };
-  $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} delete localStorage.ug_in; S.signedOut = false; S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.edits = null; S.words.clear(); location.hash = '#/'; render(); };
+  $('#bO').onclick = async () => { try { await api('/api/auth/logout', {}); } catch {} delete localStorage.ug_in; S.signedOut = false; S.me = null; S.favs = new Set(); S.favsFor = null; S.byLevel = {}; S.edits = null; S.words.clear(); S.cs = null; PL.lv = null; W.q = ''; location.hash = '#/'; render(); };
 }
 
 // ---------- Router ----------

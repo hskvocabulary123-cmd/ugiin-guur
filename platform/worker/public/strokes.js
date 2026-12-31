@@ -5,6 +5,8 @@
   const HAN = /\p{Script=Han}/u;
   let libP = null;
   const dataC = new Map();
+  // Сүлжээ гацвал мөнхөд хүлээхгүй
+  const limit = (p) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('slow')), 12000); p.then((x) => { clearTimeout(t); ok(x); }, (e) => { clearTimeout(t); no(e); }); });
   const loadLib = () => libP || (libP = new Promise((ok, no) => {
     if (window.HanziWriter) return ok(window.HanziWriter);
     const s = document.createElement('script');
@@ -13,7 +15,7 @@
   }));
   const charData = (ch) => {
     if (!dataC.has(ch)) {
-      const p = loadLib().then((HW) => HW.loadCharacterData(ch)).then((d) => { if (!d || !d.strokes) throw new Error('nodata'); return d; });
+      const p = limit(loadLib().then((HW) => HW.loadCharacterData(ch))).then((d) => { if (!d || !d.strokes) throw new Error('nodata'); return d; });
       p.catch(() => dataC.delete(ch));
       dataC.set(ch, p);
     }

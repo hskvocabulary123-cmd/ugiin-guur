@@ -28,8 +28,10 @@ const exLoad = () => { try { return JSON.parse(localStorage[exKey()] || '{}'); }
 const exStore = (o) => { try { localStorage[exKey()] = JSON.stringify(o); } catch { /* дүүрсэн бол алгасна */ } };
 function exSave() { const o = exLoad(); o.run = { id: EX.id, mode: EX.mode, sec: EX.sec, i: EX.i, ans: EX.ans, left: EX.left, dur: EX.dur }; exStore(o); }
 
+// Сонсох хэсэгт зарцуулсан хугацааг нэмнэ
+function exLap() { if (EX.t0) { EX.dur += Math.round((Date.now() - EX.t0) / 1000); EX.t0 = 0; } }
 function examStop() {
-  if (EX.on) { exSave(); document.removeEventListener('visibilitychange', exHidden); }
+  if (EX.on) { exLap(); exSave(); document.removeEventListener('visibilitychange', exHidden); }
   EX.on = false; EX.tok = null; clearInterval(EX.timer); clearInterval(EX.cd); EX.timer = EX.cd = null;
   document.querySelectorAll('.exsheet').forEach((x) => x.remove());
   if (EX.playing) { EX.playing = false; player.pause(); }
@@ -71,7 +73,7 @@ async function viewExam(parts) {
     <li>Зургийн оронд дүрс (emoji) ашигласан. Хариултын хуудас бөглөх 3–5 минут байхгүй.</li></ul>
     Эх сурвалж: <a href="https://www.chinesetest.cn/HSK" target="_blank" rel="noopener">chinesetest.cn</a></div>
   <div id="exHist"></div>`;
-  document.querySelectorAll('[data-exgo]').forEach((b) => (b.onclick = () => exStart(b.dataset.exgo, b.dataset.m)));
+  document.querySelectorAll('[data-exgo]').forEach((b) => (b.onclick = () => exAsk(b.dataset.exgo, b.dataset.m)));
   if (run) { $('#exCont').onclick = () => exStart(st.run.id, st.run.mode, st.run); $('#exDrop').onclick = () => { const o = exLoad(); delete o.run; exStore(o); viewExam(parts); }; }
   try {
     const h = (await api('/api/exam/history?learner_id=' + S.learner.id)).items, el = $('#exHist');
@@ -81,6 +83,13 @@ async function viewExam(parts) {
 }
 
 // ---------- Шалгалт ----------
+// Дутуу шалгалт байвал шинээр эхлэхээс өмнө асууна: анхааруулгагүй устгахгүй
+function exAsk(id, mode) {
+  const r = exLoad().run, x = r && EXAMS.find((y) => y.id === r.id); if (!x) return exStart(id, mode);
+  const w = exSheet(`<h2>Дутуу шалгалт байна</h2><p class="small">HSK ${x.lv} шалгалтаа дуусгаагүй байна. Шинээр эхэлбэл түүний хариултууд устана.</p><button class="btn" id="exOld">HSK ${x.lv} шалгалтаа үргэлжлүүлэх</button><button class="btn ghost" id="exNew">Шинээр эхлэх</button><button class="btn ghost" data-close>Болих</button>`);
+  w.querySelector('#exOld').onclick = () => { w.remove(); exStart(r.id, r.mode, r); };
+  w.querySelector('#exNew').onclick = () => { w.remove(); exStart(id, mode); };
+}
 async function exStart(id, mode, run) {
   const tok = (EX.tok = {});
   // iPhone: товч дарсан мөчид тоглуулагчийг нээж өгнө
@@ -88,7 +97,7 @@ async function exStart(id, mode, run) {
   app().innerHTML = '<div class="empty">Шалгалт бэлдэж байна…</div>';
   try { const d = await exPaper(id); if (mode[0] === 'L' && !(run && run.sec !== 'L')) await exClips(id); if (EX.tok !== tok) return; EX.d = d; }
   catch (e) { if (EX.tok !== tok) return; app().innerHTML = `<div class="empty">${esc(tmsg(e))}<br><button class="more" id="retry">Дахин оролдох</button> <button class="more" id="exBk">Буцах</button></div>`; $('#retry').onclick = () => exStart(id, mode, run); $('#exBk').onclick = () => viewExam(['exam']); return; }
-  Object.assign(EX, { on: true, id, mode, sec: run ? run.sec : mode[0], i: run ? run.i : 0, ans: run ? run.ans : {}, left: run ? run.left : EX.d.min['LRW'.indexOf(mode[0])] * 60, dur: run ? run.dur || 0 : 0, partSeen: null });
+  Object.assign(EX, { on: true, id, mode, sec: run ? run.sec : mode[0], i: run ? run.i : 0, ans: run ? run.ans : {}, left: run ? run.left : EX.d.min['LRW'.indexOf(mode[0])] * 60, dur: run ? run.dur || 0 : 0, t0: 0, partSeen: null });
   $('#nav').classList.add('hide');
   document.addEventListener('visibilitychange', exHidden);
   exSave(); EX.sec === 'L' ? exListen() : exReadIntro();
@@ -127,8 +136,10 @@ function exSheet(html) {
   document.body.appendChild(w); return w;
 }
 function exQuit() {
+  const lis = EX.sec === 'L' && !!$('#exAu'); if (lis) exPaused('Түр зогссон.'); // асуулт цонхны ард урагшлахгүй
   const w = exSheet('<h2>Шалгалтаас гарах уу?</h2><p class="small">Хариултууд хадгалагдана. Дараа нь эндээс үргэлжлүүлж болно.</p><button class="btn" data-close>Үргэлжлүүлэх</button><button class="btn ghost" id="exOut">Гарах</button>');
   w.querySelector('#exOut').onclick = () => { w.remove(); render(); };
+  if (lis) w.addEventListener('click', () => { if (!w.isConnected && EX.on && !document.hidden) exListen(); });
 }
 
 // ---------- Сонсох ----------
@@ -152,11 +163,11 @@ function exListen() {
   }
   app().innerHTML = `${exHead(g, '')}<div class="card exq"><div class="exau" id="exAu" aria-live="polite"><span class="exwv"><i></i><i></i><i></i><i></i></span><b>Сонсож байна</b></div>
     ${g.q.map((q) => `${g.q.length > 1 ? `<div class="exn">Асуулт ${q.n}</div>` : ''}${exOpts(g, q)}`).join('')}</div><button class="btn" id="exNx">Дараах</button>`;
-  exBind(); $('#exNx').onclick = () => { EX.tok = {}; player.pause(); EX.playing = false; EX.i++; exSave(); exListen(); };
+  exBind(); $('#exNx').onclick = () => { exLap(); EX.tok = {}; player.pause(); EX.playing = false; EX.i++; exSave(); exListen(); };
   exRun(g);
 }
 async function exRun(g) {
-  const tok = (EX.tok = {}), lab = (t, on) => { const el = $('#exAu'); if (el) { el.classList.toggle('on', on); el.querySelector('b').textContent = t; } }, t0 = Date.now();
+  const tok = (EX.tok = {}), lab = (t, on) => { const el = $('#exAu'); if (el) { el.classList.toggle('on', on); el.querySelector('b').textContent = t; } }; exLap(); EX.t0 = Date.now();
   try {
     for (let k = 1; k <= EX.d.rep; k++) {
       lab(EX.d.rep > 1 ? `${k}-р удаа` : 'Сонсож байна', true);
@@ -164,12 +175,12 @@ async function exRun(g) {
     }
     let s = EX_WAIT * g.q.length; lab(`Хариулна уу: ${s} с`, false);
     clearInterval(EX.cd);
-    EX.cd = setInterval(() => { if (EX.tok !== tok) return clearInterval(EX.cd); s--; lab(`Хариулна уу: ${s} с`, false); if (s <= 0) { clearInterval(EX.cd); EX.dur += Math.round((Date.now() - t0) / 1000); EX.i++; exSave(); exListen(); } }, 1000);
+    EX.cd = setInterval(() => { if (EX.tok !== tok) return clearInterval(EX.cd); s--; lab(`Хариулна уу: ${s} с`, false); if (s <= 0) { clearInterval(EX.cd); exLap(); EX.i++; exSave(); exListen(); } }, 1000);
   } catch (e) { if (e.message !== 'stop' && EX.on) exPaused(e.message === 'audio' ? 'Бичлэг тоглосонгүй.' : 'Дуу эхлүүлэхийн тулд дарна уу.'); }
 }
 // Утас түгжигдсэн, өөр апп руу орсон бол зогсоож, буцаж ирэхэд тухайн бичлэгийг эхнээс нь тоглуулна
 function exPaused(t) {
-  EX.tok = {}; clearInterval(EX.cd); player.pause(); EX.playing = false; const el = $('#exAu'); if (!el) return;
+  exLap(); EX.tok = {}; clearInterval(EX.cd); player.pause(); EX.playing = false; const el = $('#exAu'); if (!el) return;
   el.classList.remove('on'); el.innerHTML = `<b>${esc(t)}</b><button class="btn sm" id="exRe">▶ Тоглуулах</button>`; $('#exRe').onclick = exListen;
 }
 function exHidden() { if (document.hidden && EX.on) { exSave(); if (EX.sec === 'L' && $('#exAu')) exPaused('Түр зогссон.'); } }
@@ -266,7 +277,7 @@ async function exResult(d, mode, ans, x) {
   ${r.wrong.length ? `<h2>Алдсан асуултууд</h2>${r.wrong.map((g) => exWrong(d, g, ans)).join('')}` : ''}
   <button class="btn" id="exAg">🔁 Дахин өгөх</button><a class="btn ghost" href="#/exam" id="exHm" style="text-align:center;text-decoration:none">Бүх шалгалт</a>`;
   app().scrollTop = 0;
-  $('#exAg').onclick = () => exStart(d.id, mode); $('#exHm').onclick = (e) => { if (location.hash === '#/exam') { e.preventDefault(); viewExam(['exam']); } };
+  $('#exAg').onclick = () => exAsk(d.id, mode); $('#exHm').onclick = (e) => { if (location.hash === '#/exam') { e.preventDefault(); viewExam(['exam']); } };
   document.querySelectorAll('[data-exa]').forEach((b) => (b.onclick = async () => { try { const m = await exClips(d.id); if ('speechSynthesis' in window) speechSynthesis.cancel(); EX.playing = true; player.src = m.get(+b.dataset.exa); await player.play(); } catch (e) { toast(tmsg(e)); } }));
 }
 function exModel(g, ans) {
