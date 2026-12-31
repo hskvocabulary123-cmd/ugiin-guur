@@ -396,3 +396,9 @@ mark,.fs u,.fsp u{background:#5a4b12;color:#fff6c8}
 .stpop{position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:640px;margin:auto;background:var(--card,#fff);color:var(--ink);border-radius:20px 20px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.25)}
 .stpop .row{align-items:center;gap:10px}.stpop b{font-size:30px;white-space:nowrap;flex:none!important}.stpop .row .ibtn{flex:none;width:44px;height:44px}.stpop .more{color:var(--g)}.stpop .p{flex:1;color:var(--g);font-weight:600}.stpop p{margin:8px 0 6px;font-size:17px}
 @media (prefers-color-scheme:dark){.stpop{background:#1f2a25}}
+/* ---------- Дуудлага ---------- */
+.sp-t{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}.sp-t span{background:var(--g2);border-radius:12px;padding:6px 10px;font-size:13px}.sp-t b{display:block;font-size:17px;color:var(--g)}
+.sp-c{min-height:40px}.sp-svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:14px}.sp-svg path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:5}.sp-svg .md{stroke:#9aa8a2;stroke-width:9;opacity:.55}.sp-svg .my{stroke:#2f6fe0}
+.sp-lg{display:flex;gap:16px;justify-content:center;font-size:13px;margin-top:6px}.sp-lg span::before{content:'';display:inline-block;width:16px;height:5px;border-radius:3px;margin-right:6px;vertical-align:middle;background:#9aa8a2}.sp-lg .my::before{background:#2f6fe0}
+.sp .row{margin-top:10px}#spMic.rec{background:var(--red);color:#fff}.sp-n{margin-top:14px}
+@media (prefers-color-scheme:dark){.sp-svg .my{stroke:#7fb0ff}.sp-lg .my::before{background:#7fb0ff}}

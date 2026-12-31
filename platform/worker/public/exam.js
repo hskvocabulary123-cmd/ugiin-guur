@@ -11,7 +11,7 @@ const EX_WAIT = 15; // сонссоны дараа нэг асуултад ха�
 const EX_LET = 'ABCDEF';
 const EX = { on: false, tok: null, papers: new Map(), clips: null };
 // Нүүр, тоглоомын хуудсан дахь «Шалгалтын бэлтгэл» мөрүүд
-const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK загвар шалгалт', desc: 'Сонсох, унших хэсэг, цагтай. HSK 1–4' }, { href: '#/confus', ico: '🔍', name: 'Андуурдаг үгс', desc: '了解, 理解 хоёр юугаараа өөр вэ? Тайлбар, дасгал' }, { href: '#/story', ico: '📖', name: 'Богино түүх', desc: 'Түвшнийхээ үгээр бичсэн түүх унших, сонсох' }];
+const PREP = [{ href: '#/exam', ico: '📝', name: 'HSK загвар шалгалт', desc: 'Сонсох, унших хэсэг, цагтай. HSK 1–4' }, { href: '#/confus', ico: '🔍', name: 'Андуурдаг үгс', desc: '了解, 理解 хоёр юугаараа өөр вэ? Тайлбар, дасгал' }, { href: '#/story', ico: '📖', name: 'Богино түүх', desc: 'Түвшнийхээ үгээр бичсэн түүх унших, сонсох' }, { href: '#/speak', ico: '🎤', name: 'Дуудлага', desc: 'Үгээ бичээд, өнгө аялгаа жишээтэй харьцуулах' }];
 const prepRows = () => (hasApp() && S.learner ? `<h2>Шалгалтын бэлтгэл</h2>${PREP.map((x) => `<a class="card favrow" href="${x.href}"><span class="fr-h">${x.ico}</span><span class="fr-t"><b>${x.name}</b><small>${x.desc}</small></span><span class="arr">›</span></a>`).join('')}${planRow()}` : '');
 
 const exKey = () => 'ug_exam_' + S.learner.id;

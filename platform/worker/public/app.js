@@ -420,6 +420,7 @@ async function viewWord(id) {
     <div style="margin-top:6px"><span class="badge b${lvCls(w.lv)}" style="margin:0">${lvName(w.lv)}</span> <span class="small">${w.g ? esc(w.g) : '№' + w.id}</span></div>
     <div class="acts"><button class="ibtn" data-say="${esc(w.h)}" data-aid="${w.id}" data-ao="0" aria-label="Сонсох">🔊</button>
     ${S.learner ? `<button class="ibtn ${fav ? 'fav' : ''}" data-fav="${id}" aria-label="Дуртай">${fav ? '♥' : '♡'}</button>` : ''}</div></div>
+  ${spLink(id)}
   ${window.strokeBlock ? strokeBlock(w.h) : ''}
   <div class="card">${w.s.map((s) => `<div class="sense">
       ${s.pos ? `<span class="pos"><span class="zh">${esc(s.pos)}</span> · ${esc(POS[s.pos] || '')}</span>` : ''}${s.sl !== w.lv ? ` <span class="badge b${lvCls(s.sl)}">${lvName(s.sl)}</span>` : ''}
@@ -630,8 +631,8 @@ async function render() {
   const r = parts[0] || 'home';
   const nav = $('#nav');
   if (r !== 'live') liveStop();
-  examStop(); storyStop();
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', story: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
+  examStop(); storyStop(); speakStop();
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === ({ word: 'words', games: 'cards', fav: 'cards', write: 'cards', play: 'cards', exam: 'cards', plan: 'cards', confus: 'cards', story: 'cards', speak: 'cards', live: 'cards', progress: 'cards' }[r] || r)));
   if (!S.me) {
     nav.classList.toggle('hide', r !== 'words' && r !== 'word');
     if (r === 'words') { app().innerHTML = '<a class="back" href="#/">← Нэвтрэх</a><div id="w"></div>'; await viewWords(qs); $('#app').insertAdjacentHTML('afterbegin', '<a class="back" href="#/">← Нэвтрэх</a>'); return; }
@@ -652,6 +653,7 @@ async function render() {
   if (r === 'plan') return viewPlan();
   if (r === 'confus') return viewConfus(parts, qs);
   if (r === 'story') return viewStory(parts);
+  if (r === 'speak') return viewSpeak(parts);
   if (r === 'progress') return viewProgress();
   if (r === 'library') { app().innerHTML = viewLibrary(); return; }
   if (r === 'admin') return isAdm() ? viewAdmin(parts, qs) : (location.hash = '#/');
