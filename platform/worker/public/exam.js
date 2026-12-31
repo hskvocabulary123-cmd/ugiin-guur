@@ -269,7 +269,7 @@ async function exResult(d, mode, ans, x) {
     <p class="small">${n ? 'Зөв хариултын хувь. Албан ёсны HSK оноо биш.' : ''}${r.free.length ? ' Бичсэн өгүүлбэр, эхээ доорх загвартай харьцуулаарай, оноонд орохгүй.' : ''}</p>
     ${x.res ? `<p><b>+${x.res.points} оноо</b></p>` : x.bad ? `<p class="msg e">Дүн серверт хүрсэнгүй. ${esc(x.bad)}</p>` : ''}</div>
   ${r.free.length ? `<h2>Бичсэнээ харьцуулах</h2>${r.free.map((g) => exModel(g, ans)).join('')}` : ''}
-  ${n ? `<h2>Хэсэг бүрийн дүн</h2><div class="card">${r.parts.map((y) => `<div class="expt"><div><span>${nm(y.p)}</span><b class="${y.ok / y.n < 0.6 ? 'lo' : ''}">${y.ok}/${y.n}</b></div><div class="bar"><i style="width:${Math.round((y.ok / y.n) * 100)}%"></i></div></div>`).join('')}
+  ${n ? `<h2>Хэсэг бүрийн дүн</h2><div class="card">${r.parts.map((y) => `<div class="expt"><div><span>${nm(y.p)}</span><b class="${y.ok / y.n < 0.6 ? 'weak' : ''}">${y.ok}/${y.n}</b></div><div class="bar"><i style="width:${Math.round((y.ok / y.n) * 100)}%"></i></div></div>`).join('')}
     <p style="margin:12px 0 0">${weak.length ? `<b>Анхаарах зүйл:</b> ${weak.map((y) => `${nm(y.p)} (${esc(y.p.how.replace(/\.$/, '').toLowerCase())})`).join('; ')}.` : pc === 100 ? 'Нэг ч алдаагүй. Гайхалтай!' : 'Бүх хэсэгт 60%-иас дээш зөв хариулжээ. Доорх алдаагаа нэг хараарай.'}</p></div>` : ''}
   ${ws.length ? `<h2>Давтах үгс (${ws.length})</h2>${x.added ? '<p class="small">🔁 Эдгээр үгийг <a href="#/cards">флэш карт</a>-ын давталтад нэмлээ.</p>' : ''}${ws.map((w) => wordRow(w)).join('')}` : ''}
   ${r.wrong.length ? `<h2>Алдсан асуултууд</h2>${r.wrong.map((g) => exWrong(d, g, ans)).join('')}` : ''}

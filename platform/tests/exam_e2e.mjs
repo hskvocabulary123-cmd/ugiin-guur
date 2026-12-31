@@ -76,6 +76,7 @@ check('missed words sent', miss && miss[1].ids.length > 0); check('says not an o
 check('clean finish: run cleared, nav back', await p.evaluate(() => !exLoad().run && !document.querySelector('#nav').classList.contains('hide'))); await wide('result'); await shot('06-result');
 await p.locator('.exw').last().scrollIntoViewIfNeeded(); await p.locator('.exw summary').last().click(); await wide('review'); await shot('07-review');
 await p.click('#exHm'); await p.waitForSelector('#exHist li'); check('history + last result link', (await p.textContent('#exHist')).includes(res.score + '/40')); await p.click('a[href="#/exam/1-1/dun"]'); await p.waitForSelector('.done'); check('result reopens', (await p.textContent('.done h1')).includes(res.score + '/40'));
+await p.evaluate(() => { exResult(EX.d || ST.d, 'LR', {}, {}); }); await p.waitForSelector('.expt b.weak'); check('weak section score stays beside its name', await p.evaluate(() => [...document.querySelectorAll('.expt')].every((x) => { const b = x.querySelector('b').getBoundingClientRect(), n = x.querySelector('span').getBoundingClientRect(); return b.height < 40 && b.top < n.bottom && b.left >= n.right; }))); await p.locator('.expt').first().scrollIntoViewIfNeeded(); await shot('06-weak');
 }
 const hub = async () => { await p.goto(B + '/#/games'); await p.waitForSelector('a[href="#/exam"]'); await p.click('a[href="#/exam"]'); await p.waitForSelector('.exc'); };
 // HSK 2, 3: бүх асуултын байрлал + цаг дуусахад өөрөө хаагдах
