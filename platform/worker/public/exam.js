@@ -105,6 +105,8 @@ const exTotal = (s) => EX.d.sec[s].reduce((a, g) => a + g.q.length, 0);
 const exTxt = (a, cls = '') => `<div class="zh ${cls}">${esc(a[0]).replace(/　/g, '<br>　　').replace(/（）/g, '<u class="exgap">　　</u>').replace(/（(\d)）/g, '<u class="exgap">$1</u>')}</div>${a[1] ? `<div class="expy">${esc(a[1])}</div>` : ''}`;
 const exPic = (q) => !/[㐀-鿿A-E]/.test(q.o[0][0]);
 // Бичих арга: анхдагч нь хуруугаараа зурах, хүсвэл гараар (пиньинь) бичнэ
+const EX_KEY = `<p class="small exkey"><b>Дээрх хайрцаг дээр дарна уу.</b> Утасны гар гарч ирнэ. Гарын доод талын глобус товчоор хятад гар руу шилжээд, пиньинь бичиж ханзаа сонгоно.</p>
+  <details class="exmn"><summary>Утсанд хятад гар байхгүй бол</summary><b>iPhone</b><ol><li>Тохиргоо <small>(Settings)</small> нээгээд Ерөнхий <small>(General)</small>, дараа нь Гар <small>(Keyboard)</small> хэсэгт орно.</li><li>Гарууд <small>(Keyboards)</small>, Шинэ гар нэмэх <small>(Add New Keyboard)</small> дээр дарна.</li><li>Хялбаршуулсан хятад <small>(Chinese, Simplified)</small>, Пиньинь <small>(Pinyin)</small> сонгоно.</li></ol><b>Android (Gboard)</b><ol><li>Гарын тохиргооноос Хэл <small>(Languages)</small>, Гар нэмэх <small>(Add keyboard)</small> дээр дарна.</li><li>Хялбаршуулсан хятад <small>(Chinese, Simplified)</small>, Пиньинь <small>(Pinyin)</small> сонгоно.</li></ol></details>`;
 const exPen = () => localStorage.ug_ink !== 'key' && !EX.noInk;
 const exPenBtn = () => `<button type="button" class="more expen" data-ep>${exPen() ? 'Хятад гараар (пиньинь) бичих' : '✍️ Хуруугаараа зурах'}</button>`;
 function exInk() {
@@ -131,8 +133,8 @@ function exOpts(g, q) {
   if (q.ty && pen) return q.ty === 'ch' ? `<div class="exdw" data-ed="${q.n}"><div class="wr-pad inkp"></div><div class="row"><button type="button" class="btn ghost sm" data-eu>↩ Буцаах</button><button type="button" class="btn ghost sm" data-ec>Арилгах</button></div></div>${exPenBtn()}`
     : `<textarea class="zh exta" data-ew="${q.n}" lang="zh-CN" inputmode="none" rows="${q.ty === 'es' ? 6 : 2}" spellcheck="false" aria-label="Хариулт" placeholder="Доорх талбарт ханзаа зурна">${v}</textarea>${q.ty === 'es' ? `<p class="small excnt" data-min="${q.min}"></p>` : ''}
     <div class="exdw free" data-ef="${q.n}"><div class="inkc" aria-live="polite"></div><div class="inkr"><div class="inkk">${['，', '。', '？', '！', '、', '：'].map((c) => `<button type="button" data-ei="${c}">${c}</button>`).join('')}</div><div class="wr-pad inkp"></div><div class="inkk one"><button type="button" data-eu aria-label="Сүүлийн зурлагыг буцаах">↩</button><button type="button" data-ec>Зурснаа арилгах</button><button type="button" data-eb>Үсэг устгах</button></div></div></div>${exPenBtn()}`;
-  if (q.ty === 'ch') return `<label class="exin"><span>Ханз</span><input class="zh" data-ew="${q.n}" lang="zh-CN" autocomplete="off" autocapitalize="off" spellcheck="false" value="${v}"></label>${exPenBtn()}`;
-  if (q.ty) return `<textarea class="zh exta" data-ew="${q.n}" lang="zh-CN" rows="${q.ty === 'es' ? 10 : 3}" autocapitalize="off" spellcheck="false" aria-label="Хариулт бичих" placeholder="Энд хятадаар бичнэ">${v}</textarea>${q.ty === 'es' ? `<p class="small excnt" data-min="${q.min}"></p>` : ''}${exPenBtn()}`;
+  if (q.ty === 'ch') return `<label class="exin"><span>Ханз</span><input class="zh" data-ew="${q.n}" lang="zh-CN" autocomplete="off" autocapitalize="off" spellcheck="false" value="${v}"></label>${EX_KEY}${exPenBtn()}`;
+  if (q.ty) return `<textarea class="zh exta" data-ew="${q.n}" lang="zh-CN" rows="${q.ty === 'es' ? 10 : 3}" autocapitalize="off" spellcheck="false" aria-label="Хариулт бичих" placeholder="Энд дараад хятадаар бичнэ">${v}</textarea>${q.ty === 'es' ? `<p class="small excnt" data-min="${q.min}"></p>` : ''}${EX_KEY}${exPenBtn()}`;
   const cur = EX.ans[q.n], pic = exPic(q);
   // Нэг сангаас сонгодог асуултад өмнө сонгосон хариултыг тэмдэглэнэ
   const used = (o) => { if (q.o.length < 6) return ''; const gs = exGroups(); const hit = gs.find((x) => x !== g && x.part === g.part && x.q[0].o.length === 6 && x.q[0].o.every((y, k) => y[0] === q.o[k][0]) && x.q[0].o[EX.ans[x.q[0].n]] && x.q[0].o[EX.ans[x.q[0].n]][0] === o[0]); return hit ? `<em>№${hit.q[0].n}</em>` : ''; };
@@ -238,7 +240,8 @@ const exGap = (g, q) => { const n = g.q.indexOf(q) + 1; return g.ord ? `${n}-р�
 const exPas = (g) => { const p = g.q[0].p; return g.t.map((t) => { const h = exTxt([(t[0] ? t[0] + '：' : '') + t[1], p && t[2] ? t[2].replace('＿＿', p) : t[2]]); return p ? h.replace('　　</u>', p + '</u>') : h; }).join(''); };
 function exRead() {
   const gs = exGroups(), g = gs[EX.i];
-  const head = EX.i === 0 || gs[EX.i - 1].part !== g.part ? `<p class="exhow">${esc(g.part.how)}</p>` : '';
+  const sq = g.q[0].ty === 'sen' ? g.q[0] : null;
+  const head = sq ? `<p class="exhow"><b>Зурагт юу болж байгааг нэг өгүүлбэрээр бичнэ. Өгүүлбэртээ доорх «<span class="zh">${esc(sq.w)}</span>» үгийг заавал оруулна.</b>${EX.i && gs[EX.i - 1].part === g.part ? '' : `<small>Жишээ нь алимны зураг, «<span class="zh">吃</span>» үг өгсөн бол: <span class="zh">我喜欢吃苹果。</span></small>`}</p>` : EX.i === 0 || gs[EX.i - 1].part !== g.part ? `<p class="exhow">${esc(g.part.how)}</p>` : '';
   app().innerHTML = `${exHead(g, `<span class="exclk ${EX.left <= 60 ? 'low' : ''}" id="exClk">${exClock(EX.left)}</span>`)}
   <div class="card exq">${head}${g.pic ? `<div class="exe expic">${g.pic}</div>` : ''}<div class="expas ${g.t[0][1].length > 45 ? 'long' : ''}">${exPas(g)}</div>
     ${g.how2 ? `<details class="exmn"><summary>Даалгаврыг монголоор харах</summary>${esc(g.how2)}</details>` : ''}${g.pics ? `<div class="expics">${g.pics.map((x, k) => `<div><b>${k + 1}</b><span class="exe">${x[0]}</span><small>${esc(x[1])}</small></div>`).join('')}</div>` : ''}

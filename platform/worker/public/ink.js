@@ -1,5 +1,5 @@
 // Үгийн гүүр — хуруугаар зурсан ханзыг таних (утсан дээрээ, серверт юу ч илгээхгүй). Өгөгдөл: /ink.bin (tools/ink.mjs).
-// Зурсныг 8×8 тор, 8 чиглэлийн зураглал болгож бүх ханзтай харьцуулаад, хамгийн ойр 60-ыг зурлага зурлагаар нь тулгана.
+// Зурсныг 8×8 тор, 8 чиглэлийн зураглал болгож бүх ханзтай харьцуулаад, хамгийн ойр 400-г зурлага зурлагаар нь тулгана.
 'use strict';
 const UG_INK = (() => {
   const G = 8, D = 8, N = G * G * D; let db = null, dbP = null;
@@ -26,36 +26,49 @@ const UG_INK = (() => {
       } }
     let z = 0; for (let i = 0; i < N; i++) { v[i] = Math.sqrt(v[i]); z += v[i] * v[i]; } z = 127 / Math.sqrt(z || 1);
     for (let i = 0; i < N; i++) out[at + i] = Math.round(v[i] * z); };
-  const parse = (buf) => { const u = new Uint8Array(buf), n = u[0] | (u[1] << 8); let p = 2; const ch = [], st = [];
-    for (let i = 0; i < n; i++) { ch.push(String.fromCharCode(u[p] | (u[p + 1] << 8))); const k = u[p + 2]; p += 3; const ss = []; for (let j = 0; j < k; j++) { const m = u[p++], s = []; for (let q = 0; q < m; q++, p += 2) s.push([u[p], u[p + 1]]); ss.push(s); } st.push(ss); }
-    return { ch, st, n, F: new Int8Array(n * N), nx: [] }; };
+  const parse = (buf) => { const u = new Uint8Array(buf), n = u[0] | (u[1] << 8); let p = 2; const ch = [], st = [], lv = [];
+    for (let i = 0; i < n; i++) { ch.push(String.fromCharCode(u[p] | (u[p + 1] << 8))); const k = u[p + 2] & 63; lv.push((u[p + 2] >> 6) / 2); p += 3; const ss = []; for (let j = 0; j < k; j++) { const m = u[p++], s = []; for (let q = 0; q < m; q++, p += 2) s.push([u[p], u[p + 1]]); ss.push(s); } st.push(ss); }
+    return { ch, st, lv, n, F: new Int8Array(n * N), nx: [], rs: [] }; };
   // Утсыг гацаахгүйн тулд хэсэг хэсгээр бэлдэнэ
   const build = async (buf, rest) => { const d = parse(buf); for (let i = 0, t = Date.now(); i < d.n; i++) { const s = norm(d.st[i]); feat(s, d.F, i * N); d.nx[i] = s; if (rest && Date.now() - t > 12) { await rest(); t = Date.now(); } } return (db = d); };
-  const load = () => dbP || (dbP = (async () => { return build(await netBuf('/ink.bin?v=1', null, 12000), () => new Promise((ok) => setTimeout(ok))); })().catch((e) => { dbP = null; throw e; }));
-  const P = 8, dist = (a, b) => { let s = 0; for (let i = 0; i < P; i++) s += Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]); return s / P; };
-  // Зурлагуудыг дарааллаар нь тааруулна; нэг хөдөлгөөнөөр холбож бичсэн 2–3 зурлагыг нэгтгэж үзнэ
-  const align = (A, B, skip = .45, trace) => { const n = A.length, m = B.length, W = new Float64Array((n + 1) * (m + 1)).fill(1e9), at = (i, j) => i * (m + 1) + j; W[0] = 0;
-    const a = A.map((s) => resample(s, P)), c = {}, join = (S, j, k, t) => (c[t + j + '_' + k] ||= resample(S.slice(j, j + k).flat(), P));
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const w = W[at(i, j)]; if (w > 1e8) continue;
-      const up = (x, y, v) => { const q = at(x, y); if (w + v < W[q]) { W[q] = w + v; if (trace) trace[q] = at(i, j); } };
-      if (i < n) up(i + 1, j, skip); if (j < m) up(i, j + 1, skip);
-      if (i < n) for (let k = 1; k <= 3 && j + k <= m; k++) up(i + 1, j + k, dist(a[i], join(B, j, k, 'b')) * k + (k - 1) * .05);
-      if (j < m) for (let k = 2; k <= 2 && i + k <= n; k++) up(i + k, j + 1, dist(join(A, i, k, 'a'), resample(B[j], P)) * k + .06); }
-    return W[at(n, m)] / Math.max(n, m); };
+  const load = () => dbP || (dbP = (async () => { return build(await netBuf('/ink.bin?v=2', null, 12000), () => new Promise((ok) => setTimeout(ok))); })().catch((e) => { dbP = null; throw e; }));
+  const P = 8, dist = (a, b) => { let s = 0; for (let i = 0; i < P; i++) { const x = a[i][0] - b[i][0], y = a[i][1] - b[i][1]; s += Math.sqrt(x * x + y * y); } return s / P; };
+  const flat = (S, j, k) => (k === 1 ? S[j] : S.slice(j, j + k).flat());
+  // Загварын зурлага (ба холбосон 2–3 зурлага)-ын жигд цэгүүд: нэг л удаа бодно
+  const tpl = (i) => (db.rs[i] ||= db.nx[i].map((_, j, S) => [1, 2, 3].map((k) => (j + k <= S.length ? resample(flat(S, j, k), P) : null))));
+  const own = (A) => A.map((_, j) => [1, 2].map((k) => (j + k <= A.length ? resample(flat(A, j, k), P) : null)));
+  // Зурлагуудыг дарааллаар нь тааруулна; нэг хөдөлгөөнөөр холбож бичсэн 2–3 зурлагыг нэгтгэж үзнэ. a = own(), b = tpl()
+  const align = (a, b, skip = .45, trace) => { const n = a.length, m = b.length, w = m + 1, W = new Float64Array((n + 1) * w).fill(1e9); W[0] = 0;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const q = i * w + j, v = W[q]; if (v > 1e8) continue;
+      const up = (di, dj, c) => { const t = q + di * w + dj; if (v + c < W[t]) { W[t] = v + c; if (trace) trace[t] = q; } };
+      if (i < n) up(1, 0, skip); if (j < m) up(0, 1, skip);
+      if (i < n) for (let k = 1; k <= 3 && j + k <= m; k++) up(1, k, dist(a[i][0], b[j][k - 1]) * k + (k - 1) * .05);
+      if (j < m && i + 2 <= n) up(2, 1, dist(a[i][1], b[j][0]) * 2 + .06); }
+    return W[n * w + m] / Math.max(n, m); };
+  // Дараалал нь өөр бичсэн байж болно: хамгийн ойр зурлагуудыг хооронд нь холбоно
+  const loose = (a, b) => { const n = a.length, m = b.length; if (Math.abs(n - m) > 1) return [1e9, []]; const E = []; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) E.push([dist(a[i][0], b[j][0]), i, j]);
+    E.sort((x, y) => x[0] - y[0]); const A = new Set(), B = new Set(), pr = []; let c = Math.abs(n - m) * .45; for (const [d, i, j] of E) if (!A.has(i) && !B.has(j)) { A.add(i); B.add(j); c += d; pr.push([a[i][0], b[j][0]]); } return [c / Math.max(n, m) + UG_INK.O, pr]; };
+  const pairs = (a, b, tr) => { const w = b.length + 1, pr = []; let q = a.length * w + b.length; while (q) { const p = tr[q], di = ((q / w) | 0) - ((p / w) | 0), dj = (q % w) - (p % w), i = (p / w) | 0, j = p % w; if (di && dj) pr.push([a[i][di - 1], b[j][dj - 1]]); q = p; } return pr; };
+  // Нэг хэсэг нь холдсон, жижигрэсэн бичгийг загварт нь тааруулж сунгаад дахин харьцуулна
+  const fit = (pr) => { const ax = (k) => { let n = 0, x = 0, y = 0, xx = 0, xy = 0; for (const [p, q] of pr) for (let i = 0; i < P; i++) { const u = p[i][k], v = q[i][k]; n++; x += u; y += v; xx += u * u; xy += u * v; } const s = (xy - x * y / n + .02 * n) / (xx - x * x / n + .02 * n), c = Math.max(.6, Math.min(1.7, s)); return [c, (y - c * x) / n]; }; return [ax(0), ax(1)]; };
+  const best = (a, b) => { const tr = {}, al = align(a, b, .45, tr), lo = loose(a, b), pr = al <= lo[0] ? pairs(a, b, tr) : lo[1]; if (!pr.length) return al;
+    const [[sx, ox], [sy, oy]] = fit(pr), a2 = a.map((z) => z.map((s) => s && s.map(([x, y]) => [x * sx + ox, y * sy + oy]))); return .3 * Math.min(al, lo[0]) + .7 * Math.min(align(a2, b), loose(a2, b)[0]); };
+  const clean = (ink) => norm(ink.filter((s) => s.length).map((s) => (s.length < 2 ? [s[0], [s[0][0] + 1, s[0][1] + 1]] : s)));
   // ink: [[[x,y],…],…] → [{ c, s }] ойроос нь эрэмбэлсэн
-  const rank = (ink, top = 8) => { if (!db) return []; const ss = norm(ink.filter((s) => s.length).map((s) => (s.length < 2 ? [s[0], [s[0][0] + 1, s[0][1] + 1]] : s))); if (!ss.length) return [];
-    const q = new Int8Array(N); feat(ss, q, 0); const sc = [];
-    for (let i = 0, p = 0; i < db.n; i++) { let t = 0; for (let k = 0; k < N; k++) t += q[k] * db.F[p++]; sc.push([t / 16129, i]); }
-    sc.sort((x, y) => y[0] - x[0]);
-    return sc.slice(0, 60).map(([t, i]) => ({ c: db.ch[i], t, al: align(ss, db.nx[i]), n: db.st[i].length })).map((x) => ({ ...x, s: x.t - UG_INK.K * x.al })).sort((x, y) => y.s - x.s).slice(0, top); };
+  const rank = (ink, top = 8) => { if (!db) return []; const ss = clean(ink); if (!ss.length) return [];
+    const q = new Int8Array(N), a = own(ss), n = ss.length, K = UG_INK.K; feat(ss, q, 0); let sc = [];
+    for (let i = 0; i < db.n; i++) { const m = db.st[i].length; if (m > n * 2.5 + 2 || m < n * .6 - 1) continue; let t = 0; for (let k = 0, p = i * N; k < N; k++) t += q[k] * db.F[p++]; sc.push([t / 16129 + UG_INK.H * (db.lv[i] ? .5 + db.lv[i] / 3 : 0), i]); }
+    sc.sort((x, y) => y[0] - x[0]); sc = sc.slice(0, UG_INK.M).map(([t, i]) => [t - K * align(a, tpl(i)), t, i]).sort((x, y) => y[0] - x[0]);
+    return sc.slice(0, 100).map(([, t, i]) => { const al = best(a, tpl(i)); return { c: db.ch[i], t, al, s: t - K * al }; }).sort((x, y) => y.s - x.s).slice(0, top); };
   const strokes = (c) => { const i = db ? db.ch.indexOf(c) : -1; return i < 0 ? 0 : db.st[i].length; };
   // Дутуу зурлага: холбож бичсэнийг дутуу гэж тооцохгүй, харин огт зураагүй зурлагыг олно
-  const lack = (ink, c) => { const i = db ? db.ch.indexOf(c) : -1; if (i < 0) return 0; const A = norm(ink.map((s) => (s.length < 2 ? [s[0], [s[0][0] + 1, s[0][1] + 1]] : s))), B = db.nx[i], m = B.length + 1, tr = {}; if (A.length >= B.length) return 0;
-    align(A, B, .14, tr); let q = A.length * m + B.length, no = 0, ex = 0; while (q) { const p = tr[q], di = Math.floor(q / m) - Math.floor(p / m), dj = (q % m) - (p % m); if (!di) no++; if (!dj) ex++; q = p; } return Math.max(0, no - ex); };
+  const lack = (ink, c) => { const i = db ? db.ch.indexOf(c) : -1; if (i < 0) return 0; let A = own(clean(ink)); const B = tpl(i), m = B.length + 1, t0 = {}, tr = {}; if (A.length >= B.length) return 0;
+    align(A, B, .3, t0); const pr = pairs(A, B, t0); if (pr.length) { const [[sx, ox], [sy, oy]] = fit(pr); A = A.map((z) => z.map((s) => s && s.map(([x, y]) => [x * sx + ox, y * sy + oy]))); }
+    align(A, B, UG_INK.L, tr); let q = A.length * m + B.length, no = 0, ex = 0; while (q) { const p = tr[q], di = Math.floor(q / m) - Math.floor(p / m), dj = (q % m) - (p % m); if (!di) no++; if (!dj) ex++; q = p; } return Math.max(0, no - ex); };
   // Дутуу ханзны хариу: зөв ханз хамгийн ойр (эсвэл бараг адил ойр, зурлагын тоо нь таарсан), зурлага дутаагүй байх
   const read = (ink, want) => { const r = rank(ink, 3); if (!r.length) return ''; const k = r.findIndex((x) => x.c === want);
     if (k === 0 || (k > 0 && r[0].s - r[k].s < .04 && ink.length === strokes(want))) return lack(ink, want) ? '－' : want; return r[0].c; };
-  return { lack, read, K: .4, load, build, rank, strokes, ready: () => !!db };
+  return { lack, read, L: .18, K: 2, M: 400, O: .02, H: .05, load, build, rank, strokes, ready: () => !!db };
 })();
 // Зурах талбар: ss = [[[x,y],…],…] (0–255). Зурлага дуусах бүрд change(ss) дуудна
 function inkPad(el, sz, ss, change) {
