@@ -1,9 +1,9 @@
 // Локал шалгалт: HSK жишиг шалгалт. API-г дуурайлгана. worker/public/exam/ доторх асуулт, дуу шаардлагатай (репод байхгүй).
-// DATA=platform/out node platform/tests/exam_e2e.mjs [зургийн хавтас]   (DARK=1, W=320, PART=1|2|3|4|5 сонголттой)
+// DATA=platform/out node platform/tests/exam_e2e.mjs [зургийн хавтас]   (DARK=1, W=320, PART=1|2|3|4|5|6 сонголттой; 6 = хуруугаар зурах)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { DATA, DARK, W, PART = '12345' } = process.env, OUT = process.argv[2];
+const { DATA, DARK, W, PART = '123456' } = process.env, OUT = process.argv[2];
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../worker/public');
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json' };
 const posts = [], hist = []; let levels = ['1', '2', '3'];
@@ -43,7 +43,7 @@ let ovf = [];
 // Хариулах туслах: right=false бол буруу
 const answer = async (right) => { for (const [n, k, len] of await p.evaluate(() => exGroups()[EX.i].q.map((q) => [q.n, q.k, q.o.length]))) await p.click(`[data-ea="${n}:${right ? k : (k + 1) % len}"]`); };
 // Бичих: ханзыг зөв, өгүүлбэр, эхийг загвараар нь бөглөнө
-const writeAll = async (pics = {}, right = () => true) => { await p.waitForSelector('#exGo'); await wideQ(); await p.click('#exGo'); await p.waitForSelector('#exNx'); const n = await p.evaluate(() => exGroups().length);
+const writeAll = async (pics = {}, right = () => true) => { await p.evaluate(() => (localStorage.ug_ink = 'key')); await p.waitForSelector('#exGo'); await wideQ(); await p.click('#exGo'); await p.waitForSelector('#exNx'); const n = await p.evaluate(() => exGroups().length);
   for (let i = 0; i < n; i++) { const q = await p.evaluate(() => { const q = exGroups()[EX.i].q[0]; return { n: q.n, ty: q.ty, a: q.a || q.s }; }); if (q.ty) await p.fill(`[data-ew="${q.n}"]`, right(i) ? q.a : '人'); else await answer(right(i)); await wideQ(); if (pics[i]) await shot(pics[i]); await p.click('#exNx'); } await p.click('#exEnd'); await p.waitForSelector('.done'); };
 const listenAll = async (right) => { for (let g = 0; g < 60; g++) { await p.waitForSelector('#exGo,#exNx'); if (await p.evaluate(() => EX.sec === 'R')) return; if (await p.locator('#exGo').count()) await p.click('#exGo'); await wideQ(); await answer(right(await p.evaluate(() => EX.i))); await p.click('#exNx'); } };
 const wideQ = async () => { const r = await p.evaluate(() => { const a = document.querySelector('#app'); return a.scrollWidth > a.clientWidth ? EX.id + EX.sec + EX.i : ''; }); if (r) ovf.push(r); };
@@ -106,5 +106,31 @@ for (const [k, lv, R, W, tot] of [['4', '5', 35, 40, 70], ['5', '6', 40, 45, 80]
   await p.click('#exLs'); await p.click('#exEnd'); check(`HSK ${lv}: writing next, ${W} min`, (await p.textContent('#app')).includes(W + ':00')); posts.length = 0; await writeAll({ 0: `2${lv}-w1`, 1: `2${lv}-w2` });
   const r = posts.find((x) => x[0] === '/api/quiz/result')[1], w0 = lv === '5' ? 3 : 5; check(`HSK ${lv}: score`, r.max_score === tot && r.score === tot - w0, JSON.stringify(r)); await wide('result ' + lv); await shot(`2${lv}-result`);
   await p.locator('.exw summary').last().click(); await wide('review ' + lv);
+}
+if (PART.includes('6')) {
+  // ink.bin-ээс ханзны зурлагыг уншиж, хулганаар (pointer) зурна
+  const u = fs.readFileSync(PUB + '/ink.bin'), C = {}; for (let i = 0, q = 2; i < u.readUInt16LE(0); i++) { const c = String.fromCharCode(u.readUInt16LE(q)), k = u[q + 2]; q += 3; C[c] = []; for (let j = 0; j < k; j++) { const m = u[q++], s = []; for (let y = 0; y < m; y++, q += 2) s.push([u[q], u[q + 1]]); C[c].push(s); } }
+  const drawCh = async (ss) => { await p.locator('.inkp canvas').scrollIntoViewIfNeeded(); const b = await p.locator('.inkp canvas').boundingBox(); for (const s of ss) { const at = ([x, y]) => [b.x + b.width * (.1 + .8 * x / 255), b.y + b.height * (.1 + .8 * y / 255)]; await p.mouse.move(...at(s[0])); await p.mouse.down(); for (const z of s.slice(1)) await p.mouse.move(...at(z), { steps: 4 }); await p.mouse.up(); } };
+  const ans = (n) => p.evaluate((n) => EX.ans[n], n), pad = () => p.waitForSelector('.inkp canvas');
+  levels = ['1', '2', '3', '4']; await p.evaluate(() => localStorage.clear()); await p.reload(); await hub(); await p.click('[data-exgo="2-1"][data-m="W"]'); await p.waitForSelector('#exGo');
+  check('intro: no Chinese keyboard needed', (await p.textContent('.expi')).includes('хуруугаараа')); await p.click('#exGo'); await p.waitForSelector('#exNx'); for (let i = 0; i < 5; i++) { await answer(true); await p.click('#exNx'); }
+  const T = await p.evaluate(() => exGroups().slice(5).map((g) => g.q[0])); await pad(); check('no keyboard field for a missing character', !(await p.locator('[data-ew]').count())); await wide('draw');
+  await drawCh(C[T[0].a]); check('right character accepted, answer not shown', (await ans(T[0].n)) === T[0].a && !(await p.textContent('.exq')).includes(T[0].a)); await shot('61-draw');
+  check('page did not scroll or overflow while drawing', await p.evaluate(() => { const c = document.querySelector('.inkp').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth; }));
+  await p.click('[data-eu]'); check('undo: a missing stroke is not accepted', (await ans(T[0].n)) !== T[0].a); await p.click('[data-ec]'); check('clear empties the answer', (await ans(T[0].n)) == null); await drawCh(C[T[0].a]);
+  await p.click('#exNx'); await pad(); await drawCh(C['大']); check('another character is wrong', (await ans(T[1].n)) === '大');
+  await p.click('#exPv'); await pad(); check('drawing kept when going back', await p.evaluate((n) => EX.ink[n].length, T[0].n) === C[T[0].a].length); await p.evaluate(() => exSave()); await p.reload(); await p.waitForSelector('#exCont'); await p.click('#exCont'); await p.click('#exGo'); await pad();
+  check('drawing kept after reload', (await ans(T[0].n)) === T[0].a && await p.evaluate((n) => EX.ink[n].length > 0, T[0].n)); await p.click('#exNx');
+  for (const q of T.slice(2)) { await p.click('#exNx'); await pad(); await drawCh(q === T[4] ? C[q.a].slice(0, -1) : C[q.a]); }
+  posts.length = 0; await p.click('#exNx'); await p.click('#exEnd'); await p.waitForSelector('.done'); const r = posts.find((x) => x[0] === '/api/quiz/result')[1]; check('score 8/10: one other character, one missing stroke', r.score === 8 && r.max_score === 10, JSON.stringify(r));
+  check('result: 5 drawings beside the right characters', (await p.locator('.exdr .inksv').count()) === 5 && /Зурлага дутуу/.test(await p.textContent('.exdr')) && /«大»/.test(await p.textContent('.exdr'))); await wide('draw result'); await p.locator('.exdr').scrollIntoViewIfNeeded(); await shot('62-draw-result');
+  await hub(); await p.goto(B + '/#/exam/2-1/dun'); await p.waitForSelector('.exdr'); check('drawings in the saved result', (await p.locator('.exdr .inksv').count()) === 5);
+  // Өгүүлбэр, эх: зураад сонголтоос оруулна
+  await hub(); await p.click('[data-exgo="3-1"][data-m="W"]'); await p.click('#exGo'); await pad(); await p.click('#exLs'); await p.click('[data-ej="5"]'); await pad(); const sn = await p.evaluate(() => exGroups()[EX.i].q[0].n);
+  check('sentence: phone keyboard stays closed', (await p.getAttribute('[data-ew]', 'inputmode')) === 'none'); for (const c of '我很高兴') { await drawCh(C[c]); await p.click(`.inkc [data-ei="${c}"]`); } await p.click('[data-ei="。"]'); check('sentence written by finger', (await ans(sn)) === '我很高兴。', await ans(sn));
+  await p.click('[data-eb]'); check('delete one', (await ans(sn)) === '我很高兴'); await p.evaluate(() => document.querySelector('[data-ew]').setSelectionRange(1, 1)); await drawCh(C['们']); await p.click('.inkc [data-ei="们"]'); check('insert at the cursor', (await ans(sn)) === '我们很高兴'); await drawCh(C['好'].slice(0, 5)); await wide('sentence pad'); await shot('63-sentence');
+  await p.click('[data-ep]'); check('switch to keyboard keeps the text', (await p.inputValue('[data-ew]')) === '我们很高兴' && !(await p.locator('.inkp').count())); await shot('64-key'); await p.click('[data-ep]'); await pad();
+  // Өгөгдөл татагдахгүй бол гараар бичих хэлбэр
+  await ctx.route('**/ink.bin*', (x) => x.abort()); await p.reload(); await p.waitForSelector('#exCont'); await p.click('#exCont'); await p.click('#exGo'); await p.waitForFunction(() => EX.noInk === true); check('offline: falls back to typing', (await p.locator('[data-ew]').count()) === 1 && !(await p.locator('.inkp').count()) && (await p.inputValue('[data-ew]')) === '我们很高兴'); await ctx.unroute('**/ink.bin*');
 }
 check('no question overflows sideways', !ovf.length, ovf.join()); check('no page errors', !errs.length, errs.join('|')); console.log(ok, 'pass', bad, 'fail'); await br.close(); srv.close();
