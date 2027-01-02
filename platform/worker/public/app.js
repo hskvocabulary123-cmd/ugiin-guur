@@ -462,7 +462,7 @@ async function viewWord(id) {
   ${window.strokeBlock ? strokeBlock(w.h) : ''}
   <div class="card">${w.s.map((s) => `<div class="sense">
       ${s.pos ? `<span class="pos"><span class="zh">${esc(s.pos)}</span> · ${esc(POS[s.pos] || '')}</span>` : ''}${s.sl !== w.lv ? ` <span class="badge b${lvCls(s.sl)}">${lvName(s.sl)}</span>` : ''}
-      <div class="mn">${esc(s.mn)}</div>${s.en ? `<div class="small" style="margin:2px 0 4px">🇬🇧 ${esc(s.en)}</div>` : ''}${s.e ? `<div>${esc(s.e)}</div>` : ''}
+      <div class="mn">${esc(s.mn)}</div>${s.en ? `<div class="small" style="margin:2px 0 4px"><b class="en-tag">EN</b> ${esc(s.en)}</div>` : ''}${s.e ? `<div>${esc(s.e)}</div>` : ''}
       ${s.z ? `<div class="ex"><div class="row" style="align-items:flex-start"><div><div class="z zh">${esc(s.z)}</div><div class="zp">${esc(s.zp)}</div></div>
         <button class="ibtn" style="flex:none" data-say="${esc(s.z)}" data-aid="${w.id}" data-ao="${s.o}" aria-label="Жишээ сонсох">🔊</button></div><div class="zm">${esc(s.zm)}</div></div>` : ''}
       ${s.n ? `<div class="note">ℹ️ ${esc(s.n)}</div>` : ''}

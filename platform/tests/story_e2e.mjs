@@ -51,7 +51,7 @@ const pick = async (q, right) => { const k = await p.evaluate((q) => ST.d.q[q].k
 await pick(0, true); await pick(1, false); await pick(2, true); await p.waitForFunction(() => document.querySelector('#stP')?.textContent.includes('оноо')); const r = posts.find((x) => x[0] === '/api/quiz/result')[1]; check('result 2/3 saved', r.quiz_type === 'story' && r.score === 2 && r.max_score === 3 && r.level === '1', JSON.stringify(r)); await wide('end'); await shot('06-end');
 await p.click('#stPlay'); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#/games'; }); await p.waitForTimeout(500); check('leaving stops audio', await p.evaluate(() => player.paused && ST.tok === null));
 await go('story', '.st-ok'); check('list shows result', (await p.textContent('.st-ok')).includes('2/3'));
-check('today story: read, same story until tomorrow', (await href()) === '#/story/1-1' && (await day().textContent()).includes('✓ 2/3') && (await day().textContent()).includes('Маргааш'));
+check('today story: read, same story until tomorrow', (await href()) === '#/story/1-1' && (await day().textContent()).includes(' 2/3') && (await day().textContent()).includes('Маргааш'));
 const re = async (f) => { await p.evaluate(f); await p.goto(B + '/#/'); await p.reload(); await p.waitForSelector('#stDay .stday'); };
 await re(() => { const c = JSON.parse(localStorage.ug_st_day_1); c.day = '2026-01-01'; localStorage.ug_st_day_1 = JSON.stringify(c); }); check('next day: next unread story', (await href()) === '#/story/1-2');
 await re(() => { localStorage.ug_fc_lv = '3'; }); check('level changed: story of new level', (await href()) === '#/story/3-1');

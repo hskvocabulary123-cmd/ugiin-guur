@@ -3,7 +3,7 @@
 'use strict';
 const LV_KINDS = [['mix', '🎲 Холимог'], ['h2m', 'Ханз → утга'], ['m2h', 'Утга → ханз'], ['listen', '🔊 Сонсгол'], ['blank', 'Өгүүлбэр нөхөх']];
 const LV_KN = { h2m: 'Энэ ханз ямар утгатай вэ?', m2h: 'Аль ханз вэ?', listen: 'Сонсоод зөв ханзыг сонго', blank: 'Хоосон зайд аль үг тохирох вэ?' };
-const LV_AV = ['🐼', '🐯', '🐰', '🦊', '🐨', '🐸', '🦁', '🐧', '🐵', '🐶', '🐱', '🐻', '🐷', '🐮', '🦄', '🐲'];
+const LV_AV = UG_AV, lvAv = (e, size) => avHtml({ avatar: e }, size);
 const LV_ABC = ['A', 'B', 'C', 'D'];
 Object.assign(T, { no_room: 'Ийм кодтой тэмцээн алга. Кодоо шалгана уу.', closed: 'Багш тэмцээнийг хаасан байна.', name_taken: 'Энэ нэрээр өөр сурагч орсон байна. Өөр нэр бичнэ үү.',
   live_name: 'Нэрээ бичнэ үү.', room_full: 'Өрөө дүүрсэн байна (100 сурагч).', kicked: 'Багш таныг өрөөнөөс гаргасан байна.', replaced: 'Та өөр цонхноос орсон тул энэ цонх салсан.' });
@@ -74,13 +74,13 @@ async function viewLive(parts) {
 function liveJoin(pin, error) {
   document.body.classList.remove('live-on');
   const l = S.learner || {};
-  let av = localStorage.ug_live_av || (LV_AV.includes(l.avatar) ? l.avatar : LV_AV[Math.floor(Math.random() * LV_AV.length)]);
+  let av = (LV_AV.includes(localStorage.ug_live_av) && localStorage.ug_live_av) || (LV_AV.includes(l.avatar) ? l.avatar : LV_AV[Math.floor(Math.random() * LV_AV.length)]);
   app().innerHTML = `<a class="back" href="#/games">← Буцах</a>
   <div class="card ljoin"><h1>🏆 Ангийн тэмцээн</h1><p class="sub">Багшийн дэлгэц дээрх ${canScan() ? 'QR-ыг уншуулах эсвэл кодыг бичээд' : 'кодыг бичээд'} ороорой.</p>
   ${canScan() ? '<button type="button" class="btn ghost" id="bQ">📷 QR уншуулах</button>' : ''}
   <form id="fJ"><label for="lpin">Тэмцээний код</label><input id="lpin" class="lpin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" value="${esc(pin)}">
     <label for="lnm">Таны нэр</label><input id="lnm" maxlength="20" autocomplete="off" value="${esc(localStorage.ug_live_name || l.nickname || '')}">
-    <label>Дүрс</label><div class="lavs">${LV_AV.map((a) => `<button type="button" class="${a === av ? 'on' : ''}" data-lav="${a}" aria-label="Дүрс ${a}">${a}</button>`).join('')}</div>
+    <label>Дүрс</label><div class="lavs">${LV_AV.map((a) => `<button type="button" class="${a === av ? 'on' : ''}" data-lav="${a}" aria-label="${avName(a)}">${lvAv(a, 44)}</button>`).join('')}</div>
     <button class="btn" id="bJ">Орох</button><div id="mJ" class="msg e" role="alert">${esc(error ? T[error] || T.server : '')}</div></form></div>`;
   document.querySelectorAll('[data-lav]').forEach((b) => (b.onclick = () => { av = b.dataset.lav; document.querySelectorAll('[data-lav]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('#lpin').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ''); };
@@ -233,7 +233,7 @@ const liveNext = () => liveSend({ t: 'next', p: L.d.t, i: L.d.i });
 function liveTop(d, right = '') {
   return `<div class="ltop"><button type="button" class="lx" data-lx>${L.host ? 'Дуусгах' : 'Гарах'}</button><span class="lt">${esc(d.title)}${d.i >= 0 && d.t !== 'fin' ? ` · ${d.i + 1}/${d.n}` : ''}</span><span class="lr">${right}</span></div>`;
 }
-const meBar = (d) => (d.you ? `<div class="lme"><span>${esc(d.you.av)}</span><b>${esc(d.you.name)}</b><span>${d.you.s.toLocaleString('en')} оноо</span></div>` : '');
+const meBar = (d) => (d.you ? `<div class="lme">${lvAv(d.you.av, 32)}<b>${esc(d.you.name)}</b><span>${d.you.s.toLocaleString('en')} оноо</span></div>` : '');
 const hostBtn = (t, dis) => (L.btn = t, L.host ? `<div class="lact">${L.d.next != null || L.d.auto ? '<button class="btn ghost" id="lau">⏸ Зогсоох</button>' : L.d.auto === false ? '<button class="btn ghost" id="lau">▶ Автоматаар</button>' : ''}<button class="btn" id="lnx" ${dis ? 'disabled' : ''}>${t}<span id="lcd"></span></button></div>` : '');
 function liveBind() {
   const n = $('#lnx'); if (n) n.onclick = liveNext;
@@ -254,7 +254,7 @@ function liveExit() { delete localStorage.ug_live; liveStop(); location.hash = '
 // Хүлээлгийн өрөө
 function liveLobby(d) {
   if (!L.host) {
-    app().innerHTML = `${liveTop(d)}<div class="card hero"><div class="lbig">${esc(d.you.av)}</div><h1>${esc(d.you.name)}</h1><p class="sub">Та орлоо. Багш эхлүүлэхийг хүлээгээрэй.</p></div>`;
+    app().innerHTML = `${liveTop(d)}<div class="card hero"><div class="lbig">${lvAv(d.you.av, 96)}</div><h1>${esc(d.you.name)}</h1><p class="sub">Та орлоо. Багш эхлүүлэхийг хүлээгээрэй.</p></div>`;
     return liveBind();
   }
   const url = location.origin + '/#/live/' + d.pin;
@@ -273,7 +273,7 @@ function liveQr(url) {
 function livePlayers() {
   const p = L.d.players || [], e = $('#lpl'); if (!e) return;
   $('#lcnt').textContent = p.length; $('#lnx').disabled = !p.length;
-  e.innerHTML = p.length ? p.map((x) => `<button type="button" class="${x.on ? '' : 'off'}" data-kick="${esc(x.id)}">${esc(x.av)} ${esc(x.name)}</button>`).join('') + '<p class="small">Сурагчийг өрөөнөөс гаргах бол нэр дээр нь хоёр дарна.</p>' : '<p class="small">Одоохондоо хэн ч ороогүй байна.</p>';
+  e.innerHTML = p.length ? p.map((x) => `<button type="button" class="${x.on ? '' : 'off'}" data-kick="${esc(x.id)}">${lvAv(x.av, 28)}${esc(x.name)}</button>`).join('') + '<p class="small">Сурагчийг өрөөнөөс гаргах бол нэр дээр нь хоёр дарна.</p>' : '<p class="small">Одоохондоо хэн ч ороогүй байна.</p>';
   e.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => { if (b.dataset.armed) return liveSend({ t: 'kick', id: b.dataset.kick }); b.dataset.armed = '1'; b.classList.add('arm'); b.textContent = '✕ Гаргах уу?'; setTimeout(() => { if (b.isConnected) livePlayers(); }, 3000); }));
 }
 
@@ -337,7 +337,7 @@ function liveBoard(d) {
   const clamp = (i) => (i == null ? N : Math.min(i, N));
   const shown = d.rows.filter((r) => r.idx < N || r.pidx < N), mine = d.rows.find((r) => r.id === d.me && r.idx >= N);
   const len = Math.min(N, Math.max(...shown.map((r) => r.idx + 1), 1));
-  const inner = (r) => `<span class="rk">${r.r <= 3 && r.s ? ['🥇', '🥈', '🥉'][r.r - 1] : r.r}</span><span class="av">${esc(r.av)}</span><b>${esc(r.name)}</b>${d.i ? moveHtml(r.up) : ''}<span class="pt" data-s="${r.s}">${r.ps.toLocaleString('en')}</span>`;
+  const inner = (r) => `<span class="rk">${r.r <= 3 && r.s ? ['🥇', '🥈', '🥉'][r.r - 1] : r.r}</span><span class="av">${lvAv(r.av, 30)}</span><b>${esc(r.name)}</b>${d.i ? moveHtml(r.up) : ''}<span class="pt" data-s="${r.s}">${r.ps.toLocaleString('en')}</span>`;
   app().innerHTML = `${liveTop(d)}<h1 class="lbt">Байр</h1><div class="lbd" style="height:${len * H}px">${shown.map((r) => `<div class="lrow ${r.id === d.me ? 'me' : ''}" data-to="${r.idx}" style="height:${H - 8}px;transform:translateY(${clamp(r.pidx) * H}px)">${inner(r)}</div>`).join('')}</div>
     ${mine ? `<div class="lrow me solo">${inner(mine)}</div>` : ''}${hostBtn('Дараагийн асуулт')}`;
   liveBind();
@@ -353,9 +353,9 @@ function liveBoard(d) {
 function liveFinal(d) {
   const top = d.rows.slice(0, 3), y = d.you;
   app().innerHTML = `<div class="ltop"><span></span><span class="lt">${esc(d.title)}</span><span></span></div>
-    <div class="card hero done"><h1>🏆 Ялагчид</h1><div class="podium">${[1, 0, 2].map((i) => top[i] && { ...top[i], pos: i + 1 }).filter(Boolean).map((r) => `<div class="pd r${r.pos}${r.id === d.me ? ' me' : ''}"><div class="pd-av"><span class="av-emo" style="font-size:${r.pos === 1 ? 52 : 40}px">${esc(r.av)}</span><i>${['🥇', '🥈', '🥉'][r.pos - 1]}</i></div><b>${esc(r.name)}</b><small>${r.s.toLocaleString('en')}</small></div>`).join('')}</div>
+    <div class="card hero done"><h1>🏆 Ялагчид</h1><div class="podium">${[1, 0, 2].map((i) => top[i] && { ...top[i], pos: i + 1 }).filter(Boolean).map((r) => `<div class="pd r${r.pos}${r.id === d.me ? ' me' : ''}"><div class="pd-av">${lvAv(r.av, r.pos === 1 ? 60 : 48)}<i>${['🥇', '🥈', '🥉'][r.pos - 1]}</i></div><b>${esc(r.name)}</b><small>${r.s.toLocaleString('en')}</small></div>`).join('')}</div>
     ${y ? `<p><b>Та ${y.r}-р байр</b> (${y.of} сурагчаас) · ${y.right}/${d.n} зөв</p>` : ''}</div>
-    ${d.rows.length > 3 ? `<div class="card"><ol class="lb">${d.rows.slice(3).map((r) => `<li class="${r.id === d.me ? 'me' : ''}"><span class="rk">${r.r}</span>${esc(r.av)}<b>${esc(r.name)}</b><span class="small">${r.right}/${d.n}</span><span class="pt">${r.s.toLocaleString('en')}</span></li>`).join('')}</ol></div>` : ''}
+    ${d.rows.length > 3 ? `<div class="card"><ol class="lb">${d.rows.slice(3).map((r) => `<li class="${r.id === d.me ? 'me' : ''}"><span class="rk">${r.r}</span>${lvAv(r.av, 30)}<b>${esc(r.name)}</b><span class="small">${r.right}/${d.n}</span><span class="pt">${r.s.toLocaleString('en')}</span></li>`).join('')}</ol></div>` : ''}
     ${d.hard && d.hard.length ? `<h2>Хамгийн их алдсан үгс</h2><div class="card"><ul class="list">${d.hard.map((x) => `<li><span class="zh lhz">${esc(x.w.h)}</span><div class="grow"><b>${esc(x.w.p)}</b><div class="small">${esc(x.w.m)}</div></div><span class="small">${x.ok}/${x.of} зөв</span></li>`).join('')}</ul></div>` : ''}
     ${d.miss && d.miss.length ? `<h2>Таны алдсан үгс</h2><div class="card"><ul class="list">${d.miss.map((w) => `<li><span class="zh lhz">${esc(w.h)}</span><div class="grow"><b>${esc(w.p)}</b><div class="small">${esc(w.m)}</div></div></li>`).join('')}</ul></div>` : ''}
     ${L.host ? '<button class="btn" id="lag">🔁 Энэ ангитайгаа дахин тоглох</button>' : '<p class="small lcenter">Багш дахин эхлүүлбэл энд шууд үргэлжилнэ.</p>'}<button class="btn ghost" id="lout">Гарах</button>`;

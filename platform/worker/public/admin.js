@@ -128,7 +128,7 @@ async function admCodes(el) {
       <div class="row" style="margin-top:8px"><label style="flex:none;margin:0">Тоо</label><input id="kN" type="number" min="1" max="50" value="1"><button class="btn sm">Үүсгэх</button></div>
       <div id="mK" class="msg"></div></form><div id="kOut"></div></div>
   <div class="card"><b>Кодууд</b> <small class="small">(сүүлийн ${d.codes.length})</small>
-    <input id="kq" placeholder="🔍 Код, утас эсвэл нэрээр хайх" style="margin:8px 0"><div class="chips"><button class="chip on" data-kf="all">Бүгд</button><button class="chip" data-kf="free">Ашиглаагүй</button><button class="chip" data-kf="used">Ашигласан</button></div>
+    <input id="kq" placeholder="Код, утас эсвэл нэрээр хайх" style="margin:8px 0"><div class="chips"><button class="chip on" data-kf="all">Бүгд</button><button class="chip" data-kf="free">Ашиглаагүй</button><button class="chip" data-kf="used">Ашигласан</button></div>
     <ul class="list" id="kl"></ul></div>`;
   let kf = 'all';
   const norm = (x) => String(x || '').toUpperCase().replace(/[^0-9A-ZА-ЯӨҮЁ]/g, '');

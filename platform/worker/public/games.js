@@ -75,7 +75,7 @@ async function viewGames() {
   }));
 }
 // Админд: зохисгүй профайл зургийг шилдгийн жагсаалтаас шууд устгах товч
-const lbDel = (x) => (x.lid && x.photo ? `<button class="btn sm ghost" style="flex:none;padding:2px 8px" data-phdel="${x.lid}" title="Зураг устгах (админ)">🗑</button>` : '');
+const lbDel = (x) => (x.lid && x.photo ? `<button class="btn sm ghost" style="flex:none;padding:2px 8px" data-phdel="${x.lid}" title="Зураг устгах (админ)" aria-label="Зураг устгах">🗑</button>` : '');
 // '2026-12-07' → '12/07–12/13'
 function wkRange(ws) {
   const d = new Date(ws + 'T00:00:00Z'), e = new Date(d.getTime() + 6 * 86400e3);
